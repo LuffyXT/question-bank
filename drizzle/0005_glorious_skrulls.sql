@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `idx_attempts_simulation_question` ON `attempts` (`simulation_id`,`question_id`);
