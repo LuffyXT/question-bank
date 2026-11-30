@@ -1,0 +1,14 @@
+{
+  "name": "banco-questoes-db-api",
+  "main": "./dist/index.js",
+  "compatibility_date": "2026-05-22",
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "banco-questoes-db",
+    "database_id": "f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a"
+  }],
+  "r2_buckets": [{
+    "binding": "MEDIA",
+    "bucket_name": "banco-questoes-imagens"
+  }]
+}
