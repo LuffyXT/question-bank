@@ -1,0 +1,44 @@
+{
+  "project": "Banco de Questões",
+  "site_version": 39,
+  "commit": "774ef657bcd09cc0bad49bdb17e4c8f1afc0bf36",
+  "original_branch": "fix/p3-history-atomic-delete-step13b1",
+  "source_files": 378,
+  "export_date": "2026-11-30",
+  "source_bytes_unchanged": true,
+  "site_url": "https://banco-questoes-gustavo-2026.gustavoabreudias86.chatgpt.site",
+  "source_verification": "Commit confirmado no histórico hospedado e recuperado do repositório oficial do Site; arquivos comparados byte a byte.",
+  "worker_version_last_user_confirmed_2026_10_19": "ccd5e155-e77b-4f5c-ab28-f640b1dd46e1",
+  "worker_version_reverified_in_this_export": false,
+  "included": [
+    "all_versioned_source_files",
+    "site_frontend",
+    "domain_worker",
+    "tests",
+    "schema",
+    "historical_migrations",
+    "static_assets",
+    "documentation",
+    "third_party_notices"
+  ],
+  "excluded": [
+    "runtime_credentials",
+    "D1_records",
+    "R2_objects",
+    "browser_sessions",
+    "node_modules",
+    "compiled_builds",
+    "caches",
+    ".git"
+  ],
+  "source_changes": false,
+  "deployment_performed": false,
+  "remote_sql_executed": false,
+  "current_export_verification": [
+    "source_commit",
+    "378_source_files_byte_comparison",
+    "zip_crc",
+    "file_sha256"
+  ],
+  "tests_and_build_rerun_for_export": false
+}

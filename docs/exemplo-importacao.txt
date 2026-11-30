@@ -1,0 +1,142 @@
+# TEXTO-BASE 1
+TÍTULO: Biblioteca • Texto 01
+
+Texto autoral de demonstração.
+A biblioteca recebeu 40 livros. Metade foi destinada à sala de leitura.
+O aviso registra: “Leitura, ação e cooperação — acesso para todos”.
+
+# QUESTÃO 1
+DISCIPLINA: Matemática
+ASSUNTO: Demonstração de importação
+SUBASSUNTO: Frações
+BANCA: Banca demonstrativa
+ÓRGÃO: Órgão demonstrativo
+CONCURSO: Concurso demonstrativo
+CARGO: Cargo demonstrativo
+ANO: 2037
+ORIGEM: Gerada por IA
+DIFICULDADE: Média
+STATUS: Ativa
+TEXTO-BASE: TEXTO-BASE 1
+ORIGEM DO COMENTÁRIO: ChatGPT
+STATUS DO COMENTÁRIO: Não revisado
+ENUNCIADO:
+Quantos livros foram destinados à sala de leitura?
+ALTERNATIVAS:
+A) 10 livros.
+B) 20 livros.
+C) 30 livros.
+D) 40 livros.
+GABARITO: B
+COMENTÁRIO:
+Metade de 40 corresponde a 20.
+A conta pode ser escrita como 40 × 1/2 = 20.
+
+A) Incorreta: representa um quarto do total.
+B) Correta: representa metade do total.
+C) Incorreta: representa três quartos do total.
+D) Incorreta: representa o total.
+
+# QUESTÃO 2
+DISCIPLINA: Língua Portuguesa
+ORIGEM: Gerada por IA
+TEXTO-BASE: TEXTO-BASE 1
+ENUNCIADO:
+Segundo o texto, o aviso defende acesso para todos.
+Julgue a afirmação.
+ALTERNATIVAS:
+A) Certo
+B) Errado
+GABARITO: A
+COMENTÁRIO:
+A expressão “acesso para todos” está presente no aviso.
+
+# TEXTO-BASE 2
+Material autoral para leitura literal de código e dados.
+Os valores abaixo são apresentados como texto; não há execução de código.
+```python
+valores = [2, 4, 6]
+total = sum(valores)
+```
+Tabela textual:
+Item | Valor
+A    | 2
+B    | 4
+C    | 6
+Notação Unicode: 2 + 4 + 6 = 12; 2² = 4; α ≤ β.
+
+# QUESTÃO 3
+DISCIPLINA: Informática
+ASSUNTO: Demonstração de importação
+SUBASSUNTO: Leitura de código
+ANO: 2026
+ORIGEM: Gerada por IA
+TEXTO-BASE: TEXTO-BASE 2
+ORIGEM DO COMENTÁRIO: ChatGPT
+STATUS DO COMENTÁRIO: Não revisado
+ENUNCIADO:
+No código fornecido, qual é o valor de total?
+ALTERNATIVAS:
+A) 2
+B) 4
+C) 6
+D) 8
+E) 10
+F) 12
+GABARITO: F
+COMENTÁRIO:
+A função sum soma os três elementos: 2 + 4 + 6 = 12.
+
+As cercas de código e a tabela do texto-base são exibidas literalmente.
+
+# QUESTÃO 4
+DISCIPLINA: Direito Administrativo
+ORIGEM: Gerada por IA
+STATUS: Anulada
+ENUNCIADO:
+Caso fictício para demonstrar uma questão anulada.
+O enunciado original de demonstração não fornece informação suficiente para escolher uma alternativa.
+ALTERNATIVAS:
+A) O prazo é de cinco dias.
+B) O prazo é de dez dias.
+GABARITO: ANULADA
+COMENTÁRIO:
+Anulação demonstrativa: falta a norma aplicável ao prazo.
+Este item não reproduz questão oficial nem afirma regra jurídica real.
+
+# QUESTÃO 5
+DISCIPLINA: Legislação Local
+ORIGEM: Gerada por IA
+ENUNCIADO:
+Leia o regulamento fictício, criado somente para este exemplo:
+
+Art. 1º O atendimento observará:
+I - respeito;
+II - clareza;
+III - acessibilidade.
+
+Parágrafo único. A comunicação deverá:
+a) utilizar linguagem compreensível;
+b) indicar os meios de contato.
+
+Qual alternativa descreve corretamente o regulamento fictício?
+ALTERNATIVAS:
+A) Ele exige respeito, clareza e acessibilidade.
+Também exige linguagem compreensível e indicação dos meios de contato.
+
+Essas exigências pertencem apenas ao regulamento fictício apresentado.
+B) Ele dispensa a indicação dos meios de contato.
+GABARITO: A
+COMENTÁRIO:
+O inciso II exige clareza.
+A alínea b) exige indicação dos meios de contato.
+
+Não use este texto fictício como citação de legislação vigente.
+
+# QUESTÃO 6
+DISCIPLINA: Matemática
+ENUNCIADO:
+Qual é o resultado de 3 + 3?
+ALTERNATIVAS:
+A) 5
+B) 6

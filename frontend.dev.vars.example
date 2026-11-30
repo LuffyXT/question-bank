@@ -1,0 +1,3 @@
+# MODELO: não contém valores reais e não é carregado automaticamente.
+BANCO_QUESTOES_API_URL="https://banco-questoes-db-api.gustavoabreudias86.workers.dev"
+BANCO_QUESTOES_API_SECRET="SUBSTITUA_LOCALMENTE_PELO_SEGREDO_COMPARTILHADO"

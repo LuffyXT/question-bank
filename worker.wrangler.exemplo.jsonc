@@ -1,0 +1,16 @@
+{
+  // Modelo para uma NOVA instalação. Copie para projeto/worker/wrangler.novo.jsonc.
+  // Os placeholders precisam ser preenchidos; não use este modelo sem edição.
+  "name": "SEU-NOME-DE-WORKER",
+  "main": "./dist/index.js",
+  "compatibility_date": "2026-05-22",
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "SEU-NOME-DE-BANCO",
+    "database_id": "SEU-UUID-D1"
+  }],
+  "r2_buckets": [{
+    "binding": "MEDIA",
+    "bucket_name": "SEU-NOME-DE-BUCKET"
+  }]
+}
