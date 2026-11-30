@@ -1,0 +1,118 @@
+/* P3 Simulados. Local presentation only; shared reading and shell rules stay intact. */
+[data-simulation-builder], [data-simulation-runner], [data-simulation-history] { min-width: 0; container-type: inline-size; }
+[data-simulation-builder] :is(h1,h2,p,a,label), [data-simulation-runner] :is(h1,h2,p,span), [data-simulation-history] :is(h1,h2,td) { overflow-wrap: anywhere; }
+.sim-loading { padding-block: 2rem; color: var(--muted-foreground); font-size: .875rem; }
+.sim-builder-grid { display: grid; gap: 1.5rem; }
+.sim-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+.sim-section-heading h2, .sim-final-summary > h2 { font-size: 1rem; font-weight: 650; letter-spacing: -.015em; }
+.sim-section-heading a { font-size: .875rem; color: var(--primary); text-underline-offset: .2em; }
+.sim-composition { min-width: 0; }
+.sim-filter-panel { min-width: 0; border-block-start: 1px solid var(--border); padding-block: 1rem; }
+.sim-filter-panel > summary, .sim-question-map > summary { cursor: pointer; min-height: 2.75rem; align-content: center; font-size: .875rem; font-weight: 600; }
+.sim-filter-panel > summary:focus-visible, .sim-question-map > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: var(--radius-sm); }
+.sim-filter-panel[open] > summary { margin-bottom: 1rem; }
+.sim-discipline-list { display: grid; gap: .5rem; max-height: 15rem; overflow-y: auto; padding: .25rem; }
+.sim-discipline-list label { min-height: 2.75rem; align-items: center; }
+.sim-allocation { display: grid; gap: .75rem; padding-block: 1rem; border-block-start: 1px solid var(--border); }
+.sim-allocation > *, .sim-time-settings > * { min-width: 0; }
+.sim-time-settings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.sim-create-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; border-block: 1px solid var(--border); padding-block: 1.25rem; margin-block: 1.5rem; }
+.sim-create-bar p { color: var(--muted-foreground); font-size: .8125rem; }
+.sim-create-button { min-height: 2.75rem; }
+.sim-insufficient { padding: 1.25rem; margin-block: 1.5rem; border: 1px solid var(--warning-border); background: var(--warning-bg); color: var(--warning); border-radius: var(--radius); }
+.sim-insufficient > h2 { font-weight: 600; margin-bottom: .5rem; }
+.sim-insufficient > div { margin-top: 1rem; }
+.sim-recents { margin-top: 2rem; }
+.sim-recent-list { border-block-start: 1px solid var(--border); }
+.sim-recent-link { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; border-block-end: 1px solid var(--border); }
+.sim-recent-link > div { min-width: 0; }
+@media (hover: hover) and (pointer: fine) { .sim-recent-link:hover { background: var(--muted); } }
+.sim-status { display: inline-block; font-size: .75rem; line-height: 1.5; font-weight: 500; color: var(--muted-foreground); white-space: normal; }
+[data-simulation-builder] button[data-slot=button] { white-space: normal; height: auto; min-height: 2.75rem; }
+[data-simulation-builder] label:has(> [data-slot=checkbox]) { min-height: var(--control-touch-height); }
+[data-simulation-builder] [role=combobox] { width: 100%; min-width: 0; min-height: 2.75rem; height: auto; text-align: start; white-space: normal; }
+[data-simulation-builder] [role=combobox] > span { white-space: normal; overflow-wrap: anywhere; }
+[data-simulation-builder] input { min-width: 0; }
+@container (min-width: 44rem) {
+  .sim-builder-grid { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 2rem; }
+  .sim-filter-panel { border-block-start: 0; border-inline-start: 1px solid var(--border); padding-block: 0; padding-inline-start: 2rem; }
+  .sim-allocation { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+[data-simulation-runner] { max-width: 100%; margin-inline: 0; }
+.sim-run-heading { margin-bottom: 1.5rem; }
+.sim-run-heading > p { color: var(--muted-foreground); font-size: .75rem; margin-bottom: .5rem; }
+.sim-run-heading > h1 { font-size: clamp(1.5rem,3vw,2.25rem); line-height: 1.2; }
+.sim-run-toolbar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding-block: 1rem; border-block: 1px solid var(--border); margin-bottom: 1.5rem; }
+.sim-run-toolbar > div:first-child { flex-basis: 19rem; }
+.sim-run-toolbar button { min-height: 2.75rem; height: auto; white-space: normal; }
+.sim-clock { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sim-clock-label { font-size: .75rem; font-weight: 400; color: var(--muted-foreground); }
+.sim-clock-warning { color: var(--warning); }
+.sim-clock-warning .sim-clock-label { color: inherit; }
+.sim-progress, .sim-progress > div { transition: none; animation: none; }
+.sim-question-map { padding-block: .25rem .75rem; margin-block: 1rem; border-block-end: 1px solid var(--border); }
+.sim-map-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(2.75rem,1fr)); gap: .5rem; max-height: 13rem; overflow-y: auto; padding: .25rem; }
+.sim-map-item { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.sim-map-item[aria-current=step] { border-color: var(--primary); }
+.sim-map-blank { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
+.sim-map-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-size: .75rem; color: var(--muted-foreground); margin-block: .75rem .25rem; }
+.sim-question-layout { display: block; min-width: 0; }
+.sim-question { min-width: 0; box-shadow: none; }
+.sim-question-meta { padding: 1rem 1.25rem; border-block-end: 1px solid var(--border); }
+.sim-source { font-size: .6875rem; color: var(--muted-foreground); }
+.sim-taxonomy { font-size: .8125rem; font-weight: 500; }
+.sim-exam { flex-basis: 100%; color: var(--muted-foreground); font-size: .75rem; line-height: 1.6; }
+.sim-question-content { padding: 1.25rem; }
+[data-simulation-runner] .study-prose { max-width: none; }
+[data-simulation-runner] .answer-option { border: 1px solid var(--input); transition: none; align-items: start; }
+[data-simulation-runner] .answer-option[data-answer-state=selected] { border-color: var(--primary); background: var(--secondary); }
+[data-simulation-runner] .answer-option[data-answer-state=correct] { border-color: var(--success-border); background: var(--success-bg); color: var(--success); }
+[data-simulation-runner] .answer-option[data-answer-state=incorrect] { border-color: var(--error-border); background: var(--error-bg); color: var(--error); }
+[data-simulation-runner] .answer-option[data-finished=true] { cursor: default; }
+[data-simulation-runner] .answer-option[data-finished=true] [role=radio] { opacity: 1; }
+[data-simulation-runner] .confidence-options label { min-width: 0; border-radius: var(--radius); }
+.sim-question-actions { flex-wrap: wrap; justify-content: flex-end; gap: .75rem; padding: 1rem 1.25rem; border-block-start: 1px solid var(--border); }
+.sim-question-actions button, .sim-question-navigation button { min-height: 2.75rem; height: auto; white-space: normal; }
+.sim-question-navigation { display: flex; justify-content: space-between; gap: 1rem; margin-block: 1.25rem; }
+.sim-final-summary { border-block-end: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.5rem; }
+.sim-summary-strip { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.25rem; margin-block: 1.25rem; }
+.sim-summary-metric { min-width: 0; }
+.sim-summary-metric > p:nth-child(2) { font-variant-numeric: tabular-nums; }
+.sim-discipline-results { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-size: .8125rem; color: var(--muted-foreground); }
+.sim-discipline-results > strong { color: var(--foreground); }
+@container (min-width: 48rem) { .sim-summary-strip { grid-template-columns: repeat(5,minmax(0,1fr)); } }
+@container (max-width: 25rem) {
+  .sim-question-meta, .sim-question-content, .sim-question-actions { padding-inline: .75rem; }
+  [data-simulation-runner] .confidence-options { grid-template-columns: minmax(0,1fr); }
+  .sim-run-toolbar { gap: .75rem; }
+  .sim-run-toolbar > .sim-clock { flex-basis: 100%; }
+  .sim-summary-metric > p:nth-child(2) { font-size: 1.25rem; }
+}
+.sim-history-container { border-block-start: 1px solid var(--border); }
+[data-simulation-history] .sim-history-table { min-width: var(--table-min-width); table-layout: auto; width: 100%; font-size: .8125rem; }
+[data-simulation-history] .sim-history-table th { min-width: 0; height: 2.75rem; white-space: normal; }
+[data-simulation-history] .sim-history-table td[data-label] { vertical-align: top; white-space: normal; }
+[data-simulation-history] .sim-history-table :is(td,th) { padding: .75rem .5rem; }
+[data-simulation-history] .sim-history-table th:nth-child(2) { width: 25%; }
+[data-simulation-history] .sim-history-table :is(a,button) { min-height: 2.75rem; height: auto; white-space: normal; }
+.sim-history-error { color: var(--error); background: var(--error-bg); border: 1px solid var(--error-border); padding: 1rem; border-radius: var(--radius); }
+.sim-history-empty { border-block: 1px solid var(--border); padding-block: 2rem; text-align: center; }
+@container (max-width: 55rem) {
+  [data-simulation-history] .sim-history-table, [data-simulation-history] .sim-history-table tbody { display: block; min-width: 0; width: 100%; }
+  [data-simulation-history] .sim-history-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [data-simulation-history] .sim-history-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem 1rem; padding-block: 1.25rem; border-block-end: 1px solid var(--border); }
+  [data-simulation-history] .sim-history-table td[data-label] { display: block; padding: 0; min-width: 0; }
+  [data-simulation-history] .sim-history-table td::before { content: attr(data-label); display: block; font-size: .6875rem; font-weight: 400; color: var(--muted-foreground); margin-bottom: .25rem; }
+  [data-simulation-history] .sim-history-table td:nth-child(2), [data-simulation-history] .sim-history-table td:last-child { grid-column: 1/-1; }
+  [data-simulation-history] .sim-history-table td:nth-child(2) { grid-row: 1; font-size: 1rem; }
+}
+
+[data-simulation-builder] fieldset > label { min-height: 2.75rem; }
+[data-simulation-builder] input[type=radio] { accent-color: var(--primary); }
+[data-simulation-runner] .answer-option[data-finished=true] { box-shadow: none; }
+[data-simulation-runner] .answer-option[data-answer-state=correct] [role=radio] { color: var(--success); border-color: var(--success); background: transparent; }
+[data-simulation-runner] .answer-option[data-answer-state=incorrect] [role=radio] { color: var(--error); border-color: var(--error); background: transparent; }
+[data-simulation-runner] .answer-option [data-slot=radio-group-indicator] svg { fill: currentColor; }
+[data-simulation-runner] .answer-label { grid-column: 3; font-size: .75rem; }
+
+@media (max-width: 767px) { [data-simulation-builder] input { font-size: 1rem; } }

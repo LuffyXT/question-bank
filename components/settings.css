@@ -1,0 +1,88 @@
+/* Settings route only. Shared persistence, BaseTextSettings and foundation stay intact. */
+[data-settings] { container: settings / inline-size; min-width: 0; max-width: 100%; }
+[data-settings] :is(p,h2,h3,h4,label,strong,summary,li), [data-settings-dialog] :is(h2,p,li,button) { overflow-wrap: anywhere; }
+[data-settings] h2 { font: 500 1.35rem/1.35 var(--font-editorial); color: var(--foreground); }
+[data-settings] .settings-heading { display: grid; gap: .5rem; }
+[data-settings] .settings-heading p { color: var(--muted-foreground); font-size: .8125rem; line-height: 1.65; }
+[data-settings] > section { padding-block: 1.5rem; border-top: 1px solid var(--border); }
+[data-settings] .settings-appearance { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+[data-settings] .settings-theme-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-content: start; }
+[data-settings] [data-slot=button], [data-settings-dialog] [data-slot=button] { min-height: var(--control-touch-height); height: auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+[data-settings] :is(input,textarea,[data-slot=select-trigger]) { min-width: 0; max-width: 100%; min-height: var(--control-touch-height); height: auto; font-size: 1rem; }
+[data-settings] [data-slot=select-trigger] { width: 100%; white-space: normal; text-align: left; }
+[data-settings] [data-slot=select-value] { white-space: normal; overflow-wrap: anywhere; overflow: visible; -webkit-line-clamp: unset; }
+[data-settings-select] { max-width: calc(100vw - 2rem); }
+[data-settings-select] [data-slot=select-item] { min-height: var(--control-touch-height); white-space: normal; overflow-wrap: anywhere; }
+[data-settings] .settings-workspace { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.5rem; margin-top: 1.25rem; }
+[data-settings] .settings-kinds { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .25rem; align-content: start; }
+[data-settings] .settings-kinds button { justify-content: start; text-align: left; }
+[data-settings] .settings-catalog { min-width: 0; }
+[data-settings] .settings-catalog > h3 { font-size: 1rem; line-height: 1.5; font-weight: 600; }
+[data-settings] .settings-create { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: end; padding-block: 1rem 1.25rem; }
+[data-settings] .settings-create > p { color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; grid-column: 1 / -1; }
+[data-settings] .settings-create > div { display: grid; gap: .5rem; min-width: 0; }
+[data-settings] .settings-create > .settings-parent-placeholder { display: none; }
+[data-settings] .settings-create > button { justify-self: start; }
+[data-settings] .settings-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding-block: .75rem; border-block: 1px solid var(--border); font-size: .8125rem; }
+[data-settings] .settings-selection strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+[data-settings] .settings-checkbox-target { display: inline-flex; align-items: center; gap: .5rem; min-width: var(--control-touch-height); min-height: var(--control-touch-height); cursor: pointer; font-size: .8125rem; line-height: 1.5; }
+[data-settings] [data-slot=checkbox] { width: 1rem; height: 1rem; min-width: 1rem; min-height: 1rem; flex-shrink: 0; }
+[data-settings] .settings-entity { display: grid; grid-template-columns: minmax(0,1fr); gap: .75rem; padding-block: 1rem; border-bottom: 1px solid var(--border); }
+[data-settings] .settings-entity-heading { display: flex; align-items: start; gap: .5rem; min-width: 0; }
+[data-settings] .settings-entity-identity { min-width: 0; padding-top: .5rem; }
+[data-settings] .settings-entity h4 { font-size: .9375rem; font-weight: 500; line-height: 1.65; }
+[data-settings] .settings-entity-state { font-size: .75rem; color: var(--muted-foreground); line-height: 1.65; }
+[data-settings] .settings-entity-identity p { margin-top: .25rem; color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; }
+[data-settings] .settings-entity-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: start; }
+[data-settings] .settings-danger { color: var(--error); }
+[data-settings] .settings-merge { min-width: 0; grid-column: 1 / -1; }
+[data-settings] summary { min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; line-height: 1.65; color: var(--primary); cursor: pointer; }
+[data-settings] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
+[data-settings] .settings-merge > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; padding-top: .5rem; }
+[data-settings] .settings-merge [data-slot=select-trigger] { flex: 1 1 16rem; }
+[data-settings] .settings-base > [data-slot=card] { border: 0; border-radius: 0; background: none; padding: 0; gap: 0; box-shadow: none; margin-top: .75rem; }
+/* Duplicate title only: the unchanged child title is supplied as the section h2 above. */
+[data-settings] .settings-base > [data-slot=card] > [data-slot=card-header] { display: none; }
+[data-settings] .settings-base [data-slot=card-content] { padding: 0; min-width: 0; }
+[data-settings] .settings-base [data-slot=card-content] > .rounded-xl { border: 0; border-radius: 0; border-top: 1px solid var(--border); padding: 1rem 0; min-width: 0; }
+[data-settings] .settings-base [data-slot=card-content] > .rounded-xl > .flex > .flex-1 { flex-basis: 100%; }
+[data-settings] .settings-base [data-slot=card-content] > .flex { flex-wrap: wrap; }
+[data-settings] .settings-base [data-slot=card-content] > .flex > div { flex-wrap: wrap; }
+[data-settings] .settings-base textarea { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-settings] .settings-base .study-prose { white-space: pre-wrap; overflow-wrap: anywhere; max-width: none; }
+[data-settings] .settings-base [role=group][aria-label="Confirmar alteração do conteúdo"] { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
+[data-settings] .settings-import { display: grid; grid-template-columns: minmax(0,1fr); gap: .75rem 1.5rem; padding-block: 1rem; border-bottom: 1px solid var(--border); }
+[data-settings] .settings-import > div { min-width: 0; }
+[data-settings] .settings-import h3 { font-size: .9375rem; font-weight: 500; line-height: 1.65; white-space: pre-wrap; }
+[data-settings] .settings-import p { font-size: .75rem; color: var(--muted-foreground); line-height: 1.65; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+[data-settings] .settings-import > button { justify-self: start; }
+[data-settings] .settings-maintenance > button { margin-top: 1rem; }
+[data-settings] .settings-empty { padding-block: 1rem; color: var(--muted-foreground); font-size: .8125rem; }
+[data-settings] .settings-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; color: var(--muted-foreground); font-size: .8125rem; }
+[data-settings] .settings-error { margin-bottom: 1rem; }
+[data-settings] .settings-error li { margin-top: .5rem; }
+[data-settings] .settings-loading { color: var(--muted-foreground); font-size: .875rem; }
+[data-settings] .settings-skeleton { height: 12rem; margin-top: 1rem; }
+[data-settings-dialog] { width: min(36rem,calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+[data-settings-dialog] .settings-dependencies { display: grid; gap: .75rem; padding-block: .5rem; font-size: .8125rem; line-height: 1.65; }
+[data-settings-dialog] .settings-dependencies li { border-top: 1px solid var(--border); padding-top: .5rem; }
+[data-settings-dialog] .settings-dependencies strong { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+[data-settings-dialog] .settings-dependencies span { display: block; color: var(--muted-foreground); }
+@container settings (min-width: 32rem) {
+ [data-settings] .settings-appearance { grid-template-columns: minmax(0,1fr) auto; align-items: start; }
+ [data-settings] .settings-create { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ [data-settings] .settings-create > button { align-self: end; }
+ [data-settings] .settings-base [data-slot=card-content] > .rounded-xl > .flex > .flex-1 { flex-basis: 15rem; }
+}
+@container settings (min-width: 60rem) {
+ [data-settings] .settings-workspace { grid-template-columns: 12rem minmax(0,1fr); gap: 2rem; }
+ [data-settings] .settings-kinds { grid-template-columns: minmax(0,1fr); }
+ [data-settings] .settings-create { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
+ [data-settings] .settings-create:not(:has(#settings-parent)) { grid-template-columns: minmax(0,1fr) auto; }
+ [data-settings] .settings-create:has(#settings-parent-discipline) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ [data-settings] .settings-create > button { justify-self: start; }
+ [data-settings] .settings-import { grid-template-columns: minmax(0,1fr) auto; align-items: start; }
+}
+@container settings (max-width: 22rem) { [data-settings] .settings-kinds { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 767px) { [data-settings] [data-slot=checkbox] { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { [data-settings] :is(.animate-spin,[data-slot=skeleton]) { animation: none; } }

@@ -1,0 +1,56 @@
+/* Classification route only: no changes to catalog, saving or shared geometry. */
+[data-classification-review] { container: classification / inline-size; min-width: 0; max-width: 100%; }
+[data-classification-review] :is(p,h2,h3,h4,dt,dd,label,summary,li) { overflow-wrap: anywhere; }
+[data-classification-review] h2 { font: 500 1.35rem/1.35 var(--font-editorial); color: var(--foreground); }
+[data-classification-review] .classification-reclassify-note { color: var(--muted-foreground); font-size: .8125rem; line-height: 1.6; margin-bottom: 1.5rem; }
+[data-classification-review] .classification-bulk { border-block: 1px solid var(--border); padding-block: 1rem 1.25rem; display: grid; gap: 1rem; }
+[data-classification-review] .classification-section-heading { display: grid; gap: .5rem; }
+[data-classification-review] .classification-section-heading p { color: var(--muted-foreground); font-size: .875rem; line-height: 1.6; }
+[data-classification-review] .classification-fields { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; min-width: 0; }
+[data-classification-review] .classification-fields > div { min-width: 0; }
+[data-classification-review] [data-slot=button] { min-height: var(--control-touch-height); height: auto; white-space: normal; }
+[data-classification-review] input { min-height: var(--control-touch-height); font-size: 1rem; }
+[data-classification-review] [data-slot=select-trigger] { width: 100%; min-width: 0; min-height: var(--control-touch-height); height: auto; white-space: normal; text-align: left; }
+[data-classification-review] [data-slot=select-value] { white-space: normal; overflow-wrap: anywhere; -webkit-line-clamp: unset; overflow: visible; }
+[data-classification-review] .classification-catalog { border-bottom: 1px solid var(--border); padding-block: .75rem; }
+[data-classification-review] summary { min-height: var(--control-touch-height); cursor: pointer; align-content: center; font-size: .875rem; font-weight: 500; }
+[data-classification-review] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
+[data-classification-review] .classification-catalog > p { font-size: .8125rem; color: var(--muted-foreground); margin-block: .5rem 1rem; }
+[data-classification-review] .classification-catalog form { display: grid; gap: .75rem; max-width: 38rem; }
+[data-classification-review] .classification-catalog form > button { justify-self: start; }
+[data-classification-review] .classification-disciplines { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.25rem; font-size: .8125rem; color: var(--muted-foreground); }
+[data-classification-review] .classification-disciplines li { min-width: 0; }
+[data-classification-review] .classification-queue { min-width: 0; }
+[data-classification-review] .classification-queue > header { padding-block: 1.5rem 1rem; }
+[data-classification-review] .classification-question { min-width: 0; padding-block: 1.25rem; border-top: 1px solid var(--border); }
+[data-classification-review] .classification-question-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; }
+[data-classification-review] .classification-question-heading h3 { min-width: 0; font-size: 1rem; font-weight: 600; }
+[data-classification-review] .classification-question-heading label { min-height: var(--control-touch-height); cursor: pointer; }
+[data-classification-review] .classification-review-state { font-size: .75rem; color: var(--muted-foreground); }
+[data-classification-review] .classification-review-state[data-pending=true] { color: var(--warning); }
+[data-classification-review] .classification-context { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-block: .75rem; }
+[data-classification-review] .classification-context > div { min-width: 0; }
+[data-classification-review] .classification-context dt { font-size: .6875rem; color: var(--muted-foreground); }
+[data-classification-review] .classification-context dd { font-size: .8125rem; line-height: 1.5; }
+[data-classification-review] .classification-recorded { font-size: .8125rem; line-height: 1.6; color: var(--muted-foreground); margin-bottom: 1rem; }
+[data-classification-review] .classification-recorded strong { font-weight: 500; color: var(--foreground); }
+[data-classification-review] .classification-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; font-size: 1rem; line-height: 1.65; }
+[data-classification-review] .classification-statement > p:first-of-type { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.75; margin-block: .75rem 1rem; }
+[data-classification-review] .classification-editor-link { display: inline-flex; align-items: center; min-height: var(--control-touch-height); color: var(--primary); font-size: .875rem; text-decoration: underline; text-underline-offset: .25rem; }
+[data-classification-review] .classification-navigation-note { color: var(--muted-foreground); font-size: .75rem; line-height: 1.5; margin-bottom: 1rem; }
+[data-classification-review] .classification-adjustment { display: grid; gap: 1rem; margin-top: 1rem; }
+[data-classification-review] .classification-adjustment h4 { font-size: .8125rem; font-weight: 600; }
+[data-classification-review] .classification-draft { font-size: .8125rem; line-height: 1.5; color: var(--info); background: var(--info-bg); border-left: 2px solid var(--info-border); padding: .625rem .75rem; }
+[data-classification-review] .classification-empty { padding-block: 2rem; border-top: 1px solid var(--border); }
+[data-classification-review] .classification-empty p:last-child { margin-top: .5rem; font-size: .875rem; color: var(--muted-foreground); }
+[data-classification-review] .classification-error { margin-block: 1rem; overflow-wrap: anywhere; }
+[data-classification-review] .classification-working { color: var(--muted-foreground); font-size: .875rem; margin-block: 1rem; }
+.classification-loading { color: var(--muted-foreground); font-size: .875rem; padding-block: 2rem; }
+[data-classification-select] { max-width: calc(100vw - 2rem); overflow-wrap: anywhere; }
+[data-classification-select] [data-slot=select-item] { white-space: normal; min-width: 0; }
+@container classification (min-width: 36rem) { [data-classification-review] .classification-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@container classification (min-width: 62rem) { [data-classification-review] .classification-fields { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@container classification (max-width: 24rem) {
+ [data-classification-review] .classification-bulk button, [data-classification-review] .classification-adjustment button, [data-classification-review] .classification-catalog form > button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { [data-classification-review] .animate-spin { animation: none; } }

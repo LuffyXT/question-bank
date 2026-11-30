@@ -1,0 +1,97 @@
+/* Local presentation only; contracts and calculation remain in the existing service. */
+[data-statistics] { container: statistics / inline-size; min-width: 0; max-width: 100%; }
+[data-statistics] :is(p,h2,h3,dt,dd,label,summary,caption,th,td,strong) { overflow-wrap: anywhere; }
+[data-statistics] .statistics-heading { display: grid; gap: .5rem; }
+[data-statistics] h2 { font: 500 1.35rem/1.35 var(--font-editorial); color: var(--foreground); }
+[data-statistics] .statistics-heading p { color: var(--muted-foreground); font-size: .8125rem; line-height: 1.65; }
+[data-statistics] .statistics-filters { padding-block: 1.25rem; border-block: 1px solid var(--border); display: grid; gap: 1.25rem; }
+[data-statistics] .statistics-filter-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: end; }
+[data-statistics] .statistics-filter-controls > div { min-width: 0; display: grid; gap: .5rem; }
+[data-statistics] :is([data-slot=select-trigger],input) { width: 100%; min-width: 0; max-width: 100%; height: auto; min-height: var(--control-touch-height); font-size: 1rem; white-space: normal; }
+[data-statistics] input[type=date] { display: block; box-sizing: border-box; }
+[data-statistics] [data-slot=select-value] { white-space: normal; overflow-wrap: anywhere; overflow: visible; -webkit-line-clamp: unset; }
+[data-statistics-select] { max-width: calc(100vw - 2rem); }
+[data-statistics-select] [data-slot=select-item] { white-space: normal; overflow-wrap: anywhere; min-height: var(--control-touch-height); }
+[data-statistics] .statistics-content { padding-top: 1.5rem; min-width: 0; }
+[data-statistics] .statistics-metrics { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.25rem; padding-block: 1.25rem; border-bottom: 1px solid var(--border); }
+[data-statistics] .statistics-metric { min-width: 0; }
+[data-statistics] .statistics-metric dt { font-size: .8125rem; color: var(--muted-foreground); line-height: 1.5; }
+[data-statistics] .statistics-metric strong { display: block; margin-block: .5rem; font-size: 2rem; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; }
+[data-statistics] .statistics-metric[data-accent] strong { color: var(--primary); }
+[data-statistics] .statistics-metric p { font-size: .75rem; color: var(--muted-foreground); line-height: 1.65; }
+[data-statistics] :is(.statistics-note,.statistics-no-basis) { font-size: .75rem; line-height: 1.65; color: var(--muted-foreground); margin-top: .75rem; }
+[data-statistics] .statistics-no-basis { color: var(--foreground); border-left: 2px solid var(--border); padding-left: .75rem; }
+[data-statistics] .statistics-analysis { display: grid; grid-template-columns: minmax(0,1fr); gap: 2rem; margin-block: 2rem; }
+[data-statistics] :is(.statistics-timeline,.statistics-insights,.statistics-detail) { min-width: 0; }
+[data-statistics] .statistics-chart { margin-top: 1rem; max-width: 100%; }
+[data-statistics] .statistics-chart :is(.recharts-wrapper,.recharts-surface) { max-width: 100%; }
+[data-statistics] .statistics-chart .recharts-surface:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
+[data-statistics] .statistics-chart-description { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: 1rem; font-size: .75rem; color: var(--muted-foreground); }
+[data-statistics] .statistics-timeline-values { margin-top: 1rem; }
+[data-statistics] summary { min-height: var(--control-touch-height); align-content: center; color: var(--primary); font-size: .8125rem; cursor: pointer; }
+[data-statistics] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
+[data-statistics] .statistics-timeline-values table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: .5rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+[data-statistics] caption { text-align: left; caption-side: top; color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; padding-block: .75rem; }
+[data-statistics] .statistics-timeline-values :is(th,td) { border-bottom: 1px solid var(--border); padding: .75rem .25rem; text-align: right; font-weight: 400; }
+[data-statistics] .statistics-timeline-values th:first-child { text-align: left; }
+[data-statistics] .statistics-insights > div { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; margin-top: 1rem; }
+[data-statistics] .statistics-insight { padding-block: 1rem; border-top: 1px solid var(--border); min-width: 0; }
+[data-statistics] .statistics-insight h3 { display: flex; align-items: start; gap: .5rem; font-size: .8125rem; font-weight: 500; color: var(--muted-foreground); line-height: 1.5; }
+[data-statistics] .statistics-insight h3 svg { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: .1rem; }
+[data-statistics] .statistics-insight-name { margin-top: .75rem; font-size: 1rem; font-weight: 500; line-height: 1.6; }
+[data-statistics] :is(.statistics-insight-discipline,.statistics-insight-empty) { font-size: .8125rem; line-height: 1.65; color: var(--muted-foreground); margin-top: .25rem; }
+[data-statistics] .statistics-insight-values { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; margin-top: .75rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+[data-statistics] .statistics-insight-values strong { font-weight: 500; }
+[data-statistics] .statistics-insight-values span { color: var(--muted-foreground); }
+[data-statistics] .statistics-detail { padding-top: 1.5rem; border-top: 1px solid var(--border); }
+[data-statistics] [data-slot=tabs] { min-width: 0; margin-top: 1rem; }
+[data-statistics] [data-slot=tabs-list] { display: flex; flex-wrap: wrap; height: auto; width: fit-content; max-width: 100%; }
+[data-statistics] [data-slot=tabs-trigger] { flex: 1 1 auto; min-width: 0; min-height: var(--control-touch-height); white-space: normal; overflow-wrap: anywhere; font-size: .8125rem; }
+[data-statistics] [data-slot=tabs-content] { min-width: 0; }
+/* Keep the shared table semantics; override the inherited 62rem presentation locally. */
+[data-statistics] .responsive-table { width: 100%; min-width: 0; table-layout: fixed; }
+[data-statistics] .responsive-table :is(th,td) { min-width: 0; white-space: normal; padding: .75rem .5rem; text-align: right; }
+[data-statistics] .responsive-table :is(th,td):first-child { width: 30%; text-align: left; }
+[data-statistics] .statistics-group-name { font-weight: 500; line-height: 1.65; }
+[data-statistics] .statistics-group-context { font-size: .75rem; line-height: 1.65; color: var(--muted-foreground); }
+[data-statistics] .statistics-mastery { display: grid; gap: .5rem; min-width: 0; }
+[data-statistics] .statistics-mastery strong { font-size: .8125rem; font-weight: 500; }
+[data-statistics] [data-slot=progress-indicator] { transition: none; }
+[data-statistics] .statistics-empty { padding-block: 2rem; color: var(--muted-foreground); font-size: .875rem; }
+[data-statistics] .statistics-loading { color: var(--muted-foreground); font-size: .875rem; }
+[data-statistics] .statistics-loading > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-top: 1rem; }
+[data-statistics] .statistics-skeleton { height: 7rem; }
+[data-statistics] .statistics-error { color: var(--error); background: var(--error-bg); border-left: 2px solid var(--error-border); padding: 1rem; }
+[data-statistics] .statistics-error h2 { font: 600 .9375rem/1.5 var(--font-sans); color: inherit; }
+[data-statistics] .statistics-error p { font-size: .875rem; line-height: 1.65; margin-top: .5rem; }
+@container statistics (min-width: 28rem) {
+ [data-statistics] .statistics-filter-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ [data-statistics] .statistics-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container statistics (min-width: 52rem) {
+ [data-statistics] .statistics-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+ [data-statistics] .statistics-filter-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ [data-statistics] .statistics-insights > div { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container statistics (min-width: 70rem) {
+ [data-statistics] .statistics-filter-controls:has(input) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+ [data-statistics] .statistics-analysis { grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); }
+ [data-statistics] .statistics-insights > div { grid-template-columns: minmax(0,1fr); }
+}
+@container statistics (max-width: 60rem) {
+ [data-statistics] .responsive-table, [data-statistics] .responsive-table tbody { display: block; width: 100%; min-width: 0; }
+ [data-statistics] .responsive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ [data-statistics] .responsive-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem 1rem; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+ [data-statistics] .responsive-table td { display: grid; grid-template-columns: minmax(0,1fr); gap: .25rem; width: 100%; min-width: 0; padding: 0; text-align: left; }
+ [data-statistics] .responsive-table td[data-label]::before { content: attr(data-label); color: var(--muted-foreground); font-size: .75rem; min-width: 0; }
+ [data-statistics] .responsive-table td:first-child { grid-column: 1 / -1; width: 100%; }
+}
+@container statistics (max-width: 24rem) {
+ [data-statistics] .responsive-table tr { grid-template-columns: minmax(0,1fr); }
+ [data-statistics] .statistics-timeline-values :is(table,tbody) { display: block; width: 100%; }
+ [data-statistics] .statistics-timeline-values thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ [data-statistics] .statistics-timeline-values tr { display: grid; grid-template-columns: minmax(0,1fr); padding-block: .75rem; border-bottom: 1px solid var(--border); }
+ [data-statistics] .statistics-timeline-values :is(th,td) { display: block; text-align: left; border: 0; padding: .25rem 0; }
+ [data-statistics] .statistics-timeline-values td[data-label]::before { content: attr(data-label) ": "; color: var(--muted-foreground); }
+}
+@media (prefers-reduced-motion: reduce) { [data-statistics] .statistics-skeleton { animation: none; } }
