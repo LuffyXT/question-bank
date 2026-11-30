@@ -1,0 +1,67 @@
+{
+  "base": "817d5d5140612ac976073a6be7cea5f677eb8034",
+  "functional": {
+    "StatisticsDashboard": "7c0f0e245d9136a382dab3430d1697d8c17416187be4088514cf4270df9c0580"
+  },
+  "handlers": [
+    "{setPeriod}",
+    "{setSourceType}",
+    "{(event) => setFrom(event.target.value)}",
+    "{(event) => setTo(event.target.value)}"
+  ],
+  "chart": [
+    {
+      "tag": "ChartContainer",
+      "props": [
+        "className=\"h-[300px] w-full aspect-auto\"",
+        "config={{ grossPercent: { label: \"Bruto\", color: \"var(--chart-1)\" }, masteryPercent: { label: \"Domínio\", color: \"var(--chart-2)\" } }}"
+      ]
+    },
+    {
+      "tag": "LineChart",
+      "props": [
+        "data={data.timeline}",
+        "margin={{ left: 0, right: 18, top: 8, bottom: 0 }}"
+      ]
+    },
+    {
+      "tag": "XAxis",
+      "props": [
+        "dataKey=\"date\"",
+        "tickLine={false}",
+        "axisLine={false}",
+        "minTickGap={24}"
+      ]
+    },
+    {
+      "tag": "YAxis",
+      "props": [
+        "domain={[0, 100]}",
+        "tickLine={false}",
+        "axisLine={false}",
+        "width={34}"
+      ]
+    },
+    {
+      "tag": "Line",
+      "props": [
+        "type=\"monotone\"",
+        "dataKey=\"grossPercent\"",
+        "stroke=\"var(--color-grossPercent)\"",
+        "strokeWidth={2.5}",
+        "dot={false}"
+      ]
+    },
+    {
+      "tag": "Line",
+      "props": [
+        "type=\"monotone\"",
+        "dataKey=\"masteryPercent\"",
+        "strokeDasharray=\"5 4\"",
+        "stroke=\"var(--color-masteryPercent)\"",
+        "strokeWidth={2.5}",
+        "dot={false}"
+      ]
+    }
+  ]
+}

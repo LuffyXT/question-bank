@@ -1,0 +1,8 @@
+{
+  "base": "441a19359a384f1fc34812d7c03addd2697b1915",
+  "engines": {
+    "QuestionImporter": "be11c854d99a00680207fc26eadf725beb1ba9195172a44b8bc5f34f936be8f0",
+    "CandidateEditor": "a1eee8cd76cdf75c70675130a8c96d8eb5f004654693eabcc0225a54204502a4"
+  },
+  "handlers": "108d22cb852d43c14ac95988c0296681910e61e14801e31c53e916a769e82c62"
+}

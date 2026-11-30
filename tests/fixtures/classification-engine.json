@@ -1,0 +1,8 @@
+{
+  "base": "a77189b147bab7c417e71770616c3ef176f70095",
+  "engines": {
+    "ClassificationReview": "5139b68d298d5c9766b7e1a6952edbe7eaa6a03f3b1303aaf878f58951a0f71c",
+    "QuestionClassification": "6f915f067f810a2d4d84da07e8a09dfb3a3d88dc8a3959be5a83ca01518518dc"
+  },
+  "handlers": "c527b89ac9ff918e32c1849ef6225c3186bf2a9f4e885ac555b89122cf4ef0b3"
+}

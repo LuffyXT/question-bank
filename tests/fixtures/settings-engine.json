@@ -1,0 +1,102 @@
+{
+  "base": "b7f769103ea91a7659356c014660b0442942bf5b",
+  "engine": "e3c4045d2da3ce3850814398687b1a35fcc25e6c9ebc02e69940b72dc568fe7a",
+  "guards": [
+    "!data && error",
+    "!data"
+  ],
+  "handlers": [
+    {
+      "name": "onClick",
+      "value": "{()=>void load().catch((reason)=>setError(reason.message))}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>{setKind(value);setParentId(\"\");setParentDisciplineId(\"\");setSelectedIds([]);setBulkFailures([]);}}"
+    },
+    {
+      "name": "onClick",
+      "value": "{() => setTheme(\"light\")}"
+    },
+    {
+      "name": "onClick",
+      "value": "{() => setTheme(\"dark\")}"
+    },
+    {
+      "name": "onSubmit",
+      "value": "{create}"
+    },
+    {
+      "name": "onChange",
+      "value": "{(e)=>setName(e.target.value)}"
+    },
+    {
+      "name": "onValueChange",
+      "value": "{(value)=>{setParentDisciplineId(value);setParentId(\"\");}}"
+    },
+    {
+      "name": "onValueChange",
+      "value": "{setParentId}"
+    },
+    {
+      "name": "onCheckedChange",
+      "value": "{(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...selected.map((item)=>item.id)])]:ids.filter((id)=>!selected.some((item)=>item.id===id)))}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>void deleteSelected()}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>setSelectedIds([])}"
+    },
+    {
+      "name": "onCheckedChange",
+      "value": "{(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,entity.id])]:ids.filter((id)=>id!==entity.id))}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>rename(entity)}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>request(\"PATCH\",{kind:entity.kind,id:entity.id,action:\"toggle\",active:!entity.active})}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>void inspectDelete(entity)}"
+    },
+    {
+      "name": "onValueChange",
+      "value": "{(value)=>setMergeTargets((current)=>({...current,[entity.id]:value}))}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>merge(entity)}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>cleanupImport(item.id)}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>{if(window.confirm(\"Esta ação removerá apenas registros técnicos e temporários. Seu histórico de estudo não será apagado.\")) void fetch(\"/api/maintenance\",{method:\"POST\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({action:\"clear-logs\"})}).then(async(r)=>{const p=await r.json();if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}"
+    },
+    {
+      "name": "onOpenChange",
+      "value": "{(open)=>{if(!open&&!busy){setDeleteEntity(null);setDeleteImpact(null);}}}"
+    },
+    {
+      "name": "onClick",
+      "value": "{async()=>{if(await request(\"PATCH\",{kind:deleteEntity.kind,id:deleteEntity.id,action:\"toggle\",active:false}))setDeleteEntity(null);}}"
+    },
+    {
+      "name": "onClick",
+      "value": "{()=>{setDeleteEntity(null);toast.info(\"Escolha o destino em Mesclar com outro cadastro, abaixo da entidade.\");}}"
+    },
+    {
+      "name": "onClick",
+      "value": "{(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void confirmDelete();}}"
+    }
+  ]
+}
