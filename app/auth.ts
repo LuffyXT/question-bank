@@ -183,7 +183,7 @@ function normalizeTeamDomain(value: string): string | null {
 // no build de produção.
 function localDevelopmentUser(requestHeaders: Headers): AppUser | null {
   const isDev = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV === true;
-  if (!isDev) return null;
+  if (!isDev || !devServerIsLoopbackOnly()) return null;
   const email = typeof (env as Record<string, unknown>).AUTH_DEV_EMAIL === "string"
     ? ((env as Record<string, unknown>).AUTH_DEV_EMAIL as string).trim().toLowerCase()
     : "";
@@ -191,6 +191,12 @@ function localDevelopmentUser(requestHeaders: Headers): AppUser | null {
   const host = (requestHeaders.get("host") ?? "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
   if (!["localhost", "127.0.0.1", "::1"].includes(host)) return null;
   return { userId: `dev:${email}`, email, displayName: email };
+}
+
+declare const __AUTH_DEV_LOOPBACK_ONLY__: boolean | undefined;
+
+function devServerIsLoopbackOnly(): boolean {
+  return typeof __AUTH_DEV_LOOPBACK_ONLY__ !== "undefined" && __AUTH_DEV_LOOPBACK_ONLY__ === true;
 }
 
 function decodeJson<T>(segment: string): T | null {

@@ -51,6 +51,10 @@ export default defineConfig(async () => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    // O login simulado (AUTH_DEV_EMAIL) só é permitido quando o Vite escuta
+    // apenas em loopback (perfil portable). No managed-linux ele escuta em
+    // 0.0.0.0, e o header Host não é confiável.
+    define: { __AUTH_DEV_LOOPBACK_ONLY__: JSON.stringify(!managedLinux) },
     server: {
       ...(managedLinux ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] } : {}),
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),

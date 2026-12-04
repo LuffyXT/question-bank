@@ -14,7 +14,7 @@ const TEAM = "https://minha-equipe.cloudflareaccess.com";
 const AUD = "aud-da-aplicacao";
 const enc = (value: unknown) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
 
-async function fixture({ dev = false } = {}) {
+async function fixture({ dev = false, loopbackOnly = true } = {}) {
   const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]) as CryptoKeyPair;
   const other = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]) as CryptoKeyPair;
   const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid: "k1" };
@@ -25,7 +25,7 @@ async function fixture({ dev = false } = {}) {
   source = source.replace(/import\.meta/g, dev ? "({ env: { DEV: true } })" : "({})");
   const mod = { exports: {} as AuthModule };
   runInNewContext(source, {
-    module: mod, exports: mod.exports, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, AbortSignal, URL, Headers, console: { error: () => {} },
+    module: mod, exports: mod.exports, ...(dev ? { __AUTH_DEV_LOOPBACK_ONLY__: loopbackOnly } : {}), crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, AbortSignal, URL, Headers, console: { error: () => {} },
     require: (name: string) => name === "next/headers" ? { headers: async () => requestHeaders } : { env },
     fetch: async (url: string) => { fetches++; assert.equal(url, `${TEAM}/cdn-cgi/access/certs`); return Response.json({ keys: [jwk] }); },
   });
@@ -91,4 +91,7 @@ test("Access: usuário de desenvolvimento só existe em dev, em localhost e com 
   assert.equal((await userFor(dev, null))?.email, "dev@local");
   dev.requestHeaders.set("host", "site.exemplo");
   assert.equal(await userFor(dev, null), null);
+  const exposed = await fixture({ dev: true, loopbackOnly: false });
+  exposed.env.AUTH_DEV_EMAIL = "dev@local"; exposed.requestHeaders.set("host", "localhost:5173");
+  assert.equal(await userFor(exposed, null), null, "servidor de dev em 0.0.0.0 não aceita o atalho");
 });
