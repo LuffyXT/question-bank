@@ -1,3 +1,11 @@
-# MODELO: não contém valores reais e não é carregado automaticamente.
-BANCO_QUESTOES_API_URL="https://banco-questoes-db-api.gustavoabreudias86.workers.dev"
-BANCO_QUESTOES_API_SECRET="SUBSTITUA_LOCALMENTE_PELO_SEGREDO_COMPARTILHADO"
+# MODELO do .dev.vars LOCAL do Site (raiz do repo). Sem valores reais; não é carregado automaticamente.
+# Em produção nada disto existe: os secrets vão por `wrangler secret put` e a API é o Service Binding.
+BANCO_QUESTOES_API_URL="http://127.0.0.1:8787/"
+BANCO_QUESTOES_API_SECRET="MESMO_VALOR_DE_API_SHARED_SECRET_EM_worker/.dev.vars"
+SESSION_SECRET="GERE_64_CARACTERES_ALEATORIOS"
+LOCAL_MOCK_AUTH="1"
+# Opcional, só para testar o Google de verdade em localhost (cadastre também
+# http://localhost:5173/auth/google/callback no Google Cloud Console):
+# GOOGLE_CLIENT_ID="..."
+# GOOGLE_CLIENT_SECRET="..."
+# ALLOWED_GOOGLE_EMAIL="..."

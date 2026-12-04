@@ -2,6 +2,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 
 import { usePathname } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -62,6 +64,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SidebarContent>
         <SidebarFooter className="shell-sidebar-footer">
           <ThemeToggle />
+          {/* Plain form POST: the Site Worker clears the session and redirects to the login page. */}
+          <form method="post" action="/auth/logout">
+            <Button
+              type="submit"
+              variant="ghost"
+              className="shell-logout w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              aria-label="Sair da conta"
+              title="Sair da conta"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+              <span className="shell-logout-label">Sair</span>
+            </Button>
+          </form>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0 max-w-full">

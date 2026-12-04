@@ -1,40 +1,50 @@
 import { env } from "cloudflare:workers";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getSessionUser } from "@/lib/server/session-user";
 
 // This module is imported only by Next API handlers, never by client components.
-const WORKER_HOST = "banco-questoes-db-api.gustavoabreudias86.workers.dev";
+// Production: the API Worker has no public URL and is reached through the
+// Service Binding env.API. Local development: BANCO_QUESTOES_API_URL may name
+// a loopback http Worker, accepted only when the request itself is on loopback.
+const SERVICE_BINDING_ORIGIN = "https://banco-questoes-api.internal";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const RESPONSE_HEADERS = ["content-type", "content-length", "cache-control", "etag", "x-content-type-options", "content-disposition"];
 
-function targetUrl(request: Request) {
-  const configured = env.BANCO_QUESTOES_API_URL;
+type Upstream = { url: URL; secret: string; origin: string; send: (url: URL, init: RequestInit) => Promise<Response> };
+
+function upstreamFor(request: Request): Upstream {
   const secret = env.BANCO_QUESTOES_API_SECRET;
-  if (!configured || !secret) throw new Error("API não configurada.");
-  const base = new URL(configured);
+  if (!secret) throw new Error("API não configurada.");
   const source = new URL(request.url);
-  // Local development only: a loopback Worker over http is accepted solely when
-  // the incoming request itself arrived on loopback. A hosted Site never does.
-  const localWorker = LOOPBACK_HOSTS.has(source.hostname) && LOOPBACK_HOSTS.has(base.hostname) && base.protocol === "http:";
-  const productionWorker = base.protocol === "https:" && base.hostname === WORKER_HOST && !base.port;
-  if (!(localWorker || productionWorker) || base.pathname !== "/" || base.search || base.hash || base.username || base.password) {
-    throw new Error("Destino da API inválido.");
-  }
   if (!source.pathname.startsWith("/api/")) throw new Error("Rota inválida.");
-  return { url: new URL(`/v1/${source.pathname.slice(5)}${source.search}`, base), secret, origin: source.origin };
+  const path = `/v1/${source.pathname.slice(5)}${source.search}`;
+
+  const configured = env.BANCO_QUESTOES_API_URL;
+  if (configured) {
+    const base = new URL(configured);
+    const localWorker = LOOPBACK_HOSTS.has(source.hostname) && LOOPBACK_HOSTS.has(base.hostname) && base.protocol === "http:";
+    if (!localWorker || base.pathname !== "/" || base.search || base.hash || base.username || base.password) {
+      throw new Error("Destino da API inválido.");
+    }
+    return { url: new URL(path, base), secret, origin: source.origin, send: (url, init) => fetch(url, init) };
+  }
+
+  const api = env.API;
+  if (!api) throw new Error("Service Binding da API ausente.");
+  return { url: new URL(path, SERVICE_BINDING_ORIGIN), secret, origin: source.origin, send: (url, init) => api.fetch(url, init) };
 }
 
 export async function proxyDomainRequest(request: Request): Promise<Response> {
-  if (!await getChatGPTUser()) return Response.json({ error: "Acesso não autorizado." }, { status: 401 });
+  if (!await getSessionUser()) return Response.json({ error: "Acesso não autorizado." }, { status: 401 });
   const requestId = crypto.randomUUID();
   const started = Date.now();
   try {
-    const { url, secret, origin } = targetUrl(request);
+    const { url, secret, origin, send } = upstreamFor(request);
     const headers = new Headers({ authorization: `Bearer ${secret}`, "x-banco-site-origin": origin, "x-banco-request-id": requestId });
     for (const name of ["content-type", "origin", "sec-fetch-site"]) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
     }
-    const upstream = await fetch(url, {
+    const upstream = await send(url, {
       method: request.method,
       headers,
       ...(request.method === "GET" || request.method === "HEAD" ? {} : { body: await request.arrayBuffer() }),

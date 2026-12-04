@@ -55,3 +55,6 @@ next-env.d.ts
 
 # Wrangler temp state created by `wrangler dev` for the local Worker
 /worker/.wrangler/
+
+# Local exports of production data; never commit
+/backups/

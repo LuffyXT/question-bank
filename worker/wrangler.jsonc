@@ -1,14 +1,21 @@
+// Private domain API. No public URL: the Site reaches it only through the
+// Service Binding "API" (see ../wrangler.jsonc). Local: wrangler dev --local.
 {
-  "name": "banco-questoes-db-api",
+  "name": "banco-questoes-api-v2",
   "main": "./dist/index.js",
   "compatibility_date": "2026-05-22",
+  "workers_dev": false,
+  "preview_urls": false,
   "d1_databases": [{
     "binding": "DB",
-    "database_name": "banco-questoes-db",
-    "database_id": "f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a"
+    "database_name": "banco-questoes-db-v2",
+    // Placeholder until `wrangler d1 create banco-questoes-db-v2` (phase 3).
+    // A deploy with this ID fails on purpose; local dev only uses it as a key.
+    "database_id": "00000000-0000-4000-8000-0000000000a1",
+    "migrations_dir": "../drizzle"
   }],
   "r2_buckets": [{
     "binding": "MEDIA",
-    "bucket_name": "banco-questoes-imagens"
+    "bucket_name": "banco-questoes-midia-v2"
   }]
 }

@@ -1,0 +1,15 @@
+// Site Worker: https://banco-questoes.gustavoabreudias86.workers.dev
+// Secrets (wrangler secret put, never here): GOOGLE_CLIENT_ID,
+// GOOGLE_CLIENT_SECRET, SESSION_SECRET, ALLOWED_GOOGLE_EMAIL,
+// BANCO_QUESTOES_API_SECRET. Local values live in the ignored .dev.vars.
+{
+  "name": "banco-questoes",
+  "main": "./site/worker.ts",
+  "compatibility_date": "2026-05-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "services": [
+    { "binding": "API", "service": "banco-questoes-api-v2" }
+  ]
+}

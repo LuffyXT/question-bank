@@ -1,5 +1,7 @@
 # Worker privado do Banco de Questões
 
+> **Histórico (até a v25).** O Worker atual chama-se `banco-questoes-api-v2`, não tem URL pública (`workers_dev: false`) e é chamado pelo Site via Service Binding, com D1 `banco-questoes-db-v2` e R2 `banco-questoes-midia-v2` novos. As instruções de deploy abaixo referem-se ao Worker antigo `banco-questoes-db-api`; veja `CLAUDE.md` e `VARIAVEIS-E-DADOS.md`.
+
 Este código atualiza **o Worker existente** `banco-questoes-db-api`. A configuração usa o D1 `banco-questoes-db` (`DB`) e o R2 privado `banco-questoes-imagens` (`MEDIA`). A API exige `Authorization: Bearer <API_SHARED_SECRET>` e só atende as rotas e os métodos de domínio declarados em `index.ts`. Não há endpoint para SQL livre nem para chaves R2 enviadas pelo Site.
 
 O D1 externo **já possui** oito migrations e as cinco disciplinas iniciais. Não execute migrations nem seed ao implantar o Worker. O antigo D1 do Site não é alterado. O armazenamento R2 não é limpo.

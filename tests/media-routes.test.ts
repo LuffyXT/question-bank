@@ -30,7 +30,7 @@ function fixture(){
     const source=ts.transpileModule(readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
     function localRequire(name:string):unknown{
       if(name==="@/db")return {getD1:()=>db};
-      if(name==="@/app/chatgpt-auth")return {getChatGPTUser:async()=>loggedIn?{userId:"qa"}:null};
+      if(name==="@/lib/server/session-user")return {getSessionUser:async()=>loggedIn?{email:"qa@example.com"}:null};
       if(name==="@/lib/server/r2-media")return {requestMediaObject:async(key:string,method:string,body?:ArrayBuffer,mime?:string)=>{
         if(failR2)return new Response(null,{status:403});
         if(method==="PUT"){files.set(key,{bytes:body!,mime:mime!});return new Response(null,{status:200});}

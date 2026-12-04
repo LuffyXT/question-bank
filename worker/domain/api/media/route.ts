@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getSessionUser } from "@/lib/server/session-user";
 import { getD1 } from "@/db";
 import { MAX_IMAGE_BYTES, validateImage } from "@/lib/media-validation";
 import { assertOwner, canUploadToOwner, listOwnerMedia, mediaOwner } from "@/lib/server/media";
@@ -13,7 +13,7 @@ function sameOrigin(request:NextRequest){
 }
 
 export async function GET(request:NextRequest){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getSessionUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   const owner=mediaOwner(request.nextUrl.searchParams.get("owner"));
   const id=Number(request.nextUrl.searchParams.get("id"));
   if(!owner || !await assertOwner(owner,id))return NextResponse.json({error:"Registro não encontrado."},{status:404});
@@ -22,7 +22,7 @@ export async function GET(request:NextRequest){
 }
 
 export async function POST(request:NextRequest){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getSessionUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   if(!sameOrigin(request))return NextResponse.json({error:"Origem inválida."},{status:403});
   if(Number(request.headers.get("content-length"))>MAX_IMAGE_BYTES+16384)return NextResponse.json({error:"A imagem excede 8 MB."},{status:413});
   try{

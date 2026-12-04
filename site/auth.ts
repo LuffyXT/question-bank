@@ -1,0 +1,428 @@
+// Google OAuth 2.0 (Authorization Code + PKCE) and signed session cookies for
+// the Site Worker. Pure Web Crypto: no Cloudflare or Next imports, so the
+// module runs unchanged in the Worker and in node:test.
+
+export type AuthEnv = {
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  SESSION_SECRET?: string;
+  ALLOWED_GOOGLE_EMAIL?: string;
+  /** "1" only in the local .dev.vars; never set in production. */
+  LOCAL_MOCK_AUTH?: string;
+};
+
+export type AuthDeps = {
+  /** Injected in tests; defaults to the global fetch. */
+  fetch?: typeof fetch;
+  now?: () => number;
+};
+
+export const USER_EMAIL_HEADER = "x-banco-user-email";
+export const SESSION_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+export const LOCAL_DEV_EMAIL = "local@localhost";
+
+const OAUTH_MAX_AGE_SECONDS = 10 * 60;
+const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const IDENTITY_HEADER_PREFIXES = ["x-banco-user-", "oai-authenticated-"];
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+// ---------------------------------------------------------------- encoding
+
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64url(value: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9_-]*$/.test(value)) return null;
+  try {
+    const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4));
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+function randomToken(bytes = 32): string {
+  return base64url(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const left = encoder.encode(a), right = encoder.encode(b);
+  let diff = left.length ^ right.length;
+  for (let i = 0; i < Math.max(left.length, right.length); i++) diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  return diff === 0;
+}
+
+async function hmac(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(message))));
+}
+
+async function sha256(value: string): Promise<string> {
+  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+}
+
+// ------------------------------------------------------------ signed tokens
+
+/** Signs `payload` for one purpose ("session" or "oauth"); tokens never cross purposes. */
+export async function signToken(purpose: string, payload: Record<string, unknown>, secret: string): Promise<string> {
+  const body = base64url(encoder.encode(JSON.stringify(payload)));
+  return `${body}.${await hmac(secret, `${purpose}.${body}`)}`;
+}
+
+/** Returns the payload when the signature is valid and `exp` (seconds) is in the future. */
+export async function verifyToken(purpose: string, token: string, secret: string, nowMs: number): Promise<Record<string, unknown> | null> {
+  const [body, signature, extra] = token.split(".");
+  if (!body || !signature || extra !== undefined || token.length > 4096) return null;
+  if (!timingSafeEqual(signature, await hmac(secret, `${purpose}.${body}`))) return null;
+  const bytes = fromBase64url(body);
+  if (!bytes) return null;
+  let payload: unknown;
+  try { payload = JSON.parse(decoder.decode(bytes)); } catch { return null; }
+  if (!payload || typeof payload !== "object") return null;
+  const exp = (payload as { exp?: unknown }).exp;
+  if (typeof exp !== "number" || exp * 1000 <= nowMs) return null;
+  return payload as Record<string, unknown>;
+}
+
+// ------------------------------------------------------------------ helpers
+
+export function normalizeEmail(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function isLoopback(url: URL): boolean {
+  return LOOPBACK_HOSTS.has(url.hostname);
+}
+
+/** The local mock login works only over http on loopback with LOCAL_MOCK_AUTH=1. */
+export function mockAuthAllowed(url: URL, env: AuthEnv): boolean {
+  return env.LOCAL_MOCK_AUTH === "1" && url.protocol === "http:" && isLoopback(url);
+}
+
+/** https everywhere; plain http is accepted only on loopback (local development). */
+function transportAllowed(url: URL): boolean {
+  return url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url));
+}
+
+function cookieNames(url: URL) {
+  const secure = url.protocol === "https:";
+  return {
+    secure,
+    session: secure ? "__Host-banco_session" : "banco_session",
+    oauth: secure ? "__Host-banco_oauth" : "banco_oauth",
+  };
+}
+
+function serializeCookie(name: string, value: string, maxAge: number, secure: boolean): string {
+  return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+function readCookie(request: Request, name: string): string | null {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const index = part.indexOf("=");
+    if (index > 0 && part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
+  }
+  return null;
+}
+
+/** Same-origin relative path only; anything else (or an /auth/ path) becomes "/". */
+export function safeReturnTo(value: string | null | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
+  let url: URL;
+  try { url = new URL(value, "https://app.local"); } catch { return "/"; }
+  if (url.origin !== "https://app.local" || url.pathname.startsWith("/auth/")) return "/";
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+function sessionSecret(env: AuthEnv): string | null {
+  return env.SESSION_SECRET && env.SESSION_SECRET.length >= 32 ? env.SESSION_SECRET : null;
+}
+
+function redirect(location: string, cookies: string[] = [], status = 302): Response {
+  const headers = new Headers({ location, "cache-control": "private, no-store" });
+  for (const cookie of cookies) headers.append("set-cookie", cookie);
+  return new Response(null, { status, headers });
+}
+
+// ------------------------------------------------------------------ session
+
+export async function createSessionCookie(url: URL, env: AuthEnv, email: string, nowMs: number): Promise<string> {
+  const secret = sessionSecret(env);
+  if (!secret) throw new Error("SESSION_SECRET ausente ou curto demais.");
+  const iat = Math.floor(nowMs / 1000);
+  const token = await signToken("session", { v: 1, email: normalizeEmail(email), iat, exp: iat + SESSION_MAX_AGE_SECONDS }, secret);
+  const names = cookieNames(url);
+  return serializeCookie(names.session, token, SESSION_MAX_AGE_SECONDS, names.secure);
+}
+
+/**
+ * Returns the signed-in e-mail, or null. The e-mail must still match
+ * ALLOWED_GOOGLE_EMAIL now, so changing that variable revokes old sessions;
+ * rotating SESSION_SECRET revokes every session.
+ */
+export async function sessionEmail(request: Request, env: AuthEnv, nowMs: number): Promise<string | null> {
+  const url = new URL(request.url);
+  const secret = sessionSecret(env);
+  if (!secret || !transportAllowed(url)) return null;
+  const token = readCookie(request, cookieNames(url).session);
+  if (!token) return null;
+  const payload = await verifyToken("session", token, secret, nowMs);
+  const email = normalizeEmail(payload?.email);
+  if (!email) return null;
+  const allowed = normalizeEmail(env.ALLOWED_GOOGLE_EMAIL);
+  if (allowed && email === allowed) return email;
+  if (email === LOCAL_DEV_EMAIL && mockAuthAllowed(url, env)) return email;
+  return null;
+}
+
+// -------------------------------------------------------------- id_token
+
+type GoogleClaims = { iss?: unknown; aud?: unknown; exp?: unknown; email?: unknown; email_verified?: unknown };
+
+function decodeIdToken(idToken: unknown): GoogleClaims | null {
+  if (typeof idToken !== "string") return null;
+  const parts = idToken.split(".");
+  if (parts.length !== 3) return null;
+  const bytes = fromBase64url(parts[1]);
+  if (!bytes) return null;
+  try {
+    const claims = JSON.parse(decoder.decode(bytes));
+    return claims && typeof claims === "object" ? claims as GoogleClaims : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The id_token comes straight from Google's token endpoint over TLS in exchange
+ * for our client secret, so its signature need not be re-verified (Google's
+ * OpenID Connect guide). The claims are still checked strictly.
+ */
+export function authorizedEmailFromClaims(claims: GoogleClaims | null, env: AuthEnv, nowMs: number): string | null {
+  if (!claims) return null;
+  if (typeof claims.iss !== "string" || !GOOGLE_ISSUERS.has(claims.iss)) return null;
+  if (!env.GOOGLE_CLIENT_ID || claims.aud !== env.GOOGLE_CLIENT_ID) return null;
+  if (typeof claims.exp !== "number" || claims.exp * 1000 <= nowMs) return null;
+  if (claims.email_verified !== true) return null;
+  const email = normalizeEmail(claims.email);
+  const allowed = normalizeEmail(env.ALLOWED_GOOGLE_EMAIL);
+  return email && allowed && email === allowed ? email : null;
+}
+
+// ------------------------------------------------------------------ routes
+
+function oauthConfigured(env: AuthEnv): boolean {
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && sessionSecret(env) && normalizeEmail(env.ALLOWED_GOOGLE_EMAIL));
+}
+
+function loginPath(returnTo: string, error?: string): string {
+  const params = new URLSearchParams();
+  if (returnTo !== "/") params.set("return_to", returnTo);
+  if (error) params.set("erro", error);
+  const query = params.toString();
+  return `/auth/login${query ? `?${query}` : ""}`;
+}
+
+async function startGoogle(url: URL, env: AuthEnv, nowMs: number): Promise<Response> {
+  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503);
+  const returnTo = safeReturnTo(url.searchParams.get("return_to"));
+  const state = randomToken();
+  const verifier = randomToken(48);
+  const exp = Math.floor(nowMs / 1000) + OAUTH_MAX_AGE_SECONDS;
+  const token = await signToken("oauth", { state, verifier, returnTo, exp }, sessionSecret(env)!);
+  const names = cookieNames(url);
+  const authorize = new URL(GOOGLE_AUTHORIZE_URL);
+  authorize.search = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID!,
+    redirect_uri: `${url.origin}/auth/google/callback`,
+    response_type: "code",
+    scope: "openid email",
+    state,
+    code_challenge: await sha256(verifier),
+    code_challenge_method: "S256",
+    prompt: "select_account",
+  }).toString();
+  return redirect(authorize.toString(), [serializeCookie(names.oauth, token, OAUTH_MAX_AGE_SECONDS, names.secure)]);
+}
+
+async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Required<AuthDeps>): Promise<Response> {
+  const names = cookieNames(url);
+  const clearOauth = serializeCookie(names.oauth, "", 0, names.secure);
+  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [clearOauth]);
+
+  const nowMs = deps.now();
+  const stored = readCookie(request, names.oauth);
+  const pending = stored ? await verifyToken("oauth", stored, sessionSecret(env)!, nowMs) : null;
+  const state = url.searchParams.get("state");
+  if (!pending || typeof pending.state !== "string" || typeof pending.verifier !== "string" || !state || !timingSafeEqual(state, pending.state)) {
+    return redirect(loginPath("/", "expirou"), [clearOauth]);
+  }
+  const returnTo = safeReturnTo(typeof pending.returnTo === "string" ? pending.returnTo : "/");
+  const code = url.searchParams.get("code");
+  if (url.searchParams.get("error") || !code) return redirect(loginPath(returnTo, "cancelado"), [clearOauth]);
+
+  let claims: GoogleClaims | null = null;
+  try {
+    const response = await deps.fetch(GOOGLE_TOKEN_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID!,
+        client_secret: env.GOOGLE_CLIENT_SECRET!,
+        redirect_uri: `${url.origin}/auth/google/callback`,
+        grant_type: "authorization_code",
+        code_verifier: pending.verifier,
+      }).toString(),
+    });
+    if (response.ok) claims = decodeIdToken(((await response.json()) as { id_token?: unknown }).id_token);
+    else console.error("google_token_exchange_failed", { status: response.status });
+  } catch (error) {
+    console.error("google_token_exchange_failed", { error: error instanceof Error ? error.name : "unknown" });
+    return redirect(loginPath(returnTo, "falhou"), [clearOauth]);
+  }
+  if (!claims) return redirect(loginPath(returnTo, "falhou"), [clearOauth]);
+
+  const email = authorizedEmailFromClaims(claims, env, nowMs);
+  if (!email) return redirect(loginPath(returnTo, "negado"), [clearOauth]);
+  return redirect(returnTo, [clearOauth, await createSessionCookie(url, env, email, nowMs)]);
+}
+
+function sameOrigin(request: Request, url: URL): boolean {
+  const origin = request.headers.get("origin");
+  if (origin) return origin === url.origin;
+  return request.headers.get("sec-fetch-site") === "same-origin";
+}
+
+async function logout(request: Request, url: URL): Promise<Response> {
+  if (request.method !== "POST") return new Response("Método não permitido.", { status: 405, headers: { allow: "POST" } });
+  if (!sameOrigin(request, url)) return new Response("Origem não permitida.", { status: 403 });
+  const names = cookieNames(url);
+  return redirect("/auth/login?saiu=1", [serializeCookie(names.session, "", 0, names.secure)], 303);
+}
+
+async function devLogin(url: URL, env: AuthEnv, nowMs: number): Promise<Response> {
+  if (!mockAuthAllowed(url, env) || !sessionSecret(env)) return new Response("Não encontrado.", { status: 404 });
+  return redirect(safeReturnTo(url.searchParams.get("return_to")), [await createSessionCookie(url, env, LOCAL_DEV_EMAIL, nowMs)]);
+}
+
+/** Handles every /auth/* route. Returns null for any other path. */
+export async function handleAuthRoute(request: Request, env: AuthEnv, deps: AuthDeps = {}): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith("/auth/")) return null;
+  const resolved = { fetch: deps.fetch ?? fetch, now: deps.now ?? Date.now };
+  if (!transportAllowed(url)) return new Response("HTTPS obrigatório.", { status: 400 });
+  const isGet = request.method === "GET" || request.method === "HEAD";
+  switch (url.pathname) {
+    case "/auth/login":
+      if (!isGet) break;
+      if (await sessionEmail(request, env, resolved.now())) return redirect(safeReturnTo(url.searchParams.get("return_to")));
+      return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined));
+    case "/auth/google/start":
+      return isGet ? startGoogle(url, env, resolved.now()) : new Response("Método não permitido.", { status: 405, headers: { allow: "GET" } });
+    case "/auth/google/callback":
+      return isGet ? finishGoogle(request, url, env, resolved) : new Response("Método não permitido.", { status: 405, headers: { allow: "GET" } });
+    case "/auth/logout":
+      return logout(request, url);
+    case "/auth/dev-login":
+      return isGet ? devLogin(url, env, resolved.now()) : new Response("Não encontrado.", { status: 404 });
+  }
+  return new Response("Não encontrado.", { status: 404 });
+}
+
+/** Removes identity headers a browser might send, so only the gate can set them. */
+export function stripIdentityHeaders(headers: Headers): Headers {
+  const clean = new Headers(headers);
+  for (const name of [...clean.keys()]) {
+    if (IDENTITY_HEADER_PREFIXES.some((prefix) => name.toLowerCase().startsWith(prefix))) clean.delete(name);
+  }
+  return clean;
+}
+
+/**
+ * Gate for every non-/auth request: injects the verified e-mail for the app, or
+ * answers 401 (API and non-GET) / redirects to the login page (pages).
+ */
+export async function gateRequest(request: Request, env: AuthEnv, next: (request: Request) => Promise<Response> | Response, deps: AuthDeps = {}): Promise<Response> {
+  const authResponse = await handleAuthRoute(request, env, deps);
+  if (authResponse) return authResponse;
+
+  const url = new URL(request.url);
+  const email = await sessionEmail(request, env, (deps.now ?? Date.now)());
+  if (!email) {
+    if (url.pathname.startsWith("/api/") || (request.method !== "GET" && request.method !== "HEAD")) {
+      return Response.json({ error: "Sessão expirada. Entre novamente." }, { status: 401, headers: { "cache-control": "private, no-store" } });
+    }
+    return redirect(loginPath(safeReturnTo(`${url.pathname}${url.search}`)));
+  }
+  const headers = stripIdentityHeaders(request.headers);
+  headers.set(USER_EMAIL_HEADER, email);
+  return next(new Request(request, { headers }));
+}
+
+// -------------------------------------------------------------- login page
+
+const MESSAGES: Record<string, string> = {
+  negado: "Esta conta Google não tem acesso a este banco de questões.",
+  falhou: "Não foi possível concluir o login com o Google. Tente novamente.",
+  expirou: "O pedido de login expirou ou é inválido. Tente novamente.",
+  cancelado: "O login com o Google foi cancelado.",
+  config: "O login ainda não está configurado neste ambiente.",
+  saiu: "Você saiu da sua conta.",
+};
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+}
+
+export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, cookies: string[] = []): Response {
+  const returnTo = safeReturnTo(url.searchParams.get("return_to"));
+  const query = returnTo === "/" ? "" : `?return_to=${encodeURIComponent(returnTo)}`;
+  const message = error ? MESSAGES[error] : undefined;
+  const isNotice = error === "saiu";
+  const devLink = mockAuthAllowed(url, env)
+    ? `<a class="secondary" href="/auth/dev-login${query}">Entrar com conta local de teste</a><p class="hint">Disponível só em localhost.</p>`
+    : "";
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Entrar · Banco de Questões</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--text:#1d2633;--muted:#5a6578;--brand:#345b88;--brand-text:#fff;--line:#d5dbe5;--error-bg:#fbeaec;--error:#8f2433;--notice-bg:#e8eef7}
+@media (prefers-color-scheme:dark){:root{--bg:#141922;--card:#1c2330;--text:#e6eaf1;--muted:#a3adbd;--brand:#a5bce0;--brand-text:#141922;--line:#313b4b;--error-bg:#3a1e24;--error:#f2b8c0;--notice-bg:#243042}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px 28px}
+.mark{font:italic 600 28px/1 Georgia,serif;color:var(--brand)}h1{font:600 26px/1.2 Georgia,serif;margin:12px 0 4px}p{margin:0 0 20px;color:var(--muted)}
+a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;font-weight:600;text-decoration:none;padding:0 16px}
+a.primary{background:var(--brand);color:var(--brand-text)}a.secondary{margin-top:12px;border:1px solid var(--line);color:var(--text)}
+a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
+.alert.error{background:var(--error-bg);color:var(--error)}.alert.notice{background:var(--notice-bg);color:var(--text)}.hint{margin:6px 0 0;font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<div class="mark" aria-hidden="true">bq</div>
+<h1>Banco de Questões</h1>
+<p>Entre com a sua conta Google para continuar.</p>
+${message ? `<div class="alert ${isNotice ? "notice" : "error"}" role="${isNotice ? "status" : "alert"}">${escapeHtml(message)}</div>` : ""}
+<a class="primary" href="/auth/google/start${query}">Entrar com Google</a>
+${devLink}
+</main>
+</body>
+</html>`;
+  const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" });
+  for (const cookie of cookies) headers.append("set-cookie", cookie);
+  return new Response(html, { status, headers });
+}

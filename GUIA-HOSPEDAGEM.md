@@ -1,5 +1,7 @@
 # Guia para hospedar por conta própria
 
+> **Histórico.** Este guia descreve a exportação do ChatGPT Sites. A hospedagem atual é a conta Cloudflare do dono (Site `banco-questoes` + API `banco-questoes-api-v2` por Service Binding, login Google OAuth): veja `VARIAVEIS-E-DADOS.md` e `CLAUDE.md`.
+
 Este guia descreve o código exportado; não executa nenhuma ação na sua conta. O destino de hospedagem ainda não foi escolhido. Não se trata de uma versão já portada e homologada fora do ChatGPT Sites.
 
 ## 1. Arquitetura atual

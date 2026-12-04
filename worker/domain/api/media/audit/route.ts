@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getSessionUser } from "@/lib/server/session-user";
 import { getD1 } from "@/db";
 import { compareMediaKeys } from "@/lib/media-audit";
 import { listMediaObjectKeys } from "@/lib/server/r2-media";
@@ -8,7 +8,7 @@ export const dynamic="force-dynamic";
 
 // Consulta explícita, sem alterar nenhum objeto ou dado real.
 export async function GET(){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getSessionUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   try{
     const db=await getD1().prepare("SELECT object_key AS objectKey FROM media_assets").all<{objectKey:string}>();
     const storage=(await Promise.all(["questions/","base-texts/","candidates/","import-base-texts/"].map(listMediaObjectKeys))).flat();

@@ -1,37 +1,57 @@
 # Variáveis, bindings e dados
 
-## Variáveis usadas pelo frontend
+Hospedagem na conta Cloudflare do dono, com dois Workers:
 
-| Nome | Tipo | Finalidade |
+```text
+Navegador → Site "banco-questoes" (https://banco-questoes.gustavoabreudias86.workers.dev)
+          → Service Binding API → Worker "banco-questoes-api-v2" (sem URL pública)
+          → D1 banco-questoes-db-v2 (DB) + R2 banco-questoes-midia-v2 (MEDIA)
+```
+
+## Site (`wrangler.jsonc` na raiz)
+
+Todos os valores abaixo são **secrets** (`wrangler secret put NOME`), nunca colocados em `wrangler.jsonc` nem no repositório.
+
+| Nome | Finalidade |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | Client ID do OAuth 2.0 (tipo "Web application") no Google Cloud Console. |
+| `GOOGLE_CLIENT_SECRET` | Client secret do mesmo cliente OAuth. |
+| `SESSION_SECRET` | Chave HMAC (mín. 32 caracteres) que assina o cookie de sessão. Trocar o valor derruba todas as sessões. |
+| `ALLOWED_GOOGLE_EMAIL` | Único e-mail Google com acesso. Exige `email_verified === true`. Trocar o valor derruba as sessões do e-mail antigo. |
+| `BANCO_QUESTOES_API_SECRET` | Segredo compartilhado com a API; deve ser igual a `API_SHARED_SECRET`. |
+
+| Binding | Tipo | Destino |
 | --- | --- | --- |
-| `BANCO_QUESTOES_API_URL` | Configuração server-side | URL HTTPS base do Worker, sem caminho extra. Deve corresponder ao hostname permitido em `lib/server/banco-api.ts`. |
-| `BANCO_QUESTOES_API_SECRET` | Secret server-side | Segredo compartilhado para o proxy acessar o Worker; deve corresponder a `API_SHARED_SECRET`. |
+| `API` | Service Binding | Worker `banco-questoes-api-v2` |
 
-Não use prefixos públicos como `NEXT_PUBLIC_` para esses secrets e não os inclua no código do navegador.
+Callback a cadastrar no Google Cloud Console (Authorized redirect URIs):
+`https://banco-questoes.gustavoabreudias86.workers.dev/auth/google/callback`
 
-## Worker de domínio
+Somente no `.dev.vars` local (nunca em produção):
 
-| Nome | Tipo | Recurso original do checkpoint |
+| Nome | Finalidade |
+| --- | --- |
+| `BANCO_QUESTOES_API_URL` | `http://127.0.0.1:8787/`: o proxy usa o Worker local por HTTP em vez do Service Binding. Só é aceito quando o próprio pedido chega por loopback. |
+| `LOCAL_MOCK_AUTH` | `"1"` habilita `/auth/dev-login` (login simulado para o Playwright), apenas em `http://localhost` / `127.0.0.1`. |
+
+## Worker de API (`worker/wrangler.jsonc`)
+
+| Nome | Tipo | Recurso |
 | --- | --- | --- |
-| `API_SHARED_SECRET` | Secret | Não incluído no ZIP. |
-| `DB` | Binding D1 | `banco-questoes-db`, UUID `f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a`. |
-| `MEDIA` | Binding R2 | Bucket `banco-questoes-imagens`. |
+| `API_SHARED_SECRET` | Secret | Igual a `BANCO_QUESTOES_API_SECRET` do Site. |
+| `DB` | Binding D1 | `banco-questoes-db-v2` (UUID preenchido na criação; até lá o arquivo tem um placeholder que faz o deploy falhar de propósito). |
+| `MEDIA` | Binding R2 | Bucket `banco-questoes-midia-v2`. |
 
-URL original: `https://banco-questoes-db-api.gustavoabreudias86.workers.dev`.
-Nome original: `banco-questoes-db-api`.
-Esses nomes, URLs e UUIDs são identificadores de recursos, não credenciais de acesso.
+`workers_dev: false`: a API não tem URL pública e só responde a quem tem o binding e o Bearer correto.
 
-O Worker exige Bearer auth, atendida pelo backend do frontend. Não coloque o segredo em chamadas diretas do navegador.
+## Recursos antigos (ChatGPT Sites), a remover depois da migração
 
-O código também contém helpers legados com referências a variáveis de API Cloudflare e credenciais S3/R2. A arquitetura publicada usa o proxy no Site e os bindings nativos DB/MEDIA no Worker. Não crie/revele todas as credenciais citadas no código apenas por vê-las nos arquivos; confira o caminho realmente usado por sua instalação.
+Worker `banco-questoes-db-api`, D1 `banco-questoes-db` (`f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a`) e R2 `banco-questoes-imagens`. Um backup local do D1 antigo foi exportado para `backups/` (ignorado pelo Git). As imagens do R2 antigo não foram copiadas: a migração começa com dados zerados.
 
-## Dados que permanecem fora do ZIP
+## Dados fora do repositório
 
-- Registros de questões, alternativas, tentativas, simulados, classificações, entidades e demais tabelas do D1.
-- Objetos de mídia do R2, incluindo imagens anexadas a questões/textos-base/importações.
-- Variáveis secretas e configurações de acesso da hospedagem.
-- Preferências locais já salvas no navegador de cada dispositivo.
+- Registros do D1 e objetos do R2.
+- Secrets e configuração de acesso.
+- Preferências salvas no navegador de cada dispositivo.
 
-Os arquivos `db/schema.ts` e `drizzle/` preservam a definição estrutural do banco; não são um backup dos registros. `public/` contém os assets versionados do aplicativo, não todo o conteúdo de mídia do R2.
-
-Nenhum dado real foi consultado ou exportado para montar este pacote. Nenhuma credencial remota foi copiada. Para manter os dados atuais, você pode continuar utilizando o D1/R2 e o Worker existentes, desde que a nova hospedagem tenha a autenticação e configuração adequadas.
+`db/schema.ts` e `drizzle/` definem a estrutura do banco; não são backup dos registros.
