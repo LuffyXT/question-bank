@@ -3,6 +3,7 @@ import { getChatGPTUser } from "@/app/chatgpt-auth";
 
 // This module is imported only by Next API handlers, never by client components.
 const WORKER_HOST = "banco-questoes-db-api.gustavoabreudias86.workers.dev";
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const RESPONSE_HEADERS = ["content-type", "content-length", "cache-control", "etag", "x-content-type-options", "content-disposition"];
 
 function targetUrl(request: Request) {
@@ -10,10 +11,14 @@ function targetUrl(request: Request) {
   const secret = env.BANCO_QUESTOES_API_SECRET;
   if (!configured || !secret) throw new Error("API não configurada.");
   const base = new URL(configured);
-  if (base.protocol !== "https:" || base.hostname !== WORKER_HOST || base.port || base.pathname !== "/" || base.search || base.hash || base.username || base.password) {
+  const source = new URL(request.url);
+  // Local development only: a loopback Worker over http is accepted solely when
+  // the incoming request itself arrived on loopback. A hosted Site never does.
+  const localWorker = LOOPBACK_HOSTS.has(source.hostname) && LOOPBACK_HOSTS.has(base.hostname) && base.protocol === "http:";
+  const productionWorker = base.protocol === "https:" && base.hostname === WORKER_HOST && !base.port;
+  if (!(localWorker || productionWorker) || base.pathname !== "/" || base.search || base.hash || base.username || base.password) {
     throw new Error("Destino da API inválido.");
   }
-  const source = new URL(request.url);
   if (!source.pathname.startsWith("/api/")) throw new Error("Rota inválida.");
   return { url: new URL(`/v1/${source.pathname.slice(5)}${source.search}`, base), secret, origin: source.origin };
 }

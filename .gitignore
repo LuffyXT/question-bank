@@ -52,3 +52,6 @@ next-env.d.ts
 
 # Wrangler local secrets (root and worker/); the *.dev.vars.example templates stay tracked
 .dev.vars*
+
+# Wrangler temp state created by `wrangler dev` for the local Worker
+/worker/.wrangler/

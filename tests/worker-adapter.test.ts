@@ -63,3 +63,20 @@ test("adapter bloqueia visitantes, destinos não previstos e falha fechada do Wo
   assert.equal(failed.calls.length, 1);
   assert.doesNotMatch(await response.text(), /secret-only-on-server/);
 });
+
+test("adapter aceita Worker em loopback somente quando o próprio pedido chega por loopback", async () => {
+  const local = fixture();
+  local.env.BANCO_QUESTOES_API_URL = "http://127.0.0.1:8787/";
+  assert.equal((await local.request(new Request("http://localhost:5173/api/meta"))).status, 200);
+  assert.equal(local.calls[0].url, "http://127.0.0.1:8787/v1/meta");
+
+  const hosted = fixture();
+  hosted.env.BANCO_QUESTOES_API_URL = "http://127.0.0.1:8787/";
+  assert.equal((await hosted.request(new Request("https://site.qa/api/meta"))).status, 503);
+  assert.equal(hosted.calls.length, 0);
+
+  const plainProduction = fixture();
+  plainProduction.env.BANCO_QUESTOES_API_URL = "http://banco-questoes-db-api.gustavoabreudias86.workers.dev/";
+  assert.equal((await plainProduction.request(new Request("http://localhost:5173/api/meta"))).status, 503);
+  assert.equal(plainProduction.calls.length, 0);
+});

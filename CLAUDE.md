@@ -34,6 +34,51 @@ node --experimental-strip-types --test --test-name-pattern="Dashboard preserva" 
 
 Because types are stripped rather than compiled, test files import relative paths with explicit `.ts` extensions.
 
+## Local full-stack environment (no production)
+
+The frontend on `localhost:5173` talks to a local Worker on `127.0.0.1:8787`, which uses Miniflare-simulated D1 and R2. `lib/server/banco-api.ts` accepts an `http` loopback Worker only when the incoming request also arrived on loopback, so this setup cannot be used by the hosted Site. Run the commands from the repo root in Git Bash; the `node ...` lines also work in PowerShell.
+
+**One-time setup** (already done on this machine; repeat only on a fresh checkout or after deleting `.wrangler/worker-state`):
+
+```sh
+# 1. Local-only shared secret in both ignored .dev.vars files
+S=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+printf 'BANCO_QUESTOES_API_URL="http://127.0.0.1:8787/"\nBANCO_QUESTOES_API_SECRET="%s"\n' "$S" > .dev.vars
+printf 'API_SHARED_SECRET="%s"\n' "$S" > worker/.dev.vars
+
+# 2. Build the Worker, then apply every migration to the LOCAL D1 only (always pass --local)
+node worker/build.mjs
+for tag in $(node -e "require('./drizzle/meta/_journal.json').entries.forEach(e=>console.log(e.tag))"); do
+  node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local \
+    --config worker/wrangler.jsonc --persist-to .wrangler/worker-state --file "drizzle/$tag.sql"
+done
+```
+
+Each migration must print `Resource location: local`. Apply only migrations that haven't run yet; replaying one fails.
+
+**Every day**, in two terminals:
+
+```sh
+# Terminal 1: local Worker (rebuild first whenever worker/, lib/ or db/ changed)
+node worker/build.mjs
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config worker/wrangler.jsonc --local --persist-to .wrangler/worker-state --ip 127.0.0.1 --port 8787 --inspector-port 0
+
+# Terminal 2: frontend
+npm run dev
+```
+
+Then sign in with the mock account at `http://localhost:5173/signin-with-chatgpt?return_to=/` (sign out: `/signout-with-chatgpt?return_to=/`).
+
+**Quick checks:**
+- The Worker banner lists `env.DB` and `env.MEDIA` in mode `local`. `curl http://127.0.0.1:8787/v1/meta` returns 401.
+- The frontend log prints `Using secrets defined in .dev.vars`.
+- `/api/*` returns 401 when you're not signed in, and 503 when the Worker is down or `.dev.vars` is missing.
+
+**Notes:**
+- `worker/wrangler.jsonc` names the real production resources. It stays local only because of `wrangler dev --local` and `d1 execute --local`. Never drop `--local`, and never add `--remote`.
+- The frontend reads `.dev.vars` only at startup, so restart `npm run dev` after editing it.
+- The local database starts empty. Disciplines are seeded lazily on first use, and any questions you create live only in `.wrangler/worker-state`.
+
 ## Architecture
 
 There are two separately built and deployed Cloudflare Workers:
