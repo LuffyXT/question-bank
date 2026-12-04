@@ -284,9 +284,13 @@ async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Requ
       }).toString(),
     });
     if (response.ok) claims = decodeIdToken(((await response.json()) as { id_token?: unknown }).id_token);
-    else console.error("google_token_exchange_failed", { status: response.status });
+    else {
+      // Google's OAuth error code (e.g. invalid_client, invalid_grant) is safe to log; never log the body's other fields.
+      const googleError = await response.json().then((body) => (body as { error?: unknown })?.error, () => undefined);
+      console.error("google_token_exchange_failed", { status: response.status, googleError: typeof googleError === "string" ? googleError.slice(0, 64) : null });
+    }
   } catch (error) {
-    console.error("google_token_exchange_failed", { error: error instanceof Error ? error.name : "unknown" });
+    console.error("google_token_exchange_failed", { error: error instanceof Error ? `${error.name}: ${error.message.slice(0, 120)}` : "unknown" });
     return redirect(loginPath(returnTo, "falhou"), [clearOauth]);
   }
   if (!claims) return redirect(loginPath(returnTo, "falhou"), [clearOauth]);
@@ -318,7 +322,9 @@ async function devLogin(url: URL, env: AuthEnv, nowMs: number): Promise<Response
 export async function handleAuthRoute(request: Request, env: AuthEnv, deps: AuthDeps = {}): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/auth/")) return null;
-  const resolved = { fetch: deps.fetch ?? fetch, now: deps.now ?? Date.now };
+  // Never store the global fetch as an object method: workerd throws
+  // "TypeError: Illegal invocation" when fetch runs with a foreign `this`.
+  const resolved = { fetch: deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)), now: deps.now ?? Date.now };
   if (!transportAllowed(url)) return new Response("HTTPS obrigatório.", { status: 400 });
   const isGet = request.method === "GET" || request.method === "HEAD";
   switch (url.pathname) {

@@ -111,6 +111,30 @@ test("Auth: callback válido troca o code com o verifier e cria sessão de 180 d
   assert.equal(await sessionEmail(new Request(`${SITE}/`, { headers: { cookie } }), env, NOW), "dono@example.com");
 });
 
+test("Auth: callback usa o fetch global sem this estranho (workerd lança Illegal invocation)", async () => {
+  const start = await handleAuthRoute(new Request(`${SITE}/auth/google/start`), env, deps);
+  const state = new URL(start!.headers.get("location")!).searchParams.get("state")!;
+  const oauth = cookieValue(start!, "__Host-banco_oauth");
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  // Mirrors workerd: fetch invoked as a method of another object throws.
+  globalThis.fetch = function (this: unknown) {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    calls++;
+    return Promise.resolve(Response.json({ id_token: idToken(validClaims) }));
+  } as typeof fetch;
+  try {
+    const callback = await handleAuthRoute(new Request(`${SITE}/auth/google/callback?code=abc&state=${state}`, {
+      headers: { cookie: `__Host-banco_oauth=${oauth}` },
+    }), env, { now: () => NOW });
+    assert.equal(calls, 1);
+    assert.equal(callback!.headers.get("location"), "/");
+    assert.ok(setCookies(callback!).some((value) => value.startsWith("__Host-banco_session=") && !value.includes("Max-Age=0")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Auth: callback recusa conta não verificada, outra conta, state adulterado e falha do Google", async () => {
   const cases: Array<[string, Response | Error, boolean, string]> = [
     ["não verificado", Response.json({ id_token: idToken({ ...validClaims, email_verified: false }) }), false, "negado"],
