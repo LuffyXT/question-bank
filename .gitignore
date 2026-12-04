@@ -46,3 +46,9 @@ next-env.d.ts
 /.codex/
 /outputs/
 /work/
+
+# Playwright MCP snapshots, screenshots and console logs
+/.playwright-mcp/
+
+# Wrangler local secrets (root and worker/); the *.dev.vars.example templates stay tracked
+.dev.vars*
