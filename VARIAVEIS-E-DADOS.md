@@ -39,14 +39,14 @@ Somente no `.dev.vars` local (nunca em produção):
 | Nome | Tipo | Recurso |
 | --- | --- | --- |
 | `API_SHARED_SECRET` | Secret | Igual a `BANCO_QUESTOES_API_SECRET` do Site. |
-| `DB` | Binding D1 | `banco-questoes-db-v2` (UUID preenchido na criação; até lá o arquivo tem um placeholder que faz o deploy falhar de propósito). |
-| `MEDIA` | Binding R2 | Bucket `banco-questoes-midia-v2`. |
+| `DB` | Binding D1 | `banco-questoes-db-v2`, UUID `020852a6-a2e0-4f25-ac6d-d32a6bdf8bf3`, região ENAM (criado em 04/12/2026). |
+| `MEDIA` | Binding R2 | Bucket privado `banco-questoes-midia-v2`, location hint ENAM (criado em 04/12/2026). |
 
 `workers_dev: false`: a API não tem URL pública e só responde a quem tem o binding e o Bearer correto.
 
-## Recursos antigos (ChatGPT Sites), a remover depois da migração
+## Recursos antigos (ChatGPT Sites): apagados em 04/12/2026
 
-Worker `banco-questoes-db-api`, D1 `banco-questoes-db` (`f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a`) e R2 `banco-questoes-imagens`. Um backup local do D1 antigo foi exportado para `backups/` (ignorado pelo Git). As imagens do R2 antigo não foram copiadas: a migração começa com dados zerados.
+Worker `banco-questoes-db-api`, D1 `banco-questoes-db` (`f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a`) e R2 `banco-questoes-imagens` (21 imagens) foram apagados a pedido do dono; a nova instalação começa com dados zerados. Resta apenas o backup local do D1 antigo em `backups/d1-antigo-20261204.sql` (ignorado pelo Git); as imagens antigas não têm cópia.
 
 ## Dados fora do repositório
 

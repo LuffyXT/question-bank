@@ -9,9 +9,8 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "banco-questoes-db-v2",
-    // Placeholder until `wrangler d1 create banco-questoes-db-v2` (phase 3).
-    // A deploy with this ID fails on purpose; local dev only uses it as a key.
-    "database_id": "00000000-0000-4000-8000-0000000000a1",
+    // Created 2026-12-04 in ENAM (wrangler d1 create banco-questoes-db-v2).
+    "database_id": "020852a6-a2e0-4f25-ac6d-d32a6bdf8bf3",
     "migrations_dir": "../drizzle"
   }],
   "r2_buckets": [{

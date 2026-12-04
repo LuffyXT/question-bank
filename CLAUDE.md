@@ -104,5 +104,5 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
 
 Approval for one of these actions doesn't carry over to the next one. When unsure whether a command touches production, ask first. Local work (`npm run dev`, Miniflare tests, `--local` D1 commands) needs no confirmation. The Cloudflare MCP connection is read-only by choice; keep it that way.
 
-- `wrangler.jsonc` and `worker/wrangler.jsonc` name the real Workers, D1 and R2. They stay local only because of `--local`; never drop it or add `--remote` casually. The D1 `database_id` in `worker/wrangler.jsonc` is a placeholder until `banco-questoes-db-v2` is created, so a deploy fails on purpose until then.
+- `wrangler.jsonc` and `worker/wrangler.jsonc` name the real production Workers, D1 (`banco-questoes-db-v2`) and R2 (`banco-questoes-midia-v2`). They stay local only because of `--local`; never drop it or add `--remote` casually. The old ChatGPT Sites resources (`banco-questoes-db-api`, `banco-questoes-db`, `banco-questoes-imagens`) were deleted on 2026-12-04.
 - Secrets go in the ignored `.dev.vars` files locally and in `wrangler secret put` in production; never in code, `wrangler.jsonc` or chat. `backups/` holds local exports of production data and is git-ignored.
