@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getCurrentUser } from "@/app/auth";
 
 // This module is imported only by Next API handlers, never by client components.
 const WORKER_HOST = "banco-questoes-db-api.gustavoabreudias86.workers.dev";
@@ -19,7 +19,7 @@ function targetUrl(request: Request) {
 }
 
 export async function proxyDomainRequest(request: Request): Promise<Response> {
-  if (!await getChatGPTUser()) return Response.json({ error: "Acesso não autorizado." }, { status: 401 });
+  if (!await getCurrentUser()) return Response.json({ error: "Acesso não autorizado." }, { status: 401 });
   const requestId = crypto.randomUUID();
   const started = Date.now();
   try {

@@ -6,6 +6,10 @@
 | --- | --- | --- |
 | `BANCO_QUESTOES_API_URL` | Configuração server-side | URL HTTPS base do Worker, sem caminho extra. Deve corresponder ao hostname permitido em `lib/server/banco-api.ts`. |
 | `BANCO_QUESTOES_API_SECRET` | Secret server-side | Segredo compartilhado para o proxy acessar o Worker; deve corresponder a `API_SHARED_SECRET`. |
+| `CF_ACCESS_TEAM_DOMAIN` | Configuração server-side | Domínio da equipe Zero Trust, ex.: `minha-equipe.cloudflareaccess.com`. |
+| `CF_ACCESS_AUD` | Configuração server-side | Application Audience (AUD) Tag da aplicação do Cloudflare Access. |
+| `AUTH_ALLOWED_EMAILS` | Configuração server-side (opcional) | E-mails liberados, separados por vírgula. |
+| `AUTH_DEV_EMAIL` | Somente desenvolvimento local | Usuário simulado em `pnpm dev`; ignorado em produção. |
 
 Não use prefixos públicos como `NEXT_PUBLIC_` para esses secrets e não os inclua no código do navegador.
 

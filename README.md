@@ -1,3 +1,5 @@
+> **Login:** este projeto não usa mais o "Sign in with ChatGPT". O login é feito pelo Cloudflare Access — veja [`docs/login-cloudflare-access.md`](docs/login-cloudflare-access.md). As seções abaixo sobre headers `oai-authenticated-*` e `/signin-with-chatgpt` são do template original do ChatGPT Sites e não se aplicam mais.
+
 # vinext-starter
 
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.

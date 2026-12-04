@@ -1,3 +1,8 @@
 # MODELO: não contém valores reais e não é carregado automaticamente.
 BANCO_QUESTOES_API_URL="https://banco-questoes-db-api.gustavoabreudias86.workers.dev"
 BANCO_QUESTOES_API_SECRET="SUBSTITUA_LOCALMENTE_PELO_SEGREDO_COMPARTILHADO"
+CF_ACCESS_TEAM_DOMAIN="SUA-EQUIPE.cloudflareaccess.com"
+CF_ACCESS_AUD="SUBSTITUA_PELO_AUD_DA_APLICACAO_ACCESS"
+AUTH_ALLOWED_EMAILS="seu@email.com"
+# Só para pnpm dev em localhost:
+AUTH_DEV_EMAIL="seu@email.com"

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getCurrentUser } from "@/app/auth";
 import { getD1 } from "@/db";
 import { mediaOwner } from "@/lib/server/media";
 
 const columns={question:"question_id",baseText:"base_text_id",candidate:"candidate_id",importBaseText:"import_base_text_id"};
 export async function POST(request:NextRequest){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getCurrentUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   if(request.headers.get("origin")!==new URL(request.url).origin)return NextResponse.json({error:"Origem inválida."},{status:403});
   try{
     const body=await request.json() as {owner?:unknown;id?:unknown;ids?:unknown};

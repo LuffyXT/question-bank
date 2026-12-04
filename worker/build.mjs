@@ -12,7 +12,7 @@ await build({
   resolve: {
     alias: [
       { find: "next/server", replacement: resolve(here, "shims/next-server.ts") },
-      { find: "@/app/chatgpt-auth", replacement: resolve(here, "shims/auth.ts") },
+      { find: "@/app/auth", replacement: resolve(here, "shims/auth.ts") },
       { find: "@/lib/server/r2-media", replacement: resolve(here, "r2-native.ts") },
       { find: /^@\//, replacement: root },
     ],

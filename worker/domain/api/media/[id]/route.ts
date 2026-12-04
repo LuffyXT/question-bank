@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getCurrentUser } from "@/app/auth";
 import { getD1 } from "@/db";
 import { deleteMediaAsset } from "@/lib/server/media";
 import { requestMediaObject } from "@/lib/server/r2-media";
@@ -10,7 +10,7 @@ type Context={params:Promise<{id:string}>};
 function sameOrigin(request:NextRequest){return request.headers.get("origin")===new URL(request.url).origin && (!request.headers.get("sec-fetch-site")||request.headers.get("sec-fetch-site")==="same-origin");}
 
 export async function GET(_:NextRequest,context:Context){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getCurrentUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   const {id:raw}=await context.params;const id=Number(raw);
   if(!Number.isSafeInteger(id)||id<1)return NextResponse.json({error:"Imagem não encontrada."},{status:404});
   const asset=await getD1().prepare("SELECT object_key AS objectKey,mime_type AS mimeType,size_bytes AS sizeBytes FROM media_assets WHERE id=? AND state='active'").bind(id).first<{objectKey:string;mimeType:string;sizeBytes:number}>();
@@ -25,7 +25,7 @@ export async function GET(_:NextRequest,context:Context){
 }
 
 export async function PATCH(request:NextRequest,context:Context){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getCurrentUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   if(!sameOrigin(request))return NextResponse.json({error:"Origem inválida."},{status:403});
   const {id:raw}=await context.params;const id=Number(raw);
   try{
@@ -42,7 +42,7 @@ export async function PATCH(request:NextRequest,context:Context){
 }
 
 export async function DELETE(request:NextRequest,context:Context){
-  if(!await getChatGPTUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
+  if(!await getCurrentUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   if(!sameOrigin(request))return NextResponse.json({error:"Origem inválida."},{status:403});
   const {id:raw}=await context.params;const id=Number(raw);
   if(!Number.isSafeInteger(id)||id<1)return NextResponse.json({error:"Imagem não encontrada."},{status:404});

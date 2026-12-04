@@ -28,7 +28,7 @@ npx --yes pnpm@11.25.0 dev
 
 Use o endereço local mostrado no terminal. Sem seleção local de perfil, `scripts/execution-profile.mjs` usa o perfil `portable`. O script `dev` inicia o desenvolvimento local em porta 5173 por padrão.
 
-O modo local fornece uma simulação de login limitada a loopback. O caminho é `/signin-with-chatgpt?return_to=/`. Isso é um recurso de desenvolvimento; não substitui autenticação de produção e não é incluído no build de produção.
+Para simular login localmente, defina `AUTH_DEV_EMAIL` no ambiente do frontend (veja `docs/login-cloudflare-access.md`). Isso só vale em `dev`, para `localhost`, e não entra no build de produção.
 
 Para as rotas de dados funcionarem, configure o backend e as variáveis indicadas em `VARIAVEIS-E-DADOS.md`. Instalar e iniciar o frontend não copia nem cria os dados do D1/R2.
 
@@ -69,9 +69,7 @@ Validações históricas do checkpoint: Site 705/705, Worker 14/14, lint e build
 
 ### Autenticação do frontend
 
-`app/chatgpt-auth.ts` lê os headers de identidade fornecidos pelo ChatGPT Sites. As APIs rejeitam pedidos sem essa identidade. Fora dessa plataforma, `/signin-with-chatgpt`, `/signout-with-chatgpt` e a injeção dos headers não são fornecidos automaticamente.
-
-Integre um provedor de autenticação/sessão na plataforma escolhida e adapte `getChatGPTUser()` e os fluxos de entrada/saída, preservando a verificação de acesso nas rotas. Não resolva isso tornando o proxy público nem aceitando headers de identidade arbitrários enviados pelo navegador.
+O login agora é feito pelo **Cloudflare Access**. `app/auth.ts` confere o token `Cf-Access-Jwt-Assertion` (assinatura, emissor, AUD, validade e lista opcional de e-mails) e as APIs rejeitam pedidos sem um token válido. Configure o Access no Worker do frontend e as variáveis `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` e `AUTH_ALLOWED_EMAILS` seguindo `docs/login-cloudflare-access.md`. Não torne o proxy público nem aceite headers de identidade enviados pelo navegador.
 
 ### Configuração de hospedagem do frontend
 

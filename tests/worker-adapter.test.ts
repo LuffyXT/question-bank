@@ -19,7 +19,7 @@ function fixture() {
   const fixtureModule = { exports: {} as { proxyDomainRequest: (request: Request) => Promise<Response> } };
   runInNewContext(source, {
     module: fixtureModule, exports: fixtureModule.exports, URL, Headers, Request, Response, AbortSignal, crypto:globalThis.crypto, console:{error:()=>{}},
-    require: (name: string) => name === "cloudflare:workers" ? { env } : { getChatGPTUser: async () => user ? { userId: "owner" } : null },
+    require: (name: string) => name === "cloudflare:workers" ? { env } : { getCurrentUser: async () => user ? { userId: "owner" } : null },
     fetch: async (url: URL, init: RequestInit) => {
       const headers = new Headers(init.headers);
       calls.push({ url: url.href, authorization: headers.get("authorization"), origin: headers.get("x-banco-site-origin"), browserAuthorization: headers.get("x-browser-authorization"), body: init.body ? new TextDecoder().decode(init.body as ArrayBuffer) : "" });

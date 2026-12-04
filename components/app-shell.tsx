@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 
 import { usePathname } from "next/navigation";
+import { LogOut } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -62,6 +63,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SidebarContent>
         <SidebarFooter className="shell-sidebar-footer">
           <ThemeToggle />
+          <a
+            href="/cdn-cgi/access/logout"
+            className="shell-signout control-focus flex min-h-(--navigation-item-height) w-full items-center gap-3 rounded-sm px-2 text-(length:--navigation-text-size) text-sidebar-foreground no-underline hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            aria-label="Sair da conta"
+            title="Sair da conta"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            <span className="shell-signout-label group-data-[collapsible=icon]:hidden">Sair</span>
+          </a>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0 max-w-full">
