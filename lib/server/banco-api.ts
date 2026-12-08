@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { getSessionUser } from "@/lib/server/session-user";
 import { LOCALE_HEADER, localeFromCookieHeader, type Locale } from "@/lib/i18n/config";
 import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
+import { handleDemoRequest } from "@/lib/demo/handler";
 
 // Mensagens do próprio proxy, no idioma do cookie (inglês por padrão).
 const PROXY_MESSAGES: Record<Locale, { unauthorized: string; upstreamAuth: string; timeout: string; transport: string }> = {
@@ -54,7 +55,12 @@ function upstreamFor(request: Request): Upstream {
 export async function proxyDomainRequest(request: Request): Promise<Response> {
   const locale = localeFromCookieHeader(request.headers.get("cookie")) ?? DEFAULT_LOCALE;
   const text = PROXY_MESSAGES[locale];
-  if (!await getSessionUser()) return Response.json({ error: text.unauthorized }, { status: 401 });
+  const user = await getSessionUser();
+  if (!user) return Response.json({ error: text.unauthorized }, { status: 401 });
+  // SECURITY: only an explicit owner session may reach the API Worker (D1/R2).
+  // Demo sessions, or any unexpected role, are answered in memory by lib/demo
+  // and never touch the Service Binding, the loopback URL or the API secret.
+  if (user.role !== "owner") return handleDemoRequest(request, locale);
   const requestId = crypto.randomUUID();
   const started = Date.now();
   try {

@@ -12,10 +12,11 @@ export function enumLabel(t: Messages, group: EnumGroup, value: string | null | 
   return Object.hasOwn(labels, value) ? labels[value] : value;
 }
 
-/** Nome de assunto vindo do servidor: o marcador "sem assunto" é traduzido; nomes do usuário não. */
+/** Nome de assunto vindo do servidor: os marcadores "sem assunto" e "todos os assuntos" são traduzidos; nomes do usuário não. */
 export function topicLabel(t: Messages, name: string | null | undefined): string {
   if (!name) return "";
-  return name === "Assunto não informado" ? t.catalog.unknownTopic : name;
+  if (name === "Assunto não informado") return t.catalog.unknownTopic;
+  return name === "Todos os assuntos" ? t.catalog.allTopics : name;
 }
 
 /** Dificuldade exibida: o padrão gravado "Média" é traduzido; nomes cadastrados pelo usuário não. */

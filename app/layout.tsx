@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { messagesFor } from "@/lib/i18n/messages";
 import { serverLocale } from "@/lib/i18n/server-locale";
+import { isDemoSession } from "@/lib/server/session-user";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -35,12 +36,14 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await serverLocale();
+  // Role header set by the Site gate from the verified session cookie.
+  const demoMode = await isDemoSession();
   return (
     <html lang={locale} suppressHydrationWarning>
       <body className="antialiased">
         <I18nProvider initialLocale={locale}>
           <ThemeProvider>
-            <AppShell>{children}</AppShell>
+            <AppShell demoMode={demoMode}>{children}</AppShell>
             <Toaster position="top-right" richColors />
           </ThemeProvider>
         </I18nProvider>

@@ -26,7 +26,8 @@ import { LanguageToggle } from "@/components/language-toggle";
 import { useI18n } from "@/components/i18n-provider";
 import { isNavigationActive, navigationContext, navigationFor, pageTitleFor } from "@/components/app-navigation";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+/** `demoMode` comes from the verified session (SSR, app/layout.tsx), never from the client. */
+export function AppShell({ children, demoMode = false }: { children: React.ReactNode; demoMode?: boolean }) {
   const pathname = usePathname();
   const { t } = useI18n();
   const context = navigationContext(pathname, t);
@@ -98,6 +99,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {context.detail ? <span className="shell-context-detail">{context.detail}</span> : null}
           </div>
         </header>
+        {demoMode ? (
+          <div className="shell-demo-banner" role="status" data-demo-banner>
+            <p>{t.shell.demoBanner}</p>
+            {/* Same logout as "Sign out": clears the demo session and returns to the sign-in page. */}
+            <form method="post" action="/auth/logout">
+              <Button type="submit" size="sm" variant="outline" aria-label={t.shell.exitDemoLabel}>{t.shell.exitDemo}</Button>
+            </form>
+          </div>
+        ) : null}
         <div id="conteudo" tabIndex={-1} className="shell-content outline-none">
           <div className="mx-auto w-full min-w-0 max-w-[1280px] px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-8">
             {children}

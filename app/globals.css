@@ -342,6 +342,10 @@
 @media (pointer: coarse) { .shell-sidebar .shell-logout { min-height: var(--control-touch-height); } }
 .shell-nav-tooltip { max-width: min(18rem, calc(100vw - 2rem)); overflow-wrap: anywhere; animation: none; transition: none; }
 .shell-topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: calc(var(--shell-header-height) + env(safe-area-inset-top, 0px)); padding: var(--space-1) var(--space-7); padding-top: calc(var(--space-1) + env(safe-area-inset-top, 0px)); background: var(--background); border-bottom: 1px solid var(--border); }
+/* Modo demo: faixa discreta acima do conteúdo; quebra linha em telas estreitas, sem rolagem horizontal. */
+.shell-demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); min-width: 0; max-width: 100%; padding: var(--space-2) var(--space-7); color: var(--info); background: var(--info-bg); border-bottom: 1px solid var(--info-border); font-size: 0.875rem; line-height: 1.45; }
+.shell-demo-banner p { flex: 1 1 16rem; min-width: 0; margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.shell-demo-banner form { flex: 0 0 auto; margin: 0; }
 .shell-navigation-trigger { flex: none; min-width: var(--control-height); min-height: var(--control-height); padding: var(--space-2); }
 .shell-context { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; font-size: var(--navigation-text-size); line-height: 1.45; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .shell-context-detail { padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--border); color: var(--foreground); }
@@ -361,6 +365,8 @@
 }
 @media (max-width: 767px) {
   .shell-topbar { padding-inline: calc(var(--space-3) + env(safe-area-inset-left, 0px)) calc(var(--space-3) + env(safe-area-inset-right, 0px)); }
+  .shell-demo-banner { flex-wrap: nowrap; gap: var(--space-3); font-size: 0.8125rem; line-height: 1.4; padding-inline: calc(var(--space-3) + env(safe-area-inset-left, 0px)) calc(var(--space-3) + env(safe-area-inset-right, 0px)); }
+  .shell-demo-banner p { flex-basis: auto; }
   .shell-navigation-trigger { min-width: var(--control-touch-height); min-height: var(--control-touch-height); }
 }
 

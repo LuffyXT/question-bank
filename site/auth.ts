@@ -22,8 +22,17 @@ export type AuthDeps = {
 };
 
 export const USER_EMAIL_HEADER = "x-banco-user-email";
+/** "owner" or "demo", set by the gate from the verified session (never from the client). */
+export const USER_ROLE_HEADER = "x-banco-user-role";
 export const SESSION_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+/** Demo (visitor) sessions are short: 2 hours. */
+export const DEMO_SESSION_MAX_AGE_SECONDS = 2 * 60 * 60;
 export const LOCAL_DEV_EMAIL = "local@localhost";
+/** Identity of every demo session; never an allowed owner e-mail (.invalid is reserved). */
+export const DEMO_SESSION_EMAIL = "demo@demo.invalid";
+
+export type SessionRole = "owner" | "demo";
+export type SessionIdentity = { email: string; role: SessionRole };
 
 const OAUTH_MAX_AGE_SECONDS = 10 * 60;
 const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -166,29 +175,53 @@ export async function createSessionCookie(url: URL, env: AuthEnv, email: string,
   const secret = sessionSecret(env);
   if (!secret) throw new Error("SESSION_SECRET ausente ou curto demais.");
   const iat = Math.floor(nowMs / 1000);
-  const token = await signToken("session", { v: 1, email: normalizeEmail(email), iat, exp: iat + SESSION_MAX_AGE_SECONDS }, secret);
+  const token = await signToken("session", { v: 1, role: "owner", email: normalizeEmail(email), iat, exp: iat + SESSION_MAX_AGE_SECONDS }, secret);
   const names = cookieNames(url);
   return serializeCookie(names.session, token, SESSION_MAX_AGE_SECONDS, names.secure);
 }
 
+/** Same signing key and cookie as the owner session, with role "demo" and a 2-hour lifetime. */
+export async function createDemoSessionCookie(url: URL, env: AuthEnv, nowMs: number): Promise<string> {
+  const secret = sessionSecret(env);
+  if (!secret) throw new Error("SESSION_SECRET ausente ou curto demais.");
+  const iat = Math.floor(nowMs / 1000);
+  const token = await signToken("session", { v: 1, role: "demo", email: DEMO_SESSION_EMAIL, iat, exp: iat + DEMO_SESSION_MAX_AGE_SECONDS }, secret);
+  const names = cookieNames(url);
+  return serializeCookie(names.session, token, DEMO_SESSION_MAX_AGE_SECONDS, names.secure);
+}
+
 /**
- * Returns the signed-in e-mail, or null. The e-mail must still match
- * ALLOWED_GOOGLE_EMAIL now, so changing that variable revokes old sessions;
- * rotating SESSION_SECRET revokes every session.
+ * Returns the verified session (e-mail and role), or null.
+ * Owner: the e-mail must still match ALLOWED_GOOGLE_EMAIL now, so changing that
+ * variable revokes old sessions. Tokens issued before roles existed carry no
+ * role and are owner tokens. Demo: role "demo", the fixed demo identity and a
+ * lifetime of at most 2 hours. Rotating SESSION_SECRET revokes every session.
  */
-export async function sessionEmail(request: Request, env: AuthEnv, nowMs: number): Promise<string | null> {
+export async function sessionIdentity(request: Request, env: AuthEnv, nowMs: number): Promise<SessionIdentity | null> {
   const url = new URL(request.url);
   const secret = sessionSecret(env);
   if (!secret || !transportAllowed(url)) return null;
   const token = readCookie(request, cookieNames(url).session);
   if (!token) return null;
   const payload = await verifyToken("session", token, secret, nowMs);
-  const email = normalizeEmail(payload?.email);
+  if (!payload) return null;
+  const email = normalizeEmail(payload.email);
+  if (payload.role === "demo") {
+    const iat = payload.iat, exp = payload.exp as number;
+    const shortLived = typeof iat === "number" && exp - iat <= DEMO_SESSION_MAX_AGE_SECONDS && iat * 1000 <= nowMs + 60_000;
+    return shortLived && email === DEMO_SESSION_EMAIL ? { email, role: "demo" } : null;
+  }
+  if (payload.role !== undefined && payload.role !== "owner") return null;
   if (!email) return null;
   const allowed = normalizeEmail(env.ALLOWED_GOOGLE_EMAIL);
-  if (allowed && email === allowed) return email;
-  if (email === LOCAL_DEV_EMAIL && mockAuthAllowed(url, env)) return email;
+  if (allowed && email === allowed) return { email, role: "owner" };
+  if (email === LOCAL_DEV_EMAIL && mockAuthAllowed(url, env)) return { email, role: "owner" };
   return null;
+}
+
+/** The signed-in e-mail (owner or demo), or null. */
+export async function sessionEmail(request: Request, env: AuthEnv, nowMs: number): Promise<string | null> {
+  return (await sessionIdentity(request, env, nowMs))?.email ?? null;
 }
 
 // -------------------------------------------------------------- id_token
@@ -327,6 +360,16 @@ async function logout(request: Request, url: URL): Promise<Response> {
   return redirect("/auth/login?saiu=1", [serializeCookie(names.session, "", 0, names.secure)], 303);
 }
 
+/** POST /auth/demo (same origin only): starts a 2-hour read-only demo session. */
+async function startDemo(request: Request, url: URL, env: AuthEnv, nowMs: number): Promise<Response> {
+  const locale = requestLocale(request);
+  const text = loginMessages[locale];
+  if (request.method !== "POST") return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "POST" } });
+  if (!sameOrigin(request, url)) return new Response(text.originNotAllowed, { status: 403 });
+  if (!sessionSecret(env)) return loginPage(url, env, "config", 503, [], locale);
+  return redirect("/", [await createDemoSessionCookie(url, env, nowMs)], 303);
+}
+
 async function devLogin(url: URL, env: AuthEnv, nowMs: number, locale: Locale = DEFAULT_LOCALE): Promise<Response> {
   if (!mockAuthAllowed(url, env) || !sessionSecret(env)) return new Response(loginMessages[locale].notFound, { status: 404 });
   return redirect(safeReturnTo(url.searchParams.get("return_to")), [await createSessionCookie(url, env, LOCAL_DEV_EMAIL, nowMs)]);
@@ -346,7 +389,8 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
   switch (url.pathname) {
     case "/auth/login": {
       if (!isGet) break;
-      if (await sessionEmail(request, env, resolved.now())) return redirect(safeReturnTo(url.searchParams.get("return_to")));
+      // Only an owner session skips the login page; a demo visitor may still sign in with Google.
+      if ((await sessionIdentity(request, env, resolved.now()))?.role === "owner") return redirect(safeReturnTo(url.searchParams.get("return_to")));
       // ?lang=en|pt-BR troca o idioma do login e grava a preferência (mesmo cookie da aplicação).
       const chosen = resolveLocale(url.searchParams.get("lang"));
       const pageLocale = chosen ?? locale;
@@ -358,6 +402,8 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
       return isGet ? finishGoogle(request, url, env, resolved) : new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
     case "/auth/logout":
       return logout(request, url);
+    case "/auth/demo":
+      return startDemo(request, url, env, resolved.now());
     case "/auth/dev-login":
       return isGet ? devLogin(url, env, resolved.now(), locale) : new Response(text.notFound, { status: 404 });
   }
@@ -388,15 +434,16 @@ export async function gateRequest(request: Request, env: AuthEnv, next: (request
     const legacy = legacyRedirectTarget(url);
     if (legacy) return redirect(legacy, [], 308);
   }
-  const email = await sessionEmail(request, env, (deps.now ?? Date.now)());
-  if (!email) {
+  const identity = await sessionIdentity(request, env, (deps.now ?? Date.now)());
+  if (!identity) {
     if (url.pathname.startsWith("/api/") || (request.method !== "GET" && request.method !== "HEAD")) {
       return Response.json({ error: loginMessages[requestLocale(request)].sessionExpired }, { status: 401, headers: { "cache-control": "private, no-store" } });
     }
     return redirect(loginPath(safeReturnTo(`${url.pathname}${url.search}`)));
   }
   const headers = stripIdentityHeaders(request.headers);
-  headers.set(USER_EMAIL_HEADER, email);
+  headers.set(USER_EMAIL_HEADER, identity.email);
+  headers.set(USER_ROLE_HEADER, identity.role);
   return next(new Request(request, { headers }));
 }
 
@@ -435,7 +482,9 @@ main{width:100%;max-width:380px;background:var(--card);border:1px solid var(--li
 .mark{font:italic 600 28px/1 Georgia,serif;color:var(--brand)}h1{font:600 26px/1.2 Georgia,serif;margin:12px 0 4px}p{margin:0 0 20px;color:var(--muted)}
 a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;font-weight:600;text-decoration:none;padding:0 16px}
 a.primary{background:var(--brand);color:var(--brand-text)}a.secondary{margin-top:12px;border:1px solid var(--line);color:var(--text)}
-a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
+form.demo{margin:12px 0 0}button.secondary{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border-radius:8px;font:inherit;font-weight:600;padding:0 16px;cursor:pointer;background:transparent;border:1px solid var(--line);color:var(--text)}
+button.secondary:hover{border-color:var(--brand)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
 .alert.error{background:var(--error-bg);color:var(--error)}.alert.notice{background:var(--notice-bg);color:var(--text)}.hint{margin:6px 0 0;font-size:13px;text-align:center}
 a.language{margin:16px auto 0;min-height:44px;width:max-content;font-weight:500;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 </style>
@@ -447,12 +496,14 @@ a.language{margin:16px auto 0;min-height:44px;width:max-content;font-weight:500;
 <p>${escapeHtml(text.intro)}</p>
 ${message ? `<div class="alert ${isNotice ? "notice" : "error"}" role="${isNotice ? "status" : "alert"}">${escapeHtml(message)}</div>` : ""}
 <a class="primary" href="/auth/google/start${query}">${escapeHtml(text.google)}</a>
+<form method="post" action="/auth/demo" class="demo"><button type="submit" class="secondary">${escapeHtml(text.demo)}</button></form>
+<p class="hint">${escapeHtml(text.demoHint)}</p>
 ${devLink}
 <a class="language" href="/auth/login?${escapeHtml(switchParams.toString())}" lang="${other}" hreflang="${other}" aria-label="${escapeHtml(text.switchLanguageLabel)}">${escapeHtml(text.switchLanguage)}</a>
 </main>
 </body>
 </html>`;
-  const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" });
+  const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-frame-options": "DENY", "referrer-policy": "same-origin" });
   for (const cookie of cookies) headers.append("set-cookie", cookie);
   return new Response(html, { status, headers });
 }

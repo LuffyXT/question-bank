@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as i18nConfig from "../lib/i18n/config.ts";
+import * as demoHandler from "../lib/demo/handler.ts";
 
 type Recorded = { via: "binding" | "fetch"; url: string; authorization: string | null; origin: string | null; browserAuthorization: string | null; body: string };
 type Env = { BANCO_QUESTOES_API_SECRET?: string; BANCO_QUESTOES_API_URL?: string; API?: { fetch: (url: URL, init: RequestInit) => Promise<Response> } };
@@ -11,6 +12,7 @@ type Env = { BANCO_QUESTOES_API_SECRET?: string; BANCO_QUESTOES_API_URL?: string
 // Production default: Service Binding env.API, no BANCO_QUESTOES_API_URL.
 function fixture() {
   let user = true, workerStatus = 200;
+  let role: string | undefined = "owner";
   const calls: Recorded[] = [];
   const record = (via: Recorded["via"]) => async (url: URL, init: RequestInit) => {
     const headers = new Headers(init.headers);
@@ -24,10 +26,10 @@ function fixture() {
   const fixtureModule = { exports: {} as { proxyDomainRequest: (request: Request) => Promise<Response> } };
   runInNewContext(source, {
     module: fixtureModule, exports: fixtureModule.exports, URL, Headers, Request, Response, AbortSignal, crypto:globalThis.crypto, console:{error:()=>{}},
-    require: (name: string) => name === "cloudflare:workers" ? { env } : name === "@/lib/i18n/config" ? i18nConfig : name === "@/lib/i18n/default-locale" ? { DEFAULT_LOCALE: "pt-BR" } : { getSessionUser: async () => user ? { email: "owner@example.com" } : null },
+    require: (name: string) => name === "cloudflare:workers" ? { env } : name === "@/lib/i18n/config" ? i18nConfig : name === "@/lib/i18n/default-locale" ? { DEFAULT_LOCALE: "pt-BR" } : name === "@/lib/demo/handler" ? demoHandler : { getSessionUser: async () => user ? { email: "owner@example.com", role } : null },
     fetch: record("fetch"),
   });
-  return { request: fixtureModule.exports.proxyDomainRequest, calls, env, unauthorized: () => {user = false;}, failWorker: () => {workerStatus = 401;} };
+  return { request: fixtureModule.exports.proxyDomainRequest, calls, env, unauthorized: () => {user = false;}, failWorker: () => {workerStatus = 401;}, asRole: (value: string | undefined) => {role = value;} };
 }
 
 test("adapter encaminha pelo Service Binding sem repassar credenciais do navegador", async () => {
@@ -88,4 +90,39 @@ test("adapter usa Worker HTTP em loopback somente quando o próprio pedido chega
     assert.equal((await misconfigured.request(new Request("http://localhost:5173/api/meta"))).status, 503, target);
     assert.equal(misconfigured.calls.length, 0, target);
   }
+});
+
+test("adapter: sessão demo nunca chega ao API Worker (zero chamadas) e responde pela camada demo", async () => {
+  const demo = fixture(); demo.asRole("demo");
+  // Even a fully configured Site (binding, secret and a loopback URL) must not be used.
+  demo.env.BANCO_QUESTOES_API_URL = "http://127.0.0.1:8787/";
+  const reads = ["/api/meta", "/api/dashboard", "/api/questions?page=1&pageSize=25", "/api/questions/115", "/api/statistics", "/api/review?limit=100",
+    "/api/attempts?limit=5", "/api/simulations", "/api/simulations/1", "/api/base-texts?summary=1", "/api/classifications", "/api/imports",
+    "/api/settings/entities", "/api/media?owner=question&id=115", "/api/media/9003"];
+  for (const path of reads) {
+    const response = await demo.request(new Request(`http://localhost:5173${path}`, { headers: { cookie: "locale=en" } }));
+    assert.equal(response.status, 200, path);
+  }
+  const image = await demo.request(new Request("https://site.qa/api/media/9003"));
+  assert.equal(image.headers.get("content-type"), "image/svg+xml");
+  const answer = await demo.request(new Request("https://site.qa/api/attempts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ questionId: 115, selectedOption: "C", confidence: "Seguro" }) }));
+  assert.equal(answer.status, 201);
+  for (const [method, path] of [["POST", "/api/questions"], ["PATCH", "/api/questions/101"], ["DELETE", "/api/media/9001"], ["POST", "/api/media"], ["PATCH", "/api/base-texts"], ["POST", "/api/settings/entities"]]) {
+    const refused = await demo.request(new Request(`https://site.qa${path}`, { method, headers: { "content-type": "application/json", cookie: "locale=en" }, body: "{}" }));
+    assert.equal(refused.status, 403, `${method} ${path}`);
+    assert.equal((await refused.json() as { error: string }).error, "Demo mode is read-only. Changes are not saved.");
+  }
+  assert.equal(demo.calls.length, 0);
+});
+
+test("adapter: papel ausente ou inesperado falha fechado para a camada demo", async () => {
+  for (const role of [undefined, "", "admin", "Owner"]) {
+    const f = fixture(); f.asRole(role);
+    const response = await f.request(new Request("https://site.qa/api/questions", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
+    assert.equal(response.status, 403, String(role));
+    assert.equal(f.calls.length, 0, String(role));
+  }
+  const owner = fixture();
+  assert.equal((await owner.request(new Request("https://site.qa/api/meta"))).status, 200);
+  assert.equal(owner.calls.length, 1, "owner still reaches the API Worker");
 });

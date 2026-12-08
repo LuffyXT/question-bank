@@ -68,6 +68,7 @@ test("i18n: inglês é o idioma nativo quando não há preferência salva", asyn
     "@/components/app-shell": { AppShell: ({ children }: { children: React.ReactNode }) => h("main", null, children) },
     "@/components/ui/sonner": { Toaster: () => null },
     "@/components/theme-provider": { ThemeProvider: ({ children }: { children: React.ReactNode }) => children },
+    "@/lib/server/session-user": { isDemoSession: async () => false },
   }, { locale: "native" });
   const layout = layoutLoader<typeof import("../app/layout.tsx")>("app/layout.tsx");
   const layoutI18n = layoutLoader<typeof import("../components/i18n-provider.tsx")>("components/i18n-provider.tsx");

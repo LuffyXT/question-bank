@@ -54,6 +54,9 @@ export const en = {
     skipToContent: "Skip to content",
     signOut: "Sign out",
     signOutLabel: "Sign out of your account",
+    demoBanner: "Demo mode — exploring sample CS, Math & Physics questions (read-only)",
+    exitDemo: "Exit demo",
+    exitDemoLabel: "Exit demo mode and return to the sign-in page",
   },
   theme: {
     toLight: "Use light theme",
@@ -188,6 +191,9 @@ export const ptBR: Widen<typeof en> = {
     skipToContent: "Pular para o conteúdo",
     signOut: "Sair",
     signOutLabel: "Sair da conta",
+    demoBanner: "Modo demo — explorando questões de exemplo de Computação, Matemática e Física (somente leitura)",
+    exitDemo: "Sair do demo",
+    exitDemoLabel: "Sair do modo demo e voltar à tela de entrada",
   },
   theme: {
     toLight: "Usar tema claro",

@@ -11,6 +11,7 @@ export const en = {
     subjectNoun: "subject", topicNoun: "topic", subtopicNoun: "subtopic", boardNoun: "exam board", organizationNoun: "institution",
     contestNoun: "exam", roleNoun: "role", difficultyNoun: "difficulty", passageNoun: "passage",
     unknownTopic: "Topic not provided",
+    allTopics: "All topics",
   },
   filters: {
     selectedSuffix: (count: number) => ` · ${count} selected`,
@@ -71,6 +72,7 @@ export const ptBR: Widen<typeof en> = {
     subjectNoun: "disciplina", topicNoun: "assunto", subtopicNoun: "subassunto", boardNoun: "banca", organizationNoun: "órgão",
     contestNoun: "concurso", roleNoun: "cargo", difficultyNoun: "dificuldade", passageNoun: "texto-base",
     unknownTopic: "Assunto não informado",
+    allTopics: "Todos os assuntos",
   },
   filters: {
     selectedSuffix: (count) => ` · ${count} selecionado(s)`,

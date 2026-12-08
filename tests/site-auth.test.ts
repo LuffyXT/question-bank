@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  LOCAL_DEV_EMAIL, SESSION_MAX_AGE_SECONDS, USER_EMAIL_HEADER,
-  authorizedEmailFromClaims, gateRequest, handleAuthRoute, safeReturnTo, sessionEmail, signToken, verifyToken,
+  DEMO_SESSION_EMAIL, DEMO_SESSION_MAX_AGE_SECONDS, LOCAL_DEV_EMAIL, SESSION_MAX_AGE_SECONDS, USER_EMAIL_HEADER, USER_ROLE_HEADER,
+  authorizedEmailFromClaims, createSessionCookie, gateRequest, handleAuthRoute, safeReturnTo, sessionEmail, sessionIdentity, signToken, verifyToken,
   type AuthEnv,
 } from "../site/auth.ts";
 
@@ -267,4 +267,85 @@ test("Auth: inglês é o padrão do login e das respostas de /auth; ?lang troca 
   assert.equal(logout!.status, 405);
   assert.equal(await logout!.text(), "Method not allowed.");
   assert.equal(await (await handleAuthRoute(new Request(`${SITE}/auth/inexistente`), env, deps))!.text(), "Not found.");
+});
+
+// ----------------------------------------------------------------- demo mode
+
+async function startDemo(headers: Record<string, string> = { origin: SITE }, method = "POST") {
+  return (await handleAuthRoute(new Request(`${SITE}/auth/demo`, { method, headers }), env, deps))!;
+}
+
+test("Demo: login mostra Try Demo (en) e Explorar modo demo (pt-BR) como POST /auth/demo", async () => {
+  const page = (await handleAuthRoute(new Request(`${SITE}/auth/login`), env, deps))!;
+  // "no-referrer" makes Chrome send Origin: null on same-origin form POSTs, which sameOrigin() rightly rejects.
+  assert.equal(page.headers.get("referrer-policy"), "same-origin");
+  const en = await page.text();
+  assert.match(en, /<form method="post" action="\/auth\/demo" class="demo"><button type="submit" class="secondary">Try Demo<\/button><\/form>/);
+  assert.match(en, /Read-only; nothing is saved\./);
+  const pt = await (await handleAuthRoute(new Request(`${SITE}/auth/login`, { headers: { cookie: "locale=pt-BR" } }), env, deps))!.text();
+  assert.match(pt, /action="\/auth\/demo"[\s\S]*>Explorar modo demo<\/button>/);
+});
+
+test("Demo: POST /auth/demo cria sessão assinada role demo de 2 horas; GET e origem inválida são recusados", async () => {
+  const response = await startDemo();
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "/");
+  const cookie = setCookies(response).find((value) => value.startsWith("__Host-banco_session="))!;
+  assert.match(cookie, new RegExp(`Max-Age=${DEMO_SESSION_MAX_AGE_SECONDS}; HttpOnly; SameSite=Lax; Secure$`));
+  const token = cookieValue(response, "__Host-banco_session");
+  const payload = await verifyToken("session", token, env.SESSION_SECRET!, NOW);
+  assert.equal(payload?.role, "demo");
+  assert.equal(payload?.email, DEMO_SESSION_EMAIL);
+  assert.equal(Number(payload?.exp) - Number(payload?.iat), 2 * 60 * 60);
+  const session = `__Host-banco_session=${token}`;
+  assert.deepEqual(await sessionIdentity(new Request(`${SITE}/`, { headers: { cookie: session } }), env, NOW), { email: DEMO_SESSION_EMAIL, role: "demo" });
+  assert.equal(await sessionIdentity(new Request(`${SITE}/`, { headers: { cookie: session } }), env, NOW + (DEMO_SESSION_MAX_AGE_SECONDS + 1) * 1000), null, "expires after 2 hours");
+
+  assert.equal((await startDemo({ origin: SITE }, "GET")).status, 405);
+  assert.equal((await startDemo({ origin: "https://evil.example" })).status, 403);
+  assert.equal((await startDemo({})).status, 403);
+  assert.equal((await startDemo({ "sec-fetch-site": "cross-site" })).status, 403);
+  assert.equal((await startDemo({ "sec-fetch-site": "same-origin" })).status, 303);
+  assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/demo`, { method: "POST", headers: { origin: SITE } }), { ...env, SESSION_SECRET: "" }, deps))!.status, 503);
+});
+
+test("Demo: só tokens demo legítimos valem; papel e e-mail nunca viram proprietário", async () => {
+  const secret = env.SESSION_SECRET!, iat = NOW / 1000;
+  const cookieFor = async (payload: Record<string, unknown>) => `__Host-banco_session=${await signToken("session", payload, secret)}`;
+  const identity = async (payload: Record<string, unknown>) => sessionIdentity(new Request(`${SITE}/`, { headers: { cookie: await cookieFor(payload) } }), env, NOW);
+  assert.equal(await identity({ v: 1, role: "demo", email: DEMO_SESSION_EMAIL, iat, exp: iat + 3 * 3600 }), null, "lifetime above 2 hours");
+  assert.equal(await identity({ v: 1, role: "demo", email: "dono@example.com", iat, exp: iat + 3600 }), null, "demo role with the owner e-mail");
+  assert.equal(await identity({ v: 1, role: "admin", email: "dono@example.com", iat, exp: iat + 3600 }), null, "unknown role");
+  assert.equal(await identity({ v: 1, email: DEMO_SESSION_EMAIL, iat, exp: iat + 3600 }), null, "demo e-mail without role");
+  assert.deepEqual(await identity({ v: 1, email: "dono@example.com", iat, exp: iat + 3600 }), { email: "dono@example.com", role: "owner" }, "pre-role owner tokens stay valid");
+  assert.deepEqual(await identity({ v: 1, role: "owner", email: "dono@example.com", iat, exp: iat + 3600 }), { email: "dono@example.com", role: "owner" });
+  // Owner sessions created now carry the explicit role.
+  const owner = await createSessionCookie(new URL(SITE), env, "dono@example.com", NOW);
+  assert.equal((await verifyToken("session", owner.split(";")[0].split("=")[1], secret, NOW))?.role, "owner");
+});
+
+test("Demo: gate remove papel/e-mail forjados e injeta role demo ou owner a partir do cookie", async () => {
+  const seen: Request[] = [];
+  const next = (request: Request) => { seen.push(request); return new Response("ok"); };
+  const forged = { [USER_EMAIL_HEADER]: "dono@example.com", [USER_ROLE_HEADER]: "owner", "x-banco-user-anything": "1" };
+  const demoCookie = `__Host-banco_session=${cookieValue(await startDemo(), "__Host-banco_session")}`;
+  assert.equal((await gateRequest(new Request(`${SITE}/api/questions`, { headers: { ...forged, cookie: demoCookie } }), env, next, deps)).status, 200);
+  assert.equal(seen[0].headers.get(USER_EMAIL_HEADER), DEMO_SESSION_EMAIL);
+  assert.equal(seen[0].headers.get(USER_ROLE_HEADER), "demo");
+  assert.equal(seen[0].headers.get("x-banco-user-anything"), null);
+  await gateRequest(new Request(`${SITE}/bank`, { headers: { [USER_ROLE_HEADER]: "demo", cookie: await signedIn() } }), env, next, deps);
+  assert.equal(seen[1].headers.get(USER_ROLE_HEADER), "owner");
+  // Without a session, a forged role header gets nothing.
+  assert.equal((await gateRequest(new Request(`${SITE}/api/meta`, { headers: forged }), env, next, deps)).status, 401);
+  assert.equal(seen.length, 2);
+});
+
+test("Demo: /auth/login não pula a tela para o visitante; logout encerra a sessão demo", async () => {
+  const demoCookie = `__Host-banco_session=${cookieValue(await startDemo(), "__Host-banco_session")}`;
+  const login = await handleAuthRoute(new Request(`${SITE}/auth/login`, { headers: { cookie: demoCookie } }), env, deps);
+  assert.equal(login!.status, 200, "a demo visitor can still sign in with Google");
+  const out = await handleAuthRoute(new Request(`${SITE}/auth/logout`, { method: "POST", headers: { origin: SITE, cookie: demoCookie } }), env, deps);
+  assert.equal(out!.status, 303);
+  assert.equal(out!.headers.get("location"), "/auth/login?saiu=1");
+  assert.ok(setCookies(out!).some((value) => value.startsWith("__Host-banco_session=;") && value.includes("Max-Age=0")));
 });
