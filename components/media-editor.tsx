@@ -24,7 +24,7 @@ function PendingPreview({file,altText}:{file:File;altText:string}){
   return <img src={url} alt={altText} className="max-h-32 max-w-full rounded border object-contain" />;
 }
 
-type Props={owner:"question"|"baseText"|"candidate"|"importBaseText";id?:number|null;initialImages?:MediaAsset[];pending?:PendingImage[];onPendingChange?:(images:PendingImage[])=>void;onChanged?:()=>void};
+type Props={owner:"question"|"baseText"|"candidate"|"importBaseText";id?:number|null;initialImages?:MediaAsset[];pending?:PendingImage[];onPendingChange?:(images:PendingImage[])=>void;onChanged?:()=>void;onImagesChange?:(images:MediaAsset[])=>void};
 
 export async function uploadPendingImages(owner:Props["owner"],id:number,pending:PendingImage[],onUploaded?:(item:PendingImage)=>void){
   let uploaded=0;
@@ -39,7 +39,7 @@ export async function uploadPendingImages(owner:Props["owner"],id:number,pending
   return uploaded;
 }
 
-export function MediaEditor({owner,id,initialImages,pending,onPendingChange,onChanged}:Props){
+export function MediaEditor({owner,id,initialImages,pending,onPendingChange,onChanged,onImagesChange}:Props){
   const [images,setImages]=useState<MediaAsset[]>(initialImages??[]);
   const [previousInitialImages,setPreviousInitialImages]=useState(initialImages);
   if(previousInitialImages!==initialImages){setPreviousInitialImages(initialImages);if(initialImages)setImages(initialImages);}
@@ -60,7 +60,7 @@ export function MediaEditor({owner,id,initialImages,pending,onPendingChange,onCh
     const response=await fetch(`/api/media?owner=${owner}&id=${id}`,{cache:"no-store"});
     const payload=await response.json() as {images?:MediaAsset[];error?:string};
     if(!response.ok)throw new Error(payload.error||"Não foi possível atualizar as imagens.");
-    setImages(payload.images??[]);onChanged?.();
+    setImages(payload.images??[]);onChanged?.();onImagesChange?.(payload.images??[]);
   }
 
   async function add(files:FileList|null){

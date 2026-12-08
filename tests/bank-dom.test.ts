@@ -108,3 +108,16 @@ test('Banco: checkboxes reais ficam quadrados e rótulos preservam alvo ampliado
  }
  walk(parsed.root);for(const c of d.querySelectorAll('[role=checkbox]'))assert.ok(c.classList.contains('size-4'));assert.ok(el('[aria-label="Selecionar questão 401"]').closest('.bank-checkbox-target'));assert.equal(el('tbody tr td[data-label=Tentativas]').textContent,'0');
 });
+test('Banco: Sheet oferece Excluir questão, fecha o detalhe e usa o mesmo diálogo de impacto',async()=>{
+ const h=await mountBank({dependencies:true});await click(el('[aria-label="Visualizar questão 401"]'));await button('Excluir questão');
+ assert.equal(d.querySelector('[data-bank-detail]'),null);assert.equal(h.requests.at(-1)!.url,'/api/questions/401?impact=1');const dialog=el('[data-question-deletion]');assert.match(dialog.textContent??'',/Excluir questão #401\?/);assert.match(dialog.textContent??'',/A exclusão é permanente/);assert.match(dialog.textContent??'',/7 tentativas/);
+ await button('Cancelar');assert.equal(mutations(h).length,0);assert.ok(d.querySelector('[aria-label="Selecionar questão 401"]'));
+ await click(el('[aria-label="Visualizar questão 401"]'));await button('Excluir questão');await button('Continuar');await button('Excluir permanentemente');
+ assert.deepEqual(mutations(h).map(r=>[r.init?.method,r.url]),[['DELETE','/api/questions/401?permanent=1']]);assert.equal(d.querySelector('[role=alertdialog]'),null);assert.equal(d.querySelector('[aria-label="Selecionar questão 401"]'),null);assert.match(h.notices.join(),/Questão excluída/);
+});
+test('Banco: anular em lote pede confirmação explicando o recálculo; cancelar não envia nada',async()=>{
+ const cancelled=await mountBank({confirm:false});await rowSelect(401);await select('Ação em lote','Status: Anulada');await button('Aplicar somente às selecionadas');
+ assert.match(cancelled.confirmations.at(-1)!,/Anular 1 questão\(ões\).*sem gabarito.*Nenhuma tentativa será apagada/);assert.equal(mutations(cancelled).length,0);
+ const h=await mountBank();await rowSelect(401);await rowSelect(402);await select('Ação em lote','Status: Anulada');await button('Aplicar somente às selecionadas');
+ assert.deepEqual(mutations(h).map(r=>({url:r.url,method:r.init?.method,body:r.body})),[{url:'/api/questions/bulk',method:'PATCH',body:{ids:[401,402],action:'status',value:'Anulada'}}]);
+});

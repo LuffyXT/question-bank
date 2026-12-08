@@ -58,3 +58,49 @@ test('Formulário: limitações de seleção contextual e retorno de foco reprod
 });
 
 test('Formulário: conteúdo extenso e nomes longos permanecem integrais em todos os tamanhos simulados',async()=>{const api=await mountForm({edit:true,question:longFormQuestion,catalog:longFormCatalog,saveError:'Local'});const node=el('#base-text');for(const width of [1440,1024,768,390,320])await act(async()=>{formEnv.resize(width);});assert.ok(el('#base-text')===node);assert.equal(value('#base-text'),longFormQuestion.baseTextContent);assert.equal(options().length,8);assert.equal(el('#board').textContent,longFormCatalog.boards[0].name);await submit();assert.equal(api.saves()[0].body!.baseTextContent,longFormQuestion.baseTextContent);assert.deepEqual(api.saves()[0].body!.options,longFormQuestion.options);});
+
+const deletion=()=>el('[data-question-deletion]');
+const actionButton=()=>el<HTMLButtonElement>('[data-question-deletion] button:last-child');
+const baseLinkOptions=async()=>{const trigger=el('[aria-label="Vínculo do texto-base"]');await key(trigger,'ArrowDown');const labels=[...d.querySelectorAll('[role=option]')].map(n=>n.textContent);await key(el('[role=listbox]'),'Escape');return labels;};
+test('Formulário: excluir questão com histórico exige duas confirmações, trava botões e volta ao Banco',async()=>{
+ const api=await mountForm({edit:true,holdDelete:true,impact:{requiresPermanent:true,dependencies:[{label:'Tentativas',count:3,consequence:'Serão excluídas do Histórico e das estatísticas.'},{label:'Imagens',count:2,consequence:'As imagens exclusivas serão removidas do armazenamento e do banco.'}]}});
+ await button('Excluir questão');assert.ok(api.requests.some(r=>r.url==='/api/questions/401?impact=1'));
+ const text=deletion().textContent!;assert.match(text,/Excluir questão #401\?/);assert.match(text,/A exclusão é permanente/);assert.match(text,/comentário\/resolução/);assert.match(text,/3 tentativas/);assert.match(text,/2 imagens/);assert.ok(el('.question-delete-excerpt').textContent!.startsWith(literalStatement.slice(0,40)));
+ assert.equal(api.mutations().length,0);await button('Continuar');assert.match(deletion().textContent!,/Confirmar exclusão permanente da questão #401/);assert.equal(api.mutations().length,0);
+ await button('Excluir permanentemente');assert.deepEqual(api.mutations().map(r=>[r.method,r.url]),[['DELETE','/api/questions/401?permanent=1']]);
+ assert.equal(actionButton().disabled,true);assert.ok([...deletion().querySelectorAll('button')].every(n=>n.disabled));await button('Excluir permanentemente');assert.equal(api.mutations().length,1);
+ assert.equal(api.notices.length,0);assert.equal(api.destinations.length,0);
+ await api.release('delete');assert.match(api.notices.join(),/Questão excluída/);assert.deepEqual(api.destinations,['/banco']);assert.equal(api.saves().filter(r=>r.method!=='DELETE').length,0);
+});
+test('Formulário: excluir sem histórico pede uma confirmação; cancelar não envia mutação',async()=>{
+ const api=await mountForm({edit:true});await button('Excluir questão');assert.match(deletion().textContent!,/Nenhum relacionamento histórico/);assert.match(deletion().textContent!,/A exclusão é permanente/);await button('Cancelar');assert.equal(d.querySelector('[role=alertdialog]'),null);assert.equal(api.mutations().length,0);assert.equal(api.destinations.length,0);
+ await button('Excluir questão');await key(deletion(),'Escape');assert.equal(d.querySelector('[role=alertdialog]'),null);assert.equal(api.mutations().length,0);
+ await button('Excluir questão');await button('Excluir permanentemente');assert.deepEqual(api.mutations().map(r=>[r.method,r.url]),[['DELETE','/api/questions/401']]);assert.deepEqual(api.destinations,['/banco']);
+});
+test('Formulário: falha ao excluir mantém diálogo, questão e formulário sem sucesso falso',async()=>{
+ const api=await mountForm({edit:true,deleteError:'Falha local ao excluir questão'});await button('Excluir questão');await button('Excluir permanentemente');
+ assert.match(api.notices.join(),/Falha local ao excluir questão/);assert.equal(api.notices.some(n=>/Questão excluída/.test(n)),false);assert.ok(d.querySelector('[role=alertdialog]'));assert.equal(actionButton().disabled,false);assert.equal(api.destinations.length,0);assert.equal(value('#statement'),literalStatement);
+ await button('Cancelar');assert.equal(d.querySelector('[data-slot=alert-dialog-overlay]'),null);
+});
+test('Formulário: nova questão não oferece exclusão',async()=>{await mountForm();assert.equal([...d.querySelectorAll('button')].some(n=>n.textContent?.trim()==='Excluir questão'),false);assert.equal(d.querySelector('[data-question-deletion]'),null);});
+test('Formulário: trocar gabarito de questão com tentativas avisa o recálculo e informa o resultado',async()=>{
+ const api=await mountForm({edit:true,question:{...formQuestion,attemptCount:3},recalculatedAttempts:3});assert.equal(d.querySelector('.qf-answer-warning'),null);
+ await select('#answer-key','C');const warning=el('.qf-answer-warning').textContent!;assert.match(warning,/3 tentativa\(s\) registrada\(s\)/);assert.match(warning,/recalculados com o novo gabarito/);assert.match(warning,/Nenhuma tentativa será apagada/);
+ await select('#answer-key','B');assert.equal(d.querySelector('.qf-answer-warning'),null);
+ await select('#status','Anulada');assert.ok(el('.qf-answer-warning'),'anular também muda o gabarito efetivo');await select('#status','Ativa');
+ await select('#answer-key','C');await submit();assert.equal(api.saves()[0].body!.answerKey,'C');assert.match(api.notices.join(),/3 tentativa\(s\) recalculada\(s\) com o novo gabarito/);assert.deepEqual(api.destinations,['/banco']);
+});
+test('Formulário: sem tentativas, trocar gabarito não mostra aviso',async()=>{await mountForm({edit:true,question:{...formQuestion,attemptCount:0}});await select('#answer-key','C');assert.equal(d.querySelector('.qf-answer-warning'),null);});
+test('Formulário: busca de texto-base filtra por conteúdo sem acento e por ID, mantendo o vínculo atual',async()=>{
+ const api=await mountForm({edit:true,saveError});const current=`${formQuestion.baseTextTitle} · 2 questão(ões)`,other='Outro texto compartilhado · 3 questão(ões)';
+ assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);
+ await input('#base-text-search','OUTRO CONTEUDO');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);assert.match(el('[data-question-form] [role=status]').textContent!,/2 texto\(s\)-base/);
+ await input('#base-text-search','#92');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);
+ await input('#base-text-search','inexistente local');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current]);assert.match(el('[data-question-form] [role=status]').textContent!,/1 texto\(s\)-base/);
+ await select('[aria-label="Vínculo do texto-base"]','Criar novo / sem vínculo');await input('#base-text-search','inexistente local');assert.match(el('[data-question-form] [role=status]').textContent!,/Nenhum texto-base encontrado/);
+ await input('#base-text-search','compartilhado');await select('[aria-label="Vínculo do texto-base"]',other);assert.equal(value('#base-text'),'Outro conteúdo literal');await submit();assert.equal(api.saves()[0].body!.baseTextId,'92');
+});
+test('Formulário: Desvincular texto-base limpa o vínculo explicitamente e preserva o enunciado',async()=>{
+ const api=await mountForm({edit:true,saveError});await button('Desvincular texto-base');assert.equal(value('#base-text'),'');assert.equal(value('#base-title'),'');assert.equal([...d.querySelectorAll('button')].some(n=>n.textContent?.trim()==='Desvincular texto-base'),false);
+ await submit();const body=api.saves()[0].body!;assert.equal(body.baseTextId,'');assert.equal(body.baseTextContent,'');assert.equal(body.statement,literalStatement);
+});

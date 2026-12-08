@@ -8,6 +8,7 @@ import {
   getQuestionById,
 } from "@/lib/server/questions";
 import type { QuestionOption } from "@/lib/types";
+import { answerKeyRegradeStatements, effectiveAnswerKey } from "@/lib/server/answer-regrade";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +134,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (clean(body.subtopic) && !subtopicId) return NextResponse.json({error:"Selecione o subassunto existente ou use Criar e selecionar."},{status:400});
     const hierarchyError=await questionHierarchyError(disciplineId,topicId,subtopicId,current);
     if (hierarchyError) return NextResponse.json({error:hierarchyError},{status:400});
+    const subtopicName = subtopicId
+      ? (await getD1().prepare("SELECT name FROM subtopics WHERE id=?").bind(subtopicId).first<{name:string}>())?.name ?? null
+      : null;
     const [difficulty,board,organization,contest,role] = await Promise.all([
       catalogValue("difficulty",body.difficultyId,body.difficulty||"Média"), catalogValue("board",body.boardId,body.board),
       catalogValue("organization",body.organizationId,body.organization), catalogValue("contest",body.contestId,body.contest), catalogValue("role",body.roleId,body.role),
@@ -149,6 +153,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       const existing = await db.prepare("SELECT id FROM base_texts WHERE id=?").bind(requestedBaseTextId).first<{id:number}>();
       if (!existing) return NextResponse.json({error:"Texto-base não encontrado."},{status:400});
       baseTextId = Number(existing.id);
+    } else if (requestedBaseTextId && requestedBaseTextId === baseTextId && !baseTextContent) {
+      // Mesmo ID sem conteúdo: mantém o vínculo atual. Desvincular exige baseTextId vazio/null.
     } else if (baseTextContent) {
       // Copy on edit: another question may use the same original base text.
       if (baseTextContent !== current.baseTextContent || baseTextTitle !== current.baseTextTitle) {
@@ -157,6 +163,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     } else {
       baseTextId = null;
     }
+
+    const newStatus = annulled ? "Anulada" : clean(body.status) ?? (answerKey ? "Ativa" : "Sem gabarito");
+    const nextKey = effectiveAnswerKey(newStatus, answerKey);
+    const answerKeyChanged = effectiveAnswerKey(current.status, current.answerKey) !== nextKey;
+    const regrade = answerKeyChanged ? await answerKeyRegradeStatements(id, nextKey) : null;
 
     const updateQuestion = db
       .prepare(`
@@ -176,7 +187,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         disciplineId,
         topicId,
         subtopicId,
-        clean(body.subtopic),
+        subtopicName,
         classificationMethod,
         classificationConfidence,
         body.classificationReviewRequired ? 1 : 0,
@@ -192,7 +203,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         current.sourceType === "Oficial" && contentChanges.length ? "Oficial" : clean(body.sourceType) ?? "Manual",
         clean(body.sourceName),
         clean(body.notes),
-        annulled ? "Anulada" : clean(body.status) ?? (answerKey ? "Ativa" : "Sem gabarito"),
+        newStatus,
         body.transcriptionCorrected || (current.sourceType === "Oficial" && contentChanges.length) ? 1 : 0,
         id,
       );
@@ -217,8 +228,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         ...(baseInsert ? [baseInsert] : []),
         updateQuestion,
         db.prepare("DELETE FROM question_options WHERE question_id = ?").bind(id),
-        ...options.map((option: { label: string; content: string; position: number }) =>
-          db.prepare("INSERT INTO question_options (question_id, label, content, position) VALUES (?, ?, ?, ?)").bind(id, option.label, option.content, option.position)),
+        // Uma instrução para até 26 alternativas: o D1 Free limita consultas por invocação.
+        db.prepare("INSERT INTO question_options (question_id, label, content, position) SELECT ?, json_extract(value,'$.label'), json_extract(value,'$.content'), json_extract(value,'$.position') FROM json_each(?) ORDER BY key")
+          .bind(id, JSON.stringify(options.map((option: { label: string; content: string; position: number }) => ({ label: option.label, content: option.content, position: option.position })))),
+        ...(regrade?.statements ?? []),
         ...mediaCopies,
         ...(current.sourceType === "Oficial" && contentChanges.length
           ? contentChanges.map(([field,oldValue,newValue])=>db.prepare("INSERT INTO question_transcription_audits (question_id,field,old_value,new_value) VALUES (?,?,?,?)").bind(id,field,oldValue,newValue))
@@ -232,7 +245,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({error:"A alteração não foi concluída. Confira o texto-base e as imagens; tente novamente."},{status:500});
     }
 
-    return NextResponse.json({ question: await getQuestionById(id) });
+    return NextResponse.json({
+      question: await getQuestionById(id),
+      answerKeyChanged,
+      recalculatedAttempts: regrade?.attempts ?? 0,
+      recalculatedSimulations: regrade?.simulations ?? 0,
+    });
   } catch (error) {
     console.error("question_update_failed", error);
     return NextResponse.json(
@@ -258,7 +276,15 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       );
     }
     await permanentlyDeleteQuestions([id]);
-    return NextResponse.json({ ok: true });
+    const count = (label: string) => impact.dependencies.find((entry) => entry.label === label)?.count ?? 0;
+    return NextResponse.json({
+      ok: true,
+      id,
+      deletedAttempts: count("Tentativas"),
+      removedFromSimulations: count("Vínculos de simulado"),
+      removedImages: count("Imagens"),
+      message: `Questão #${id} excluída permanentemente.`,
+    });
   } catch (error) {
     console.error("question_delete_failed", error);
     return NextResponse.json(

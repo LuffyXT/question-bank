@@ -5,11 +5,13 @@ import "./question-form.css";
 
 import { removeQuestionOption } from "@/lib/question-options";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Save, Trash2, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { getMeta, invalidateMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/page-heading";
 import { MediaEditor, uploadPendingImages, type PendingImage } from "@/components/media-editor";
+import { QuestionDeleteDialog } from "@/components/question-delete-dialog";
+import { filterBySearch } from "@/lib/settings-search";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -123,6 +125,10 @@ export function QuestionForm({ editId }: { editId?: number }) {
   const [entityName,setEntityName]=useState("");
   const [entityBusy,setEntityBusy]=useState(false);
   const [entityError,setEntityError]=useState("");
+  // Estado salvo da questão em edição: base do aviso de troca de gabarito com tentativas registradas.
+  const [original,setOriginal]=useState<{answerKey:string|null;attemptCount:number}|null>(null);
+  const [baseSearch,setBaseSearch]=useState("");
+  const [deleting,setDeleting]=useState<number|null>(null);
 
   useEffect(() => {
     let active = true;
@@ -144,6 +150,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
         if (questionPayload?.error) throw new Error(questionPayload.error);
         if (questionPayload?.question) {
           setForm(fromQuestion(questionPayload.question));
+          setOriginal({answerKey:effectiveKey(questionPayload.question.status,questionPayload.question.answerKey),attemptCount:Number(questionPayload.question.attemptCount??0)});
           setExistingQuestionImages(questionPayload.question.images??[]);
           setExistingBaseImages(questionPayload.question.baseTextImages??[]);
           setLoadedBaseId(questionPayload.question.baseTextId??null);
@@ -167,6 +174,25 @@ export function QuestionForm({ editId }: { editId?: number }) {
   const topics = useMemo(() => meta?.topics.filter((topic)=>topic.disciplineId===Number(form.disciplineId)&&(topic.active!==false||String(topic.id)===form.topicId)) ?? [], [meta,form.disciplineId,form.topicId]);
   const subtopics = useMemo(() => meta?.subtopics.filter((entry)=>entry.parentId===Number(form.topicId)&&(entry.active!==false||String(entry.id)===form.subtopicId)) ?? [], [meta,form.topicId,form.subtopicId]);
   const selectable=(items:Array<{id:number;name:string;active?:boolean}>,value:string)=>items.filter((entry)=>entry.active!==false||String(entry.id)===value);
+  // Busca local (sem acentos/maiúsculas) por título, conteúdo ou ID; o texto vinculado continua sempre na lista.
+  const baseOptions = useMemo(() => {
+    const found = filterBySearch(baseTexts, baseSearch, (item) => [item.title, item.content, String(item.id), `#${item.id}`]);
+    const current = baseTexts.find((item) => String(item.id) === form.baseTextId);
+    return current && !found.includes(current) ? [current, ...found] : found;
+  }, [baseTexts, baseSearch, form.baseTextId]);
+  const answerKeyChanged = !!original && original.attemptCount > 0 && effectiveKey(form.status, form.answerKey) !== original.answerKey;
+
+  function unlinkBaseText() {
+    setForm((current)=>({...current,baseTextId:"",baseTextTitle:"",baseTextContent:""}));
+    setBaseSearch("");
+  }
+
+  async function questionDeleted() {
+    setDeleting(null);
+    invalidateMeta();
+    window.dispatchEvent(new Event("bank-meta-changed"));
+    window.location.assign("/banco");
+  }
 
   function openCreate(kind:NonNullable<typeof creating>) {
     if(kind==="topic"&&!form.disciplineId){toast.error("Selecione primeiro uma Disciplina.");return;}
@@ -242,10 +268,10 @@ export function QuestionForm({ editId }: { editId?: number }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(requestBody),
       });
-      let payload = await response.json() as {error?:string;message?:string;confirmationRequired?:boolean;question?:Question};
+      let payload = await response.json() as {error?:string;message?:string;confirmationRequired?:boolean;question?:Question;recalculatedAttempts?:number};
       if (response.status === 409 && payload.confirmationRequired && window.confirm(payload.message)) {
         response = await fetch(`/api/questions/${savedId}`, { method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({...requestBody,transcriptionCorrectionConfirmed:true}) });
-        payload = await response.json() as {error?:string;message?:string;confirmationRequired?:boolean;question?:Question};
+        payload = await response.json() as {error?:string;message?:string;confirmationRequired?:boolean;question?:Question;recalculatedAttempts?:number};
       }
       if (!response.ok) throw new Error(payload.error || "Não foi possível salvar.");
       const questionId=Number(payload.question?.id);
@@ -260,7 +286,8 @@ export function QuestionForm({ editId }: { editId?: number }) {
           await uploadPendingImages("baseText",baseId,pendingBaseImages,(uploaded)=>setPendingBaseImages((current)=>current.filter((item)=>item!==uploaded)));
         }
       }catch(reason){throw new Error(`Questão salva. ${reason instanceof Error?reason.message:"Falha ao anexar imagem."} As imagens pendentes permanecem no formulário para nova tentativa.`);}
-      toast.success(editId ? "Questão atualizada." : "Questão adicionada ao banco.");
+      const recalculated=Number(payload.recalculatedAttempts||0);
+      toast.success(editId ? (recalculated ? `Questão atualizada; ${recalculated} tentativa(s) recalculada(s) com o novo gabarito.` : "Questão atualizada.") : "Questão adicionada ao banco.");
       invalidateMeta();
       window.location.assign("/banco");
     } catch (reason) {
@@ -281,9 +308,12 @@ export function QuestionForm({ editId }: { editId?: number }) {
         title={editId ? "Editar questão" : "Nova questão"}
         description="Campos com * são obrigatórios. Preserve o conteúdo original e confira a classificação antes de salvar."
         actions={
-          <Button type="submit" disabled={saving}>
-            <Save /> {saving ? "Salvando..." : editId ? "Salvar alterações" : "Salvar questão"}
-          </Button>
+          <>
+            {editId ? <Button type="button" variant="outline" className="qf-delete" disabled={saving} onClick={()=>setDeleting(editId)}><Trash2 /> Excluir questão</Button> : null}
+            <Button type="submit" disabled={saving}>
+              <Save /> {saving ? "Salvando..." : editId ? "Salvar alterações" : "Salvar questão"}
+            </Button>
+          </>
         }
       />
 
@@ -390,7 +420,9 @@ export function QuestionForm({ editId }: { editId?: number }) {
         <header className="qf-section-heading"><h2 id="qf-content-title">Conteúdo da questão</h2></header>
         <div className="qf-content-fields">
               <Field label="Texto-base (opcional)" htmlFor="base-text">
-                <Select value={form.baseTextId||"none"} onValueChange={(value)=>{const selected=baseTexts.find((item)=>String(item.id)===value);setForm((current)=>({...current,baseTextId:value==="none"?"":value,baseTextTitle:selected?.title||"",baseTextContent:selected?.content||""}));}}><SelectTrigger aria-label="Vínculo do texto-base" className="mb-2 w-full"><SelectValue placeholder="Novo texto-base ou existente"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Criar novo / sem vínculo</SelectItem>{baseTexts.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.title||`Texto ${item.id}`} · {item.questionCount} questão(ões)</SelectItem>)}</SelectContent></Select>
+                {baseTexts.length ? <Input id="base-text-search" type="search" aria-label="Buscar texto-base por título, conteúdo ou ID" placeholder="Buscar texto-base existente (título, conteúdo ou #ID)" className="mb-2" value={baseSearch} onChange={(event)=>setBaseSearch(event.target.value)} /> : null}
+                {baseSearch.trim() ? <p className="qf-hint mb-2" role="status">{baseOptions.length ? `${baseOptions.length} texto(s)-base na lista abaixo.` : "Nenhum texto-base encontrado para esta busca."}</p> : null}
+                <Select value={form.baseTextId||"none"} onValueChange={(value)=>{const selected=baseTexts.find((item)=>String(item.id)===value);setForm((current)=>({...current,baseTextId:value==="none"?"":value,baseTextTitle:selected?.title||"",baseTextContent:selected?.content||""}));}}><SelectTrigger aria-label="Vínculo do texto-base" className="mb-2 w-full"><SelectValue placeholder="Novo texto-base ou existente"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Criar novo / sem vínculo</SelectItem>{baseOptions.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.title||`Texto ${item.id}`} · {item.questionCount} questão(ões)</SelectItem>)}</SelectContent></Select>
                 <Input
                   id="base-title"
                   aria-label="Título do texto-base"
@@ -408,6 +440,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                 />
               </Field>
               <p className="qf-hint">{form.baseTextId ? "Texto-base existente selecionado. Para editar o texto compartilhado para todas as questões, use Configurações." : "O texto-base é opcional. Deixe o conteúdo vazio se a questão não utilizar um texto compartilhado."}</p>
+              {form.baseTextId ? <div className="qf-base-unlink"><Button type="button" variant="outline" size="sm" onClick={unlinkBaseText}><Unlink /> Desvincular texto-base</Button><span className="qf-hint">A questão fica sem texto-base ao salvar; o texto continua disponível para as outras questões e em Configurações.</span></div> : null}
               <MediaEditor owner="baseText" id={form.baseTextId?Number(form.baseTextId):null} initialImages={Number(form.baseTextId)===loadedBaseId?existingBaseImages:undefined} pending={pendingBaseImages} onPendingChange={setPendingBaseImages}/>
               <Field label="Enunciado" htmlFor="statement" required>
                 <Textarea
@@ -482,6 +515,13 @@ export function QuestionForm({ editId }: { editId?: number }) {
                   </SelectContent>
                 </Select>
               </Field>
+              {answerKeyChanged ? (
+                <Alert className="qf-full qf-answer-warning">
+                  <AlertTriangle />
+                  <AlertTitle>Gabarito alterado em questão com histórico</AlertTitle>
+                  <AlertDescription>Esta questão tem {original!.attemptCount} tentativa(s) registrada(s). Ao salvar, o acerto/erro dessas tentativas e o resultado dos simulados finalizados serão recalculados com o novo gabarito. Nenhuma tentativa será apagada.</AlertDescription>
+                </Alert>
+              ) : null}
               <Field label="Dificuldade" htmlFor="difficulty">
                 <Select value={form.difficultyId || "none"} onValueChange={(value) => selectManaged("difficultyId","difficulty",value,meta?.difficulties||[])}>
                   <SelectTrigger id="difficulty" className="w-full"><SelectValue /></SelectTrigger>
@@ -539,6 +579,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
           <Save /> {saving ? "Salvando..." : editId ? "Salvar alterações" : "Salvar questão"}
         </Button>
       </div>
+      {editId ? <QuestionDeleteDialog questionId={deleting} onClose={()=>setDeleting(null)} onDeleted={questionDeleted} /> : null}
       <AlertDialog open={!!creating} onOpenChange={(open)=>{if(!open&&!entityBusy)setCreating(null);}}>
         <AlertDialogContent data-question-form-dialog="" className="min-w-0 max-w-lg"><AlertDialogHeader><AlertDialogTitle>Criar {creating==="topic"?"Assunto":creating==="subtopic"?"Subassunto":creating==="board"?"Banca":creating==="organization"?"Órgão":creating==="contest"?"Concurso":creating==="role"?"Cargo":"Disciplina"}</AlertDialogTitle><AlertDialogDescription>{creating==="topic"?`Em ${disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||"Disciplina não selecionada"}`:creating==="subtopic"?`${disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||""} → ${topics.find((entry)=>String(entry.id)===form.topicId)?.name||""}`:"O novo cadastro ficará disponível no Banco de Questões."}</AlertDialogDescription></AlertDialogHeader>
           <Label htmlFor="new-entity-name">Nome</Label><Input id="new-entity-name" value={entityName} onChange={(event)=>setEntityName(event.target.value)} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();void createEntity();}}}/>
@@ -575,6 +616,13 @@ function Field({
 
 function EntitySelect({label,id,value,items,onChange,onCreate}:{label:string;id:string;value:string;items:Array<{id:number;name:string}>;onChange:(value:string)=>void;onCreate:()=>void}) {
   return <Field label={label} htmlFor={id}><div className="qf-entity-controls"><Select value={value||"none"} onValueChange={onChange}><SelectTrigger id={id} className="w-full"><SelectValue placeholder="Selecione"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Não informado</SelectItem>{items.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent></Select><Button type="button" size="sm" variant="ghost" className="qf-entity-create" aria-label={`Criar ${label.toLowerCase()}`} title={`Criar ${label.toLowerCase()}`} onClick={onCreate}><Plus/><span className="sr-only">Criar {label.toLowerCase()}</span></Button></div></Field>;
+}
+
+/** Gabarito que classifica as tentativas (mesma regra do servidor): anulada não tem gabarito. */
+function effectiveKey(status: string, answerKey: string | null | undefined) {
+  if (status === "Anulada") return null;
+  const key = answerKey?.trim().toUpperCase() || null;
+  return key === "ANULADA" ? null : key;
 }
 
 function fromQuestion(question: Question): FormState {

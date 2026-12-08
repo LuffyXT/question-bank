@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   CircleAlert,
   Flag,
+  Pencil,
   RotateCcw,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,11 +18,12 @@ import { CatalogMultiFilter } from "@/components/catalog-multi-filter";
 import { addMultiFilter } from "@/lib/catalog-selection";
 import { getMeta } from "@/lib/client-meta";
 import { MediaGallery } from "@/components/media-gallery";
+import { QuestionDeleteDialog } from "@/components/question-delete-dialog";
 import { ReadingSettings, useReadingPreferences } from "@/components/reading-settings";
 import { readingCssVars } from "@/lib/reading-preferences";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -92,6 +95,11 @@ export function QuestionSolver() {
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState("");
+  // Exclusão durante o estudo: questões removidas saem do total da sessão; o resultado de cada
+  // questão respondida é lembrado para desfazer seu efeito no placar.
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [removedIds, setRemovedIds] = useState<number[]>([]);
+  const outcomes = useRef(new Map<number, boolean>());
 
   useEffect(() => {
     getMeta()
@@ -127,7 +135,7 @@ export function QuestionSolver() {
 
   const answered = seenIds.length;
   const queuedTotal = (requestedIds || sessionIds).split(",").filter(Boolean).length;
-  const total = sessionStarted ? queuedTotal || Number(quantity) : Number(quantity);
+  const total = sessionStarted ? Math.max(0, (queuedTotal || Number(quantity)) - removedIds.length) : Number(quantity);
   const progress = total ? Math.min((answered / total) * 100, 100) : 0;
   const activeDisciplineIds=disciplineMode==="all"?disciplines.map((entry)=>entry.id):disciplineIds;
   const selectedTopics=topics.filter((topic)=>activeDisciplineIds.includes(topic.disciplineId));
@@ -223,6 +231,7 @@ export function QuestionSolver() {
     }
     setSessionStarted(true);
     setSeenIds([]);
+    setRemovedIds([]);outcomes.current.clear();
     setCorrect(0);
     setWrong(0);
     setFinished(false);
@@ -253,6 +262,7 @@ export function QuestionSolver() {
       if (!response.ok) throw new Error(payload.error);
       setResult(payload);
       setSeenIds((current) => [...current, question.id]);
+      outcomes.current.set(question.id, Boolean((payload as AnswerResult).attempt.isCorrect));
       if (payload.attempt.isCorrect) setCorrect((value) => value + 1);
       else setWrong((value) => value + 1);
     } catch (reason) {
@@ -272,8 +282,33 @@ export function QuestionSolver() {
     await loadNext(nextSeen);
   }
 
+  async function questionDeleted(id: number) {
+    setDeletingId(null);
+    window.dispatchEvent(new Event("bank-meta-changed"));
+    // A tentativa da questão excluída também foi apagada: ela sai do placar e do total.
+    if (outcomes.current.has(id)) {
+      if (outcomes.current.get(id)) setCorrect((value) => Math.max(0, value - 1));
+      else setWrong((value) => Math.max(0, value - 1));
+      outcomes.current.delete(id);
+    }
+    const remainingSeen = seenIds.filter((seen) => seen !== id);
+    const remainingTotal = Math.max(0, total - 1);
+    setSeenIds(remainingSeen);
+    setRemovedIds((ids) => [...ids, id]);
+    if (viewMode === "continuous") {
+      const remaining = continuousQuestions.filter((item) => item.id !== id);
+      setContinuousQuestions(remaining);
+      if (!remaining.length && (continuousDone || remainingTotal === 0)) setFinished(true);
+      return;
+    }
+    if (question?.id !== id) return;
+    if (remainingSeen.length >= remainingTotal) { setFinished(true); setQuestion(null); return; }
+    await loadNext([...remainingSeen, id]);
+  }
+
   function reset() {
     setSessionStarted(false);
+    setRemovedIds([]);outcomes.current.clear();
     setSessionIds("");
     setQuestion(null);
     setSeenIds([]);
@@ -398,8 +433,9 @@ export function QuestionSolver() {
 
       {viewMode==="continuous" ? <div className="space-y-6">
         {error?<Alert variant="destructive"><CircleAlert/><AlertTitle>Não foi possível continuar</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>:null}
-        {continuousQuestions.map((item,index)=><ContinuousStudyCard key={item.id} question={item} index={index} sessionType={sessionType} onAnswered={(isCorrect)=>{
+        {continuousQuestions.map((item,index)=><ContinuousStudyCard key={item.id} question={item} index={index} sessionType={sessionType} onDelete={()=>setDeletingId(item.id)} onAnswered={(isCorrect)=>{
           setSeenIds((ids)=>ids.includes(item.id)?ids:[...ids,item.id]);
+          outcomes.current.set(item.id,isCorrect);
           if(isCorrect)setCorrect((value)=>value+1);else setWrong((value)=>value+1);
         }}/>) }
         {!continuousDone && continuousQuestions.length<total?<div ref={sentinel} className="py-5 text-center text-sm text-muted-foreground">{loading?"Carregando mais questões...":"Mais questões ao rolar"}</div>:null}
@@ -408,7 +444,7 @@ export function QuestionSolver() {
         <Alert variant="destructive"><CircleAlert /><AlertTitle>Não foi possível continuar</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>
       ) : question ? (
         <Card className="solver-question study-sheet">
-          <CardHeader className="solver-question-meta"><SolverMetadata question={question} /></CardHeader>
+          <CardHeader className="solver-question-meta"><SolverMetadata question={question} /><SolverQuestionTools questionId={question.id} onDelete={() => setDeletingId(question.id)} /></CardHeader>
           <CardContent className="solver-question-content space-y-6">
             {question.baseTextContent ? (
               <section className="study-base">
@@ -473,11 +509,20 @@ export function QuestionSolver() {
           </CardFooter>
         </Card>
       ) : null}
+      <QuestionDeleteDialog questionId={deletingId} onClose={() => setDeletingId(null)} onDeleted={(deleted) => questionDeleted(deleted.id)} />
     </div>
   );
 }
 
-function ContinuousStudyCard({question,index,sessionType,onAnswered}:{question:Question;index:number;sessionType:string;onAnswered:(correct:boolean)=>void}) {
+/** Acesso discreto à edição e à exclusão da questão em estudo (ícones; rótulos visíveis em telas largas). */
+function SolverQuestionTools({ questionId, onDelete }: { questionId: number; onDelete: () => void }) {
+  return <CardAction className="solver-question-tools">
+    <Button variant="ghost" size="sm" asChild><a href={`/questoes/${questionId}/editar`} aria-label={`Editar questão ${questionId}`} title="Editar questão"><Pencil /><span className="solver-tool-label">Editar</span></a></Button>
+    <Button type="button" variant="ghost" size="sm" className="solver-tool-delete" aria-label={`Excluir questão ${questionId}`} title="Excluir questão" onClick={onDelete}><Trash2 /><span className="solver-tool-label">Excluir</span></Button>
+  </CardAction>;
+}
+
+function ContinuousStudyCard({question,index,sessionType,onAnswered,onDelete}:{question:Question;index:number;sessionType:string;onAnswered:(correct:boolean)=>void;onDelete:()=>void}) {
   const [selectedOption,setSelectedOption]=useState("");
   const [confidence,setConfidence]=useState("Seguro");
   const [result,setResult]=useState<AnswerResult|null>(null);
@@ -495,7 +540,7 @@ function ContinuousStudyCard({question,index,sessionType,onAnswered}:{question:Q
     finally{savingGate.current=false;setSaving(false);}
   }
   return <Card className="solver-question study-sheet" id={`questao-${question.id}`}>
-    <CardHeader className="solver-question-meta"><SolverMetadata question={question} index={index} /></CardHeader>
+    <CardHeader className="solver-question-meta"><SolverMetadata question={question} index={index} /><SolverQuestionTools questionId={question.id} onDelete={onDelete} /></CardHeader>
     <CardContent className="solver-question-content space-y-6">
       {question.baseTextContent?<section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle||"Texto-base"}</h2><p className="study-prose">{question.baseTextContent}</p><MediaGallery images={question.baseTextImages} label="Imagens do texto-base"/></section>:null}
       <p className="study-prose font-medium">{question.statement}</p>

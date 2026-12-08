@@ -427,6 +427,10 @@
 [data-solver-session] .solver-progress > div { transition: none; }
 [data-solver-session] .solver-question { background: var(--card); border-radius: var(--radius-sm); border-color: var(--border); }
 [data-solver-session] .solver-question-meta { padding: var(--space-4) var(--space-5); background: transparent; border-bottom: 1px solid var(--border); }
+[data-solver-session] .solver-question-tools { display: flex; gap: var(--space-1); }
+[data-solver-session] .solver-question-tools [data-slot=button] { color: var(--muted-foreground); }
+[data-solver-session] .solver-question-tools .solver-tool-delete:hover { color: var(--error); background: var(--error-bg); }
+@media (max-width: 640px) { [data-solver-session] .solver-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 .solver-source { color: var(--muted-foreground); font-size: .75rem; }
 .solver-taxonomy { min-width: 0; font-size: var(--control-text-size); line-height: 1.55; }
 .solver-exam { flex: 1 1 100%; font-size: .75rem; line-height: 1.6; color: var(--muted-foreground); }

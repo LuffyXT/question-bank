@@ -4,7 +4,11 @@ import { deleteMediaAsset } from "@/lib/server/media";
 import type { EntityKind } from "@/lib/entities";
 
 export type Dependency = { label: string; count: number; consequence: string };
-export type DeletionImpact = { name: string; dependencies: Dependency[]; requiresPermanent: boolean };
+/**
+ * preservesQuestions: a exclusão só desvincula (= NULL) as questões e candidatas; nenhuma questão é apagada.
+ * Fica false para Disciplina, obrigatória em questions.discipline_id (NOT NULL, ON DELETE RESTRICT).
+ */
+export type DeletionImpact = { name: string; dependencies: Dependency[]; requiresPermanent: boolean; preservesQuestions?: boolean };
 
 const catalogColumns = { board: "board_id", organization: "organization_id", contest: "contest_id", role: "role_id", difficulty: "difficulty_id" } as const;
 const idSet = "SELECT value FROM json_each(?)";
@@ -147,57 +151,107 @@ function entityScope(kind:EntityKind){
   if(kind==="subtopic") return {column:"subtopic_id",table:"subtopics",question:"subtopic_id=?",candidate:"subtopic_id=?"};
   return {column:catalogColumns[kind],table:"catalog_entities",question:`${catalogColumns[kind]}=?`,candidate:`${catalogColumns[kind]}=?`};
 }
+const optionalEntityLabels = { topic:"assunto", subtopic:"subassunto", board:"banca", organization:"órgão", contest:"concurso", role:"cargo", difficulty:"dificuldade" } as const;
+const catalogLegacyColumns = { board:"board", organization:"organization", contest:"contest", role:"role", difficulty:"difficulty" } as const;
+const logScope = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.kind') END)=? AND (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.id') END)";
+const candidateBackToReview = "classification_review_required=1,review_state=CASE WHEN review_state='Importada' THEN review_state ELSE 'Pendente' END,updated_at=CURRENT_TIMESTAMP";
+
 export async function entityImpact(kind:EntityKind,id:number):Promise<DeletionImpact|null>{
   if(!validId(id))return null;
   const db=getD1(), scope=entityScope(kind);
   const row=await db.prepare(`SELECT name FROM ${scope.table} WHERE id=?${scope.table==="catalog_entities"?" AND kind=?":""}`).bind(...(scope.table==="catalog_entities"?[id,kind]:[id])).first<{name:string}>();
   if(!row)return null;
-  const [questions,candidates,children,internal,attempts,simulations,media]=await Promise.all([
+  const [questions,candidates,children,internal]=await Promise.all([
     count(`SELECT COUNT(*) AS count FROM questions WHERE ${scope.question}`,id),
     count(`SELECT COUNT(*) AS count FROM import_candidates WHERE ${scope.candidate}`,id),
     kind==="discipline"?count("SELECT COUNT(*) AS count FROM topics WHERE discipline_id=?",id):kind==="topic"?count("SELECT COUNT(*) AS count FROM subtopics WHERE topic_id=?",id):Promise.resolve(0),
-    count("SELECT COUNT(*) AS count FROM technical_logs WHERE (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.kind') END)=? AND (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.id') END)=?",kind,id),
+    count(`SELECT COUNT(*) AS count FROM technical_logs WHERE ${logScope}=?`,kind,id),
+  ]);
+  const candidateRelation=relation("Candidatas de importação",candidates,"Serão mantidas na importação e voltarão à revisão, sem o vínculo excluído.");
+  const logRelation=relation("Registros técnicos",internal,"Serão removidos automaticamente.");
+  if(kind!=="discipline"){
+    const label=optionalEntityLabels[kind];
+    const questionConsequence=kind==="topic"
+      ?"Ficarão sem este assunto (e sem subassunto, quando for deste assunto) e serão marcadas para revisão de classificação. Nenhuma questão será apagada."
+      :kind==="subtopic"
+        ?"Ficarão sem este subassunto (a disciplina e o assunto são mantidos) e serão marcadas para revisão de classificação. Nenhuma questão será apagada."
+        :kind==="difficulty"
+          ?"Ficarão sem dificuldade cadastrada; o texto exibido volta ao padrão “Média”. Nenhuma questão será apagada."
+          :`Ficarão sem ${label}. Nenhuma questão será apagada.`;
+    const dependencies=[
+      relation("Questões",questions,questionConsequence),
+      relation("Subassuntos",children,"Serão excluídos junto com o assunto; questões e candidatas vinculadas a eles ficarão sem subassunto."),
+      candidateRelation,
+      logRelation,
+    ].filter((entry)=>entry.count>0);
+    return {name:row.name,dependencies,requiresPermanent:false,preservesQuestions:true};
+  }
+  const [subtopics,attempts,simulations,media]=await Promise.all([
+    count("SELECT COUNT(*) AS count FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE t.discipline_id=?",id),
     count(`SELECT COUNT(*) AS count FROM attempts WHERE question_id IN (SELECT id FROM questions WHERE ${scope.question})`,id),
     count(`SELECT COUNT(*) AS count FROM simulation_questions WHERE question_id IN (SELECT id FROM questions WHERE ${scope.question})`,id),
     count(`SELECT COUNT(*) AS count FROM media_assets WHERE question_id IN (SELECT id FROM questions WHERE ${scope.question})`,id),
   ]);
   const dependencies=[
-    relation("Questões",questions,"Serão removidas com suas tentativas, vínculos de simulado, auditorias e imagens."),
+    relation("Questões",questions,"A disciplina é obrigatória nas questões: elas serão excluídas permanentemente com suas tentativas, vínculos de simulado, auditorias e imagens. Para preservá-las, mescle esta disciplina com outra antes de excluir."),
     relation("Tentativas",attempts,"Serão removidas do Histórico e das estatísticas."),
     relation("Vínculos de simulado",simulations,"Esses itens sairão dos simulados, que serão recalculados; os outros itens permanecem."),
     relation("Imagens de questões",media,"Serão removidas do R2 e do D1."),
-    relation(kind==="discipline"?"Assuntos":"Subassuntos",children,"Serão removidos com esta entidade."),
-    relation("Candidatas de importação",candidates,"Serão mantidas na importação e voltarão à revisão, sem o vínculo excluído."),
-    relation("Registros técnicos",internal,"Serão removidos automaticamente."),
+    relation("Assuntos",children,"Serão removidos com esta disciplina."),
+    relation("Subassuntos",subtopics,"Serão removidos com os assuntos desta disciplina."),
+    candidateRelation,
+    logRelation,
   ].filter((entry)=>entry.count>0);
-  return {name:row.name,dependencies,requiresPermanent:questions+candidates+children>0};
+  return {name:row.name,dependencies,requiresPermanent:questions+candidates+children>0,preservesQuestions:false};
 }
 
+/**
+ * Exclui um cadastro. Disciplina segue o fluxo permanente (as questões não podem ficar sem disciplina).
+ * As demais categorias são opcionais nas questões: um único batch atômico do D1 desvincula questões e
+ * candidatas (= NULL, incluindo o texto legado correspondente) e exclui o cadastro; nenhuma questão é apagada.
+ */
 export async function deleteEntity(kind:EntityKind,id:number,permanent:boolean){
   const impact=await entityImpact(kind,id);
   if(!impact)throw new Error("Entidade não encontrada.");
-  if(impact.requiresPermanent&&!permanent)return {impact,blocked:true};
+  if(impact.requiresPermanent&&!permanent)return {impact,blocked:true,unlinkedQuestions:0};
   const db=getD1(), scope=entityScope(kind);
+  const logs=db.prepare(`DELETE FROM technical_logs WHERE ${logScope}=?`).bind(kind,id);
+  if(kind!=="discipline"){
+    const statements:D1PreparedStatement[]=[];
+    if(kind==="topic"){
+      const children="SELECT id FROM subtopics WHERE topic_id=?";
+      statements.push(db.prepare(`UPDATE questions SET topic_id=CASE WHEN topic_id=? THEN NULL ELSE topic_id END,subtopic_id=CASE WHEN subtopic_id IN (${children}) THEN NULL ELSE subtopic_id END,subtopic=CASE WHEN subtopic_id IN (${children}) THEN NULL ELSE subtopic END,classification_review_required=1,updated_at=CURRENT_TIMESTAMP WHERE topic_id=? OR subtopic_id IN (${children})`).bind(id,id,id,id,id));
+      statements.push(db.prepare(`UPDATE import_candidates SET topic_id=NULL,subtopic_id=NULL,${candidateBackToReview} WHERE topic_id=? OR subtopic_id IN (${children})`).bind(id,id));
+      statements.push(db.prepare(`DELETE FROM technical_logs WHERE ${logScope} IN (${children})`).bind("subtopic",id));
+      statements.push(db.prepare("DELETE FROM subtopics WHERE topic_id=?").bind(id));
+    }else if(kind==="subtopic"){
+      statements.push(db.prepare("UPDATE questions SET subtopic_id=NULL,subtopic=NULL,classification_review_required=1,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id=?").bind(id));
+      statements.push(db.prepare(`UPDATE import_candidates SET subtopic_id=NULL,${candidateBackToReview} WHERE subtopic_id=?`).bind(id));
+    }else{
+      // questions.difficulty é NOT NULL DEFAULT 'Média': mesmo padrão usado ao salvar uma questão sem dificuldade cadastrada.
+      const legacy=catalogLegacyColumns[kind], cleared=kind==="difficulty"?"'Média'":"NULL";
+      statements.push(db.prepare(`UPDATE questions SET ${scope.column}=NULL,${legacy}=${cleared},updated_at=CURRENT_TIMESTAMP WHERE ${scope.column}=?`).bind(id));
+      statements.push(db.prepare(`UPDATE import_candidates SET ${scope.column}=NULL,${candidateBackToReview} WHERE ${scope.column}=?`).bind(id));
+    }
+    statements.push(logs);
+    statements.push(db.prepare(`DELETE FROM ${entityTables[kind]} WHERE id=?${scope.table==="catalog_entities"?" AND kind=?":""}`).bind(...(scope.table==="catalog_entities"?[id,kind]:[id])));
+    const results=await db.batch(statements);
+    return {impact,blocked:false,unlinkedQuestions:Number(results[0]?.meta?.changes??0)};
+  }
   const affected=await db.prepare(`SELECT id FROM questions WHERE ${scope.question}`).bind(id).all<{id:number}>();
   const questionIds=(affected.results??[]).map((row)=>row.id);
   // One D1 batch protects every foreign key. R2 objects are removed first with retryable states.
-  // For entities with questions, reuse the same controlled question deletion service.
+  // For disciplines with questions, reuse the same controlled question deletion service.
   const questionStatements=questionIds.length?await questionDeletionStatements(questionIds):[];
-  const updates:D1PreparedStatement[]=[];
-  if(kind==="discipline"){
-    updates.push(db.prepare("UPDATE import_candidates SET discipline_id=NULL,topic_id=NULL,subtopic_id=NULL,classification_review_required=1,review_state=CASE WHEN review_state='Importada' THEN review_state ELSE 'Pendente' END,updated_at=CURRENT_TIMESTAMP WHERE discipline_id=? OR topic_id IN (SELECT id FROM topics WHERE discipline_id=?) OR subtopic_id IN (SELECT s.id FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE t.discipline_id=?)").bind(id,id,id));
-    updates.push(db.prepare("DELETE FROM technical_logs WHERE (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.kind') END)='subtopic' AND (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.id') END) IN (SELECT s.id FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE t.discipline_id=?)").bind(id));
-    updates.push(db.prepare("DELETE FROM technical_logs WHERE (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.kind') END)='topic' AND (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.id') END) IN (SELECT id FROM topics WHERE discipline_id=?)").bind(id));
-  }else if(kind==="topic"){
-    updates.push(db.prepare("UPDATE import_candidates SET topic_id=NULL,subtopic_id=NULL,classification_review_required=1,review_state=CASE WHEN review_state='Importada' THEN review_state ELSE 'Pendente' END,updated_at=CURRENT_TIMESTAMP WHERE topic_id=? OR subtopic_id IN (SELECT id FROM subtopics WHERE topic_id=?)").bind(id,id));
-    updates.push(db.prepare("DELETE FROM technical_logs WHERE (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.kind') END)='subtopic' AND (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.id') END) IN (SELECT id FROM subtopics WHERE topic_id=?)").bind(id));
-  }else if(kind==="subtopic"){
-    updates.push(db.prepare("UPDATE import_candidates SET subtopic_id=NULL,classification_review_required=1,review_state=CASE WHEN review_state='Importada' THEN review_state ELSE 'Pendente' END,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id=?").bind(id));
-  }else{
-    updates.push(db.prepare(`UPDATE import_candidates SET ${scope.column}=NULL,classification_review_required=1,review_state=CASE WHEN review_state='Importada' THEN review_state ELSE 'Pendente' END,updated_at=CURRENT_TIMESTAMP WHERE ${scope.column}=?`).bind(id));
-  }
-  updates.push(db.prepare("DELETE FROM technical_logs WHERE (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.kind') END)=? AND (CASE WHEN json_valid(metadata) THEN json_extract(metadata,'$.id') END)=?").bind(kind,id));
-  updates.push(db.prepare(`DELETE FROM ${entityTables[kind]} WHERE id=?${scope.table==="catalog_entities"?" AND kind=?":""}`).bind(...(scope.table==="catalog_entities"?[id,kind]:[id])));
+  const updates:D1PreparedStatement[]=[
+    db.prepare(`UPDATE import_candidates SET discipline_id=NULL,topic_id=NULL,subtopic_id=NULL,${candidateBackToReview} WHERE discipline_id=? OR topic_id IN (SELECT id FROM topics WHERE discipline_id=?) OR subtopic_id IN (SELECT s.id FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE t.discipline_id=?)`).bind(id,id,id),
+    db.prepare(`DELETE FROM technical_logs WHERE ${logScope} IN (SELECT s.id FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE t.discipline_id=?)`).bind("subtopic",id),
+    db.prepare(`DELETE FROM technical_logs WHERE ${logScope} IN (SELECT id FROM topics WHERE discipline_id=?)`).bind("topic",id),
+    logs,
+    db.prepare("DELETE FROM subtopics WHERE topic_id IN (SELECT id FROM topics WHERE discipline_id=?)").bind(id),
+    db.prepare("DELETE FROM topics WHERE discipline_id=?").bind(id),
+    db.prepare("DELETE FROM disciplines WHERE id=?").bind(id),
+  ];
   await db.batch([...questionStatements,...updates]);
-  return {impact,blocked:false};
+  return {impact,blocked:false,unlinkedQuestions:0};
 }

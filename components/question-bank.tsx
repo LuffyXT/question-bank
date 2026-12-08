@@ -20,16 +20,7 @@ import { PageHeading } from "@/components/page-heading";
 import { MediaGallery } from "@/components/media-gallery";
 import { CatalogMultiFilter } from "@/components/catalog-multi-filter";
 import { addMultiFilter, childrenForDiscipline, childrenForTopic, keepValidIds } from "@/lib/catalog-selection";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { QuestionDeleteDialog } from "@/components/question-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -56,7 +47,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Discipline, ManagedEntity, MetaCatalog, Question, Topic } from "@/lib/types";
-import type { DeletionImpact } from "@/lib/server/deletion";
 
 export function QuestionBank() {
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -81,9 +71,6 @@ export function QuestionBank() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpact|null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteFinalStep, setDeleteFinalStep] = useState(false);
   const [detail, setDetail] = useState<Question | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [page, setPage] = useState(1);
@@ -152,20 +139,21 @@ export function QuestionBank() {
   async function applyBulk(choice=bulkAction){
     if(mutating||!choice||!selectedIds.length)return;
     if(choice==="delete"&&!window.confirm(`Excluir ${selectedIds.length} questões selecionadas? As que possuem histórico serão preservadas.`))return;
+    if(choice==="status:Anulada"&&!window.confirm(`Anular ${selectedIds.length} questão(ões) selecionada(s)? As tentativas e os simulados finalizados delas passam a contar como "sem gabarito" (fora das estatísticas). Nenhuma tentativa será apagada, e voltar ao status Ativa restaura a correção.`))return;
     const [action,value]=choice.includes(":")?choice.split(":",2):[choice,undefined];
     setMutating(true);
     try{
-      let affected=0;
+      let affected=0,recalculated=0;
       const failed:Array<{id:number;reason?:string}>=[];
       for(let index=0;index<selectedIds.length;index+=500){
         const batch=selectedIds.slice(index,index+500);
         const response=await fetch("/api/questions/bulk",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({ids:batch,action,value})});
-        const payload=await response.json() as {error?:string;affected?:number;results?:Array<{id:number;ok:boolean;reason?:string}>};
+        const payload=await response.json() as {error?:string;affected?:number;recalculatedAttempts?:number;results?:Array<{id:number;ok:boolean;reason?:string}>};
         if(!response.ok){failed.push(...selectedIds.slice(index).map((id)=>({id,reason:payload.error||"Ação não concluída."})));break;}
-        affected+=payload.affected??0;
+        affected+=payload.affected??0;recalculated+=payload.recalculatedAttempts??0;
         failed.push(...(payload.results?.filter((item)=>!item.ok)??[]));
       }
-      toast.info(`${affected} questão(ões) ${action==="delete"?"excluída(s)":"atualizada(s)"}.${failed.length?` ${failed.length} bloqueada(s).`:""}`);
+      toast.info(`${affected} questão(ões) ${action==="delete"?"excluída(s)":"atualizada(s)"}.${recalculated?` ${recalculated} tentativa(s) recalculada(s).`:""}${failed.length?` ${failed.length} bloqueada(s).`:""}`);
       setBulkFailures(failed);setSelectedIds(failed.map((item)=>item.id));setBulkAction("");
       if(action==="delete"&&affected)window.dispatchEvent(new Event("bank-meta-changed"));
       await load();
@@ -184,26 +172,11 @@ export function QuestionBank() {
     }
   }
 
-  async function inspectDeletion(id:number){
-    setDeleteId(id);setDeleteImpact(null);setDeleteFinalStep(false);setDeleteBusy(true);
-    try{const response=await fetch(`/api/questions/${id}?impact=1`,{cache:"no-store"});const payload=await response.json();if(!response.ok)throw new Error(payload.error);setDeleteImpact(payload.impact);}
-    catch(reason){toast.error(reason instanceof Error?reason.message:"Não foi possível consultar os relacionamentos.");setDeleteId(null);}
-    finally{setDeleteBusy(false);}
-  }
-  async function removeQuestion() {
-    if (!deleteId) return;
-    setDeleteBusy(true);
-    try {
-      const response = await fetch(`/api/questions/${deleteId}${deleteImpact?.requiresPermanent?"?permanent=1":""}`, { method: "DELETE" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error);
-      toast.success("Questão excluída.");
-      setDeleteId(null);
-      setDeleteImpact(null);
-      window.dispatchEvent(new Event("bank-meta-changed"));await load();
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Não foi possível excluir.");
-    }finally{setDeleteBusy(false);}
+  // Fecha o detalhe (se aberto) e abre o diálogo de exclusão, que consulta o impacto no servidor.
+  function inspectDeletion(id:number){ setDetail(null); setDeleteId(id); }
+  async function questionDeleted(){
+    setDeleteId(null);
+    window.dispatchEvent(new Event("bank-meta-changed"));await load();
   }
 
   async function duplicateQuestion(id: number) {
@@ -311,7 +284,7 @@ export function QuestionBank() {
       <div className="bank-list-heading"><p className="text-sm text-muted-foreground" aria-live="polite">{error ? "Contagem indisponível" : loading ? "Buscando questões…" : `${total} questão(ões) encontrada(s)`}</p>{questions.length ? <label className="bank-page-select"><Checkbox aria-label="Selecionar página no celular" checked={questions.every((q)=>selectedIds.includes(q.id))} onCheckedChange={(checked)=>setSelectedIds((current)=>checked?[...new Set([...current,...questions.map((q)=>q.id)])]:current.filter((id)=>!questions.some((q)=>q.id===id)))}/>Selecionar esta página</label> : null}</div>
       {bulkFailures.length?<section role="status" className="bank-bulk-failures"><strong>{bulkFailures.length} questão(ões) preservada(s)</strong><ul className="mt-2 list-inside list-disc">{bulkFailures.map((item)=><li key={item.id}>#{item.id}: {item.reason}</li>)}</ul></section>:null}
 
-      {selectedIds.length ? <section className="bank-bulk" aria-label="Ações das questões selecionadas"><strong>{selectedIds.length} selecionada(s) entre páginas</strong><Select value={bulkAction} onValueChange={setBulkAction}><SelectTrigger className="bank-bulk-choice" aria-label="Ação em lote"><SelectValue placeholder="Ação em lote"/></SelectTrigger><SelectContent><SelectItem value="mark-review">Marcar para revisão</SelectItem><SelectItem value="unmark-review">Desmarcar revisão</SelectItem><SelectItem value="status:Ativa">Status: Ativa</SelectItem><SelectItem value="status:Em revisão">Status: Em revisão</SelectItem><SelectItem value="status:Desatualizada">Status: Desatualizada</SelectItem>{disciplines.map((entry)=><SelectItem key={`discipline-${entry.id}`} value={`discipline:${entry.id}`}>Disciplina: {entry.name}</SelectItem>)}{topics.map((entry)=><SelectItem key={`topic-${entry.id}`} value={`topic:${entry.id}`}>Assunto: {entry.name}</SelectItem>)}{subtopics.map((entry)=><SelectItem key={`subtopic-${entry.id}`} value={`subtopic:${entry.id}`}>Subassunto: {entry.name}</SelectItem>)}</SelectContent></Select><Button onClick={()=>void applyBulk()} disabled={mutating || !bulkAction}>Aplicar somente às selecionadas</Button><Button variant="outline" onClick={()=>void applyBulk("delete")} disabled={mutating}><Trash2/> Excluir selecionadas</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>Limpar seleção</Button>{mutating ? <span role="status" className="bank-notice">Processando seleção…</span> : null}<p className="bank-selection-note">Selecionar uma página adiciona somente os registros exibidos. A seleção é mantida entre páginas e ao alterar filtros.</p></section>:null}
+      {selectedIds.length ? <section className="bank-bulk" aria-label="Ações das questões selecionadas"><strong>{selectedIds.length} selecionada(s) entre páginas</strong><Select value={bulkAction} onValueChange={setBulkAction}><SelectTrigger className="bank-bulk-choice" aria-label="Ação em lote"><SelectValue placeholder="Ação em lote"/></SelectTrigger><SelectContent><SelectItem value="mark-review">Marcar para revisão</SelectItem><SelectItem value="unmark-review">Desmarcar revisão</SelectItem><SelectItem value="status:Ativa">Status: Ativa</SelectItem><SelectItem value="status:Em revisão">Status: Em revisão</SelectItem><SelectItem value="status:Desatualizada">Status: Desatualizada</SelectItem><SelectItem value="status:Anulada">Status: Anulada</SelectItem>{disciplines.map((entry)=><SelectItem key={`discipline-${entry.id}`} value={`discipline:${entry.id}`}>Disciplina: {entry.name}</SelectItem>)}{topics.map((entry)=><SelectItem key={`topic-${entry.id}`} value={`topic:${entry.id}`}>Assunto: {entry.name}</SelectItem>)}{subtopics.map((entry)=><SelectItem key={`subtopic-${entry.id}`} value={`subtopic:${entry.id}`}>Subassunto: {entry.name}</SelectItem>)}</SelectContent></Select><Button onClick={()=>void applyBulk()} disabled={mutating || !bulkAction}>Aplicar somente às selecionadas</Button><Button variant="outline" onClick={()=>void applyBulk("delete")} disabled={mutating}><Trash2/> Excluir selecionadas</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>Limpar seleção</Button>{mutating ? <span role="status" className="bank-notice">Processando seleção…</span> : null}<p className="bank-selection-note">Selecionar uma página adiciona somente os registros exibidos. A seleção é mantida entre páginas e ao alterar filtros.</p></section>:null}
 
       {loading && !questions.length ? (
         <p role="status" className="bank-loading">Carregando questões…</p>
@@ -382,23 +355,11 @@ export function QuestionBank() {
 
       {!error && total>25 ? <div className="bank-pagination"><p className="text-sm text-muted-foreground">Página {page} de {Math.ceil(total/25)} · {total} questões</p><div className="flex gap-2"><Button variant="outline" disabled={page<=1} onClick={()=>setPage((value)=>Math.max(1,value-1))}>Anterior</Button><Button variant="outline" disabled={page>=Math.ceil(total/25)} onClick={()=>setPage((value)=>value+1)}>Próxima</Button></div></div>:null}
 
-      <AlertDialog open={deleteId !== null} onOpenChange={(open) => {if(!open&&!deleteBusy){setDeleteId(null);setDeleteImpact(null);}}}>
-        <AlertDialogContent data-bank-deletion="">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{deleteFinalStep?`Confirmar exclusão permanente da questão #${deleteId}?`:`Excluir questão #${deleteId}?`}</AlertDialogTitle>
-            <AlertDialogDescription>{deleteFinalStep?"Esta ação removerá permanentemente os registros relacionados e não poderá ser desfeita.":deleteBusy&&!deleteImpact?"Consultando relacionamentos...":deleteImpact?.dependencies.length?"Confira os relacionamentos encontrados antes de decidir.":"Nenhum relacionamento histórico encontrado."}</AlertDialogDescription>
-          </AlertDialogHeader>
-          {!deleteFinalStep&&deleteImpact?.dependencies.length?<ul className="max-h-56 space-y-2 overflow-y-auto text-sm">{deleteImpact.dependencies.map((entry)=><li key={entry.label} className="rounded-lg border p-2"><strong>{entry.count} {entry.label.toLowerCase()}</strong><span className="block text-muted-foreground">{entry.consequence}</span></li>)}</ul>:null}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteBusy}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction disabled={deleteBusy||!deleteImpact} onClick={(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void removeQuestion();}} className="bg-[var(--error)] text-[var(--error-bg)] hover:bg-[var(--error)]/90">{deleteImpact?.requiresPermanent&&!deleteFinalStep?"Continuar":"Excluir permanentemente"}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <QuestionDeleteDialog questionId={deleteId} onClose={()=>setDeleteId(null)} onDeleted={questionDeleted} />
 
       <Sheet open={detail !== null} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent data-bank-detail="" className="bank-detail">
-          {detail ? <QuestionDetail question={detail} /> : null}
+          {detail ? <QuestionDetail question={detail} onDelete={()=>inspectDeletion(detail.id)} /> : null}
         </SheetContent>
       </Sheet>
     </div>
@@ -409,7 +370,7 @@ function OriginBadge({ source }: { source: string }) {
   return <span className="bank-origin">{source}</span>;
 }
 
-function QuestionDetail({ question }: { question: Question }) {
+function QuestionDetail({ question, onDelete }: { question: Question; onDelete: () => void }) {
   const [manualReview, setManualReview] = useState(Boolean(question.manualReview));
 
   async function toggleManualReview() {
@@ -477,6 +438,7 @@ function QuestionDetail({ question }: { question: Question }) {
             {manualReview ? "Marcada para revisão" : "Marcar para revisão"}
           </Button>
           <Button asChild><a href={`/questoes/${question.id}/editar`}><Pencil /> Editar questão</a></Button>
+          <Button variant="outline" className="bank-detail-delete sm:col-span-2" onClick={onDelete}><Trash2 /> Excluir questão</Button>
         </div>
       </div>
     </>

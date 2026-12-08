@@ -18,6 +18,15 @@
 [data-settings] .settings-kinds button { justify-content: start; text-align: left; }
 [data-settings] .settings-catalog { min-width: 0; }
 [data-settings] .settings-catalog > h3 { font-size: 1rem; line-height: 1.5; font-weight: 600; }
+[data-settings] .settings-kinds > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+[data-settings] .settings-search { display: grid; gap: .5rem; padding-block: .75rem; min-width: 0; }
+[data-settings] .settings-search-field { position: relative; display: flex; align-items: center; min-width: 0; }
+[data-settings] .settings-search-field input { width: 100%; padding-inline: 2.25rem calc(var(--control-touch-height) + .25rem); }
+[data-settings] .settings-search-field input::-webkit-search-cancel-button { appearance: none; }
+[data-settings] .settings-search-icon { position: absolute; left: .75rem; width: 1rem; height: 1rem; color: var(--muted-foreground); pointer-events: none; }
+[data-settings] .settings-search-field .settings-search-clear { position: absolute; right: 0; width: var(--control-touch-height); min-width: var(--control-touch-height); color: var(--muted-foreground); }
+[data-settings] .settings-search-summary { color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; font-variant-numeric: tabular-nums; }
+[data-settings] .settings-search-empty { display: grid; justify-items: start; gap: .75rem; }
 [data-settings] .settings-create { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: end; padding-block: 1rem 1.25rem; }
 [data-settings] .settings-create > p { color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; grid-column: 1 / -1; }
 [data-settings] .settings-create > div { display: grid; gap: .5rem; min-width: 0; }
@@ -41,7 +50,7 @@
 [data-settings] .settings-merge > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; padding-top: .5rem; }
 [data-settings] .settings-merge [data-slot=select-trigger] { flex: 1 1 16rem; }
 [data-settings] .settings-base > [data-slot=card] { border: 0; border-radius: 0; background: none; padding: 0; gap: 0; box-shadow: none; margin-top: .75rem; }
-/* Duplicate title only: the unchanged child title is supplied as the section h2 above. */
+/* Duplicate title only: the panel h3 of the Textos-base tab already names the section. */
 [data-settings] .settings-base > [data-slot=card] > [data-slot=card-header] { display: none; }
 [data-settings] .settings-base [data-slot=card-content] { padding: 0; min-width: 0; }
 [data-settings] .settings-base [data-slot=card-content] > .rounded-xl { border: 0; border-radius: 0; border-top: 1px solid var(--border); padding: 1rem 0; min-width: 0; }
@@ -68,6 +77,12 @@
 [data-settings-dialog] .settings-dependencies li { border-top: 1px solid var(--border); padding-top: .5rem; }
 [data-settings-dialog] .settings-dependencies strong { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
 [data-settings-dialog] .settings-dependencies span { display: block; color: var(--muted-foreground); }
+[data-settings-dialog] .settings-delete-warning { color: var(--warning); background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: var(--radius); padding: .75rem 1rem; font-size: .8125rem; line-height: 1.65; }
+[data-settings-dialog] .settings-edit-form { display: grid; gap: 1rem; min-width: 0; }
+[data-settings-dialog] .settings-edit-form > div:not([data-slot]) { display: grid; gap: .5rem; min-width: 0; }
+[data-settings-dialog] .settings-edit-form :is(input,[data-slot=select-trigger]) { width: 100%; min-height: var(--control-touch-height); font-size: 1rem; }
+[data-settings-dialog] .settings-edit-hint { color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; }
+[data-settings-dialog] .settings-delete-note { color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; }
 @container settings (min-width: 32rem) {
  [data-settings] .settings-appearance { grid-template-columns: minmax(0,1fr) auto; align-items: start; }
  [data-settings] .settings-create { grid-template-columns: repeat(2,minmax(0,1fr)); }

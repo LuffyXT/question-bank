@@ -1,5 +1,5 @@
 import { GET as attemptsGet, POST as attemptsPost, DELETE as attemptsDelete } from "./domain/api/attempts/route";
-import { GET as baseTextsGet, PATCH as baseTextsPatch } from "./domain/api/base-texts/route";
+import { GET as baseTextsGet, PATCH as baseTextsPatch, DELETE as baseTextsDelete } from "./domain/api/base-texts/route";
 import { GET as classificationsGet, PATCH as classificationsPatch } from "./domain/api/classifications/route";
 import { GET as dashboardGet } from "./domain/api/dashboard/route";
 import { POST as candidateEntitiesPost } from "./domain/api/import-candidates/[id]/entities/route";
@@ -32,7 +32,7 @@ type Operations = Partial<Record<"GET" | "POST" | "PATCH" | "DELETE", Handler>>;
 // SQL, table names or object keys to an administrative gateway.
 const routes: Array<{ path: RegExp; operations: Operations }> = [
   { path: /^\/v1\/attempts$/, operations: { GET: attemptsGet, POST: attemptsPost, DELETE: attemptsDelete } },
-  { path: /^\/v1\/base-texts$/, operations: { GET: baseTextsGet, PATCH: baseTextsPatch } },
+  { path: /^\/v1\/base-texts$/, operations: { GET: baseTextsGet, PATCH: baseTextsPatch, DELETE: baseTextsDelete } },
   { path: /^\/v1\/classifications$/, operations: { GET: classificationsGet, PATCH: classificationsPatch } },
   { path: /^\/v1\/dashboard$/, operations: { GET: dashboardGet } },
   { path: /^\/v1\/import-candidates\/([1-9]\d*)\/entities$/, operations: { POST: candidateEntitiesPost } },

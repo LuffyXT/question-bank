@@ -49,3 +49,8 @@
 [data-question-form-select] { max-width: calc(100vw - 2rem); overflow-wrap: anywhere; }
 [data-question-form-select] [data-slot=select-item] { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 [data-question-form] textarea:user-invalid, [data-question-form] input:user-invalid { border-color: var(--error); }
+[data-question-form] .qf-base-unlink { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-width: 0; }
+[data-question-form] .qf-base-unlink .qf-hint { flex: 1 1 16rem; }
+[data-question-form] .qf-delete { color: var(--error); border-color: var(--error); }
+[data-question-form] .qf-delete:hover { background: var(--error-bg); color: var(--error); }
+@media (max-width: 640px) { [data-question-form] .qf-base-unlink > button, [data-question-form] .qf-delete { width: 100%; } }

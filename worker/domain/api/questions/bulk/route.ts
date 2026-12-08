@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1 } from "@/db";
 import { permanentlyDeleteQuestions } from "@/lib/server/deletion";
+import { answerKeyRegradeForChanges, effectiveAnswerKey } from "@/lib/server/answer-regrade";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,21 @@ export async function PATCH(request:NextRequest){
     if(action==="mark-review"||action==="unmark-review"){
       if(action==="mark-review") await db.batch(ids.map((id)=>db.prepare("INSERT OR IGNORE INTO question_review_marks (question_id,updated_at) VALUES (?,CURRENT_TIMESTAMP)").bind(id)));
       else await db.prepare(`DELETE FROM question_review_marks WHERE question_id IN (${placeholders})`).bind(...idBindings).run();
-    } else if(action==="status") await db.prepare(`UPDATE questions SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id IN (${placeholders})`).bind(String(body.value||"Em revisão"),...idBindings).run();
+    } else if(action==="status"){
+      // Anular (ou desanular) muda o gabarito efetivo: o histórico é reclassificado no mesmo batch,
+      // como na edição individual. O gabarito gravado é mantido, então desanular restaura a correção.
+      const status=String(body.value);
+      const current=await db.prepare(`SELECT id,status,answer_key AS answerKey FROM questions WHERE id IN (${placeholders})`).bind(...idBindings).all<{id:number;status:string;answerKey:string|null}>();
+      const changes=(current.results??[])
+        .filter((row)=>effectiveAnswerKey(row.status,row.answerKey)!==effectiveAnswerKey(status,row.answerKey))
+        .map((row)=>({questionId:Number(row.id),answerKey:effectiveAnswerKey(status,row.answerKey)}));
+      const regrade=await answerKeyRegradeForChanges(changes);
+      await db.batch([
+        db.prepare(`UPDATE questions SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id IN (${placeholders})`).bind(status,...idBindings),
+        ...regrade.statements,
+      ]);
+      return NextResponse.json({ok:true,affected:ids.length,regradedQuestions:changes.length,recalculatedAttempts:regrade.attempts,recalculatedSimulations:regrade.simulations});
+    }
     else if(action==="discipline"){
       const discipline=await db.prepare("SELECT id FROM disciplines WHERE id=? AND active=1").bind(Number(body.value)).first<{id:number}>();
       if(!discipline)return NextResponse.json({error:"Disciplina não encontrada ou inativa."},{status:400});

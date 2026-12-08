@@ -217,8 +217,11 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await invoke(`questions/${question.id}`,"PATCH",{statement:"QA descartável — Worker",disciplineId:meta.disciplines[0].id,boardId:usedId,options:[{label:"A",content:"Certo",position:0},{label:"B",content:"Errado",position:1}],answerKey:"A",transcriptionCorrectionConfirmed:true})).status,200);
     const entityBatch=await invoke("settings/entities/bulk","POST",{kind:"board",ids:[usedId,freeId]});
     assert.equal(entityBatch.status,200,await entityBatch.clone().text());
-    const entityResult=await entityBatch.json() as {affected:number;results:Array<{id:number;ok:boolean}>};
-    assert.equal(entityResult.affected,1);assert.equal(entityResult.results.find((item)=>item.id===usedId)?.ok,false);
+    // Banca é opcional na questão: o lote exclui também a usada, desvinculando a questão sem apagá-la.
+    const entityResult=await entityBatch.json() as {affected:number;unlinkedQuestions:number;results:Array<{id:number;ok:boolean}>};
+    assert.equal(entityResult.affected,2);assert.equal(entityResult.results.find((item)=>item.id===usedId)?.ok,true);assert.equal(entityResult.unlinkedQuestions,1);
+    const unlinkedBoard=await localDb.prepare("SELECT board_id AS boardId,board FROM questions WHERE id=?").bind(question.id).first() as {boardId:number|null;board:string|null};
+    assert.deepEqual(unlinkedBoard,{boardId:null,board:null});
     for(const kind of ["organization","contest","role","difficulty"]){
       const created=await invoke("settings/entities","POST",{kind,name:`Livre ${kind} para lote`});
       assert.equal(created.status,201,await created.clone().text());
@@ -233,14 +236,14 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     const topicId=(await freeTopic.json() as {entity:{id:number}}).entity.id;
     const freeSubtopic=await invoke("settings/entities","POST",{kind:"subtopic",name:"Parte livre",parentId:topicId});
     const subtopicId=(await freeSubtopic.json() as {entity:{id:number}}).entity.id;
-    for(const [kind,id] of [["discipline",disciplineId],["topic",topicId]] as const){
-      const blocked=await invoke("settings/entities/bulk","POST",{kind,ids:[id]});
-      assert.equal((await blocked.json() as {affected:number}).affected,0);
-    }
-    for(const [kind,id] of [["subtopic",subtopicId],["topic",topicId],["discipline",disciplineId]] as const){
-      const removed=await invoke("settings/entities/bulk","POST",{kind,ids:[id]});
-      assert.equal((await removed.json() as {affected:number}).affected,1);
-    }
+    // Disciplina com assuntos continua preservada no lote; assunto leva junto seus subassuntos.
+    const blocked=await invoke("settings/entities/bulk","POST",{kind:"discipline",ids:[disciplineId]});
+    assert.equal((await blocked.json() as {affected:number}).affected,0);
+    const topicRemoved=await invoke("settings/entities/bulk","POST",{kind:"topic",ids:[topicId]});
+    assert.equal((await topicRemoved.json() as {affected:number}).affected,1);
+    assert.equal((await localDb.prepare("SELECT COUNT(*) AS n FROM subtopics WHERE id=?").bind(subtopicId).first() as {n:number}).n,0);
+    const disciplineRemoved=await invoke("settings/entities/bulk","POST",{kind:"discipline",ids:[disciplineId]});
+    assert.equal((await disciplineRemoved.json() as {affected:number}).affected,1);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
   assert.equal((await invoke("imports")).status, 200);
@@ -511,6 +514,323 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal(summary.baseTexts.find((item)=>item.id===a.baseTextId)?.questionCount,2);
     assert.deepEqual(Buffer.from(await (await invoke(`media/${imageId}`)).arrayBuffer()),png);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
+  });
+  await t.test("Lote de status: anular e desanular recalculam tentativas e simulados finalizados, sem apagar nada",async()=>{
+    const created=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Lote Anulação"});const discipline=(await created.json() as {entity:{id:number}}).entity.id;
+    const row=async(sql:string,...binds:unknown[])=>await localDb.prepare(sql).bind(...binds).first() as Record<string,unknown>;
+    const all=async(sql:string,...binds:unknown[])=>((await localDb.prepare(sql).bind(...binds).all()).results??[]) as Array<Record<string,unknown>>;
+    const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
+    const ids:number[]=[];
+    for(const statement of ["QA lote anulação 1","QA lote anulação 2"]){
+      const r=await invoke("questions","POST",{statement,disciplineId:discipline,options,answerKey:"A"});assert.equal(r.status,201,await r.clone().text());ids.push((await r.json() as {question:{id:number}}).question.id);
+    }
+    for(const id of ids)assert.equal((await invoke("attempts","POST",{questionId:id,selectedOption:"A",confidence:"Seguro"})).status,201);
+    const simulation=await invoke("simulations","POST",{allocations:[{disciplineId:discipline,quantity:2}],filters:{sourceMode:"all"},title:"QA simulado do lote"});
+    const {simulationId}=await simulation.json() as {simulationId:number};
+    const detail=await (await invoke(`simulations/${simulationId}`)).json() as {simulation:{questions:Array<{simulationQuestionId:number}>}};
+    for(const item of detail.simulation.questions)assert.equal((await invoke(`simulations/${simulationId}`,"PATCH",{action:"answer",simulationQuestionId:item.simulationQuestionId,selectedOption:"A",confidence:"Seguro"})).status,200);
+    assert.equal((await invoke(`simulations/${simulationId}`,"PATCH",{action:"finish"})).status,200);
+    assert.deepEqual(await row("SELECT correct_count AS c,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:2,g:100});
+    const attempts=()=>all("SELECT result AS r,is_correct AS ok FROM attempts WHERE question_id IN (?,?) ORDER BY id",ids[0],ids[1]);
+    const before=await attempts();assert.equal(before.length,4);
+
+    // Status que não mexe no gabarito efetivo não recalcula nada.
+    const outdated=await invoke("questions/bulk","PATCH",{ids:[ids[0]],action:"status",value:"Desatualizada"});
+    assert.deepEqual(await outdated.json(),{ok:true,affected:1,regradedQuestions:0,recalculatedAttempts:0,recalculatedSimulations:0});
+    // Anular só a primeira: as tentativas dela saem das estatísticas; a segunda fica intacta.
+    const annulled=await invoke("questions/bulk","PATCH",{ids:[ids[0]],action:"status",value:"Anulada"});
+    assert.deepEqual(await annulled.json(),{ok:true,affected:1,regradedQuestions:1,recalculatedAttempts:2,recalculatedSimulations:1});
+    assert.deepEqual(await all("SELECT question_id AS q,result AS r,is_correct AS ok FROM attempts WHERE question_id IN (?,?) ORDER BY question_id,id",ids[0],ids[1]),[
+      {q:ids[0],r:"SEM GABARITO",ok:null},{q:ids[0],r:"SEM GABARITO",ok:null},{q:ids[1],r:"ACERTO",ok:1},{q:ids[1],r:"ACERTO",ok:1}]);
+    assert.deepEqual(await row("SELECT correct_count AS c,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:1,g:100});
+    assert.deepEqual(await row("SELECT status,answer_key AS k FROM questions WHERE id=?",ids[0]),{status:"Anulada",k:"A"},"o gabarito gravado é mantido");
+    // Anular as duas (a primeira já está anulada: só a segunda é recalculada).
+    const both=await invoke("questions/bulk","PATCH",{ids,action:"status",value:"Anulada"});
+    assert.deepEqual(await both.json(),{ok:true,affected:2,regradedQuestions:1,recalculatedAttempts:2,recalculatedSimulations:1});
+    assert.deepEqual(await row("SELECT correct_count AS c,error_count AS e,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:0,e:0,g:0});
+    // Desanular restaura a correção original.
+    const restored=await invoke("questions/bulk","PATCH",{ids,action:"status",value:"Ativa"});
+    assert.deepEqual(await restored.json(),{ok:true,affected:2,regradedQuestions:2,recalculatedAttempts:4,recalculatedSimulations:1});
+    assert.deepEqual(await attempts(),before);
+    assert.deepEqual(await row("SELECT correct_count AS c,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:2,g:100});
+    assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
+  });
+  await t.test("Questão definitiva: edição completa, texto-base, hierarquia, recálculo de gabarito e exclusão completa (D1 + R2)",async()=>{
+    const create=async(kind:string,name:string,parentId?:number)=>{const r=await invoke("settings/entities","POST",{kind,name,parentId});assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
+    const row=async(sql:string,...binds:unknown[])=>await localDb.prepare(sql).bind(...binds).first() as Record<string,unknown>;
+    const all=async(sql:string,...binds:unknown[])=>((await localDb.prepare(sql).bind(...binds).all()).results??[]) as Array<Record<string,unknown>>;
+    const count=async(sql:string,...binds:unknown[])=>Number((await row(sql,...binds)).n);
+    const discipline=await create("discipline","QA Questão Editável"),otherDiscipline=await create("discipline","QA Questão Outra");
+    const topic=await create("topic","QA Q Tópico",discipline),topic2=await create("topic","QA Q Tópico 2",discipline),foreignTopic=await create("topic","QA Q Tópico alheio",otherDiscipline);
+    const sub=await create("subtopic","QA Q Sub",topic),sub2=await create("subtopic","QA Q Sub 2",topic2);
+    const board=await create("board","QA Q Banca"),board2=await create("board","QA Q Banca 2"),organization=await create("organization","QA Q Órgão"),difficulty=await create("difficulty","QA Q Difícil");
+    const options=[{label:"A",content:"Alternativa A",position:0},{label:"B",content:"Alternativa B",position:1},{label:"C",content:"Alternativa C",position:2}];
+    const created=await invoke("questions","POST",{statement:"QA enunciado original",disciplineId:discipline,topicId:topic,subtopicId:sub,subtopic:"QA Q Sub",boardId:board,organizationId:organization,difficultyId:difficulty,baseTextTitle:"QA Base própria",baseTextContent:"Conteúdo da base própria",options,answerKey:"A",year:"2024"});
+    assert.equal(created.status,201,await created.clone().text());
+    const question=(await created.json() as {question:{id:number;baseTextId:number}}).question;const id=question.id,ownBase=question.baseTextId;
+    const other=await invoke("questions","POST",{statement:"QA outra questão com base",disciplineId:otherDiscipline,baseTextTitle:"QA Base compartilhada",baseTextContent:"Conteúdo compartilhado",options,answerKey:"B"});
+    const sharedBase=(await other.json() as {question:{baseTextId:number}}).question.baseTextId;
+    // Histórico: duas tentativas de estudo, um simulado finalizado e uma marcação manual de revisão.
+    assert.equal((await invoke("attempts","POST",{questionId:id,selectedOption:"A",confidence:"Seguro"})).status,201);
+    assert.equal((await invoke("attempts","POST",{questionId:id,selectedOption:"B",confidence:"Dúvida"})).status,201);
+    const simulation=await invoke("simulations","POST",{allocations:[{disciplineId:discipline,quantity:1}],filters:{sourceMode:"all"},title:"QA simulado da questão"});
+    assert.equal(simulation.status,201,await simulation.clone().text());
+    const {simulationId}=await simulation.json() as {simulationId:number};
+    const simDetail=await (await invoke(`simulations/${simulationId}`)).json() as {simulation:{questions:Array<{simulationQuestionId:number;id:number}>}};
+    assert.deepEqual(simDetail.simulation.questions.map((q)=>q.id),[id]);
+    assert.equal((await invoke(`simulations/${simulationId}`,"PATCH",{action:"answer",simulationQuestionId:simDetail.simulation.questions[0].simulationQuestionId,selectedOption:"B",confidence:"Seguro"})).status,200);
+    assert.equal((await invoke(`simulations/${simulationId}`,"PATCH",{action:"finish"})).status,200);
+    assert.deepEqual(await row("SELECT correct_count AS c,error_count AS e,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:0,e:1,g:0});
+    assert.equal((await invoke("review","POST",{questionId:id,marked:true})).status,201);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM attempts WHERE question_id=?",id),3);
+
+    const base={statement:"QA enunciado original",disciplineId:discipline,topicId:topic,subtopicId:sub,subtopic:"QA Q Sub",boardId:board,organizationId:organization,difficultyId:difficulty,baseTextId:ownBase,baseTextTitle:"QA Base própria",baseTextContent:"Conteúdo da base própria",options,answerKey:"A",year:"2024",status:"Ativa",sourceType:"Manual"};
+    const patch=(body:Record<string,unknown>)=>invoke(`questions/${id}`,"PATCH",{...base,...body});
+
+    // Hierarquia inválida é recusada sem alterar nada.
+    assert.equal((await patch({topicId:foreignTopic,subtopicId:null,subtopic:""})).status,400);
+    assert.equal((await patch({topicId:topic,subtopicId:sub2,subtopic:"QA Q Sub 2"})).status,400);
+    assert.equal((await patch({subtopicId:sub,topicId:null})).status,400);
+    assert.equal((await patch({disciplineId:999999})).status,400);
+    assert.equal((await patch({baseTextId:999999,baseTextContent:""})).status,400);
+    assert.equal(String((await row("SELECT statement FROM questions WHERE id=?",id)).statement),"QA enunciado original");
+
+    // Edição completa: enunciado literal, alternativas (editar, remover C, adicionar D), gabarito, classificação, catálogos e metadados.
+    const statement="## Enunciado *editado*\n\n  Linha com recuo e **markdown**  \n- item";
+    const edited=await patch({statement,options:[{label:"A",content:"A editada",position:0},{label:"B",content:"Alternativa B",position:1},{label:"D",content:"Nova D",position:2}],answerKey:"B",
+      topicId:topic2,subtopicId:sub2,subtopic:"texto divergente",boardId:board2,organizationId:"",organization:"",difficultyId:"",difficulty:"",contest:"Concurso livre",role:"Cargo livre",year:"2025",originalNumber:"77-B",
+      comment:"Resolução **comentada**",commentOrigin:"Manual",commentReviewStatus:"Revisado",classificationMethod:"Confirmada manualmente",classificationConfidence:"Média",classificationReviewRequired:true,
+      sourceName:"Apostila QA",notes:"Notas QA",status:"Em revisão"});
+    assert.equal(edited.status,200,await edited.clone().text());
+    const editedPayload=await edited.json() as {answerKeyChanged:boolean;recalculatedAttempts:number;recalculatedSimulations:number;question:{statement:string;options:Array<{label:string;content:string}>}};
+    assert.equal(editedPayload.answerKeyChanged,true);assert.equal(editedPayload.recalculatedAttempts,3);assert.equal(editedPayload.recalculatedSimulations,1);
+    assert.equal(editedPayload.question.statement,statement.trim());
+    assert.deepEqual(editedPayload.question.options.map((o)=>[o.label,o.content]),[["A","A editada"],["B","Alternativa B"],["D","Nova D"]]);
+    assert.deepEqual(await row(`SELECT discipline_id AS d,topic_id AS t,subtopic_id AS s,subtopic,board_id AS boardId,board,organization_id AS organizationId,organization,difficulty_id AS difficultyId,difficulty,
+      contest_id AS contestId,contest,role_id AS roleId,role,year,original_number AS n,answer_key AS k,comment,comment_origin AS co,comment_review_status AS cr,classification_method AS cm,
+      classification_confidence AS cc,classification_review_required AS crr,source_name AS sn,notes,status,base_text_id AS b FROM questions WHERE id=?`,id),
+      {d:discipline,t:topic2,s:sub2,subtopic:"QA Q Sub 2",boardId:board2,board:"QA Q Banca 2",organizationId:null,organization:null,difficultyId:null,difficulty:"Média",
+       contestId:null,contest:"Concurso livre",roleId:null,role:"Cargo livre",year:2025,n:"77-B",k:"B",comment:"Resolução **comentada**",co:"Manual",cr:"Revisado",cm:"Confirmada manualmente",
+       cc:"Média",crr:1,sn:"Apostila QA",notes:"Notas QA",status:"Em revisão",b:ownBase});
+    assert.deepEqual(await all("SELECT label,position FROM question_options WHERE question_id=? ORDER BY position",id),[{label:"A",position:0},{label:"B",position:1},{label:"D",position:2}]);
+    // Recálculo: nada apagado; A virou erro, B (dúvida) virou acerto com dúvida; simulado finalizado acompanha.
+    assert.deepEqual(await all("SELECT selected_option AS o,confidence AS c,result AS r,is_correct AS ok,session_type AS s FROM attempts WHERE question_id=? ORDER BY id",id),[
+      {o:"A",c:"Seguro",r:"ERRO",ok:0,s:"Estudo"},{o:"B",c:"Dúvida",r:"ACERTO COM DÚVIDA",ok:1,s:"Estudo"},{o:"B",c:"Seguro",r:"ACERTO",ok:1,s:"Simulado"}]);
+    assert.deepEqual(await row("SELECT result AS r,is_correct AS ok FROM simulation_questions WHERE simulation_id=?",simulationId),{r:"ACERTO",ok:1});
+    assert.deepEqual(await row("SELECT correct_count AS c,error_count AS e,safe_correct_count AS s,gross_percent AS g,mastery_percent AS m FROM simulations WHERE id=?",simulationId),{c:1,e:0,s:1,g:100,m:100});
+    assert.equal(await count("SELECT COUNT(*) AS n FROM question_review_marks WHERE question_id=?",id),1);
+
+    // Sem troca de gabarito, nada é recalculado.
+    const same=await patch({...{statement,answerKey:"B",status:"Em revisão",topicId:topic2,subtopicId:sub2,options:[{label:"A",content:"A editada",position:0},{label:"B",content:"Alternativa B",position:1},{label:"D",content:"Nova D",position:2}]}});
+    assert.equal((await same.json() as {recalculatedAttempts:number}).recalculatedAttempts,0);
+    // Anular: tentativas ficam "SEM GABARITO" (fora das estatísticas), sem apagar nenhuma.
+    const annulled=await patch({statement,status:"Anulada",answerKey:"",topicId:topic2,subtopicId:sub2,options:[{label:"A",content:"A editada",position:0},{label:"B",content:"Alternativa B",position:1},{label:"D",content:"Nova D",position:2}]});
+    assert.equal((await annulled.json() as {recalculatedAttempts:number}).recalculatedAttempts,3);
+    assert.deepEqual(await all("SELECT result AS r,is_correct AS ok FROM attempts WHERE question_id=? ORDER BY id",id),[{r:"SEM GABARITO",ok:null},{r:"SEM GABARITO",ok:null},{r:"SEM GABARITO",ok:null}]);
+    assert.deepEqual(await row("SELECT correct_count AS c,error_count AS e,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:0,e:0,g:0});
+
+    // Texto-base: trocar por um existente, manter só pelo ID, desvincular (NULL) sem apagar o texto.
+    const keep={statement,answerKey:"A",topicId:topic2,subtopicId:sub2};
+    assert.equal((await patch({...keep,baseTextId:sharedBase,baseTextTitle:"",baseTextContent:""})).status,200);
+    assert.equal(Number((await row("SELECT base_text_id AS b FROM questions WHERE id=?",id)).b),sharedBase);
+    assert.equal((await patch({...keep,baseTextId:sharedBase,baseTextTitle:"",baseTextContent:""})).status,200);
+    assert.equal(Number((await row("SELECT base_text_id AS b FROM questions WHERE id=?",id)).b),sharedBase,"mesmo ID sem conteúdo mantém o vínculo");
+    assert.equal((await patch({...keep,baseTextId:null,baseTextTitle:"",baseTextContent:""})).status,200);
+    assert.equal((await row("SELECT base_text_id AS b FROM questions WHERE id=?",id)).b,null);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM base_texts WHERE id IN (?,?)",ownBase,sharedBase),2);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM attempts WHERE question_id=?",id),3,"edições nunca apagam tentativas");
+
+    // Exclusão completa: imagem no R2, histórico, simulado e marcação somem; nada fica órfão.
+    const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=","base64");
+    const form=new FormData();form.set("owner","question");form.set("id",String(id));form.set("altText","Figura da questão");form.set("file",new File([png],"questao.png",{type:"image/png"}));
+    const uploaded=await invoke("media","POST",form);assert.equal(uploaded.status,201,await uploaded.clone().text());
+    const imageId=(await uploaded.json() as {imageId:number}).imageId;const key=String((await row("SELECT object_key AS k FROM media_assets WHERE id=?",imageId)).k);
+    const bucket=await local.getR2Bucket("MEDIA");assert.ok(await bucket.get(key));
+    const impact=await (await invoke(`questions/${id}?impact=1`)).json() as {impact:{requiresPermanent:boolean;dependencies:Array<{label:string;count:number}>}};
+    assert.equal(impact.impact.requiresPermanent,true);
+    assert.deepEqual(Object.fromEntries(impact.impact.dependencies.map((d)=>[d.label,d.count])),{"Tentativas":3,"Vínculos de simulado":1,"Marcações de revisão":1,"Imagens":1});
+    assert.equal((await invoke(`questions/${id}`,"DELETE")).status,409);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM questions WHERE id=?",id),1);
+    const deleted=await invoke(`questions/${id}?permanent=1`,"DELETE");assert.equal(deleted.status,200,await deleted.clone().text());
+    assert.deepEqual(await deleted.json(),{ok:true,id,deletedAttempts:3,removedFromSimulations:1,removedImages:1,message:`Questão #${id} excluída permanentemente.`});
+    for(const table of ["questions WHERE id","question_options WHERE question_id","attempts WHERE question_id","simulation_questions WHERE question_id","question_review_marks WHERE question_id","question_transcription_audits WHERE question_id","media_assets WHERE question_id"])
+      assert.equal(await count(`SELECT COUNT(*) AS n FROM ${table}=?`,id),0,table);
+    assert.equal(await bucket.get(key),null);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM simulations WHERE id=?",simulationId),0,"simulado que só tinha esta questão é removido");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM base_texts WHERE id=?",sharedBase),1,"texto-base de outra questão é preservado");
+    assert.equal((await invoke(`questions/${id}?permanent=1`,"DELETE")).status,404);
+    assert.equal((await invoke(`questions/${id}`)).status,404);
+    assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
+    assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
+  });
+  await t.test("Organização do banco: edição completa, duplicidade, desvinculação sem apagar questões e imagens de texto-base",async()=>{
+    const create=async(kind:string,name:string,parentId?:number)=>{const r=await invoke("settings/entities","POST",{kind,name,parentId});assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
+    const row=async(sql:string,...binds:unknown[])=>await localDb.prepare(sql).bind(...binds).first() as Record<string,unknown>;
+    const count=async(sql:string,...binds:unknown[])=>Number((await row(sql,...binds)).n);
+    const edit=(body:Record<string,unknown>)=>invoke("settings/entities","PATCH",{action:"update",...body});
+    const origin=await create("discipline","QA Edição Origem"),destination=await create("discipline","QA Edição Destino");
+    const topic=await create("topic","QA Tópico móvel",origin),sub=await create("subtopic","QA Sub móvel",topic);
+    const board=await create("board","QA Banca removível"),difficulty=await create("difficulty","QA Dificuldade removível");
+    const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
+    const created=await invoke("questions","POST",{statement:"QA hierarquia móvel",disciplineId:origin,topicId:topic,subtopicId:sub,subtopic:"QA Sub móvel",boardId:board,difficultyId:difficulty,options,answerKey:"A"});
+    assert.equal(created.status,201,await created.clone().text());
+    const questionId=(await created.json() as {question:{id:number}}).question.id;
+    assert.equal((await invoke("attempts","POST",{questionId,selectedOption:"A",confidence:"Seguro"})).status,201);
+    const staged=await invoke("imports","POST",{items:[{name:"org.txt",type:"text/plain",text:"# QUESTÃO 1\nDISCIPLINA: Matemática\nEnunciado de candidata da organização\nA) Sim\nB) Não\nGABARITO: A"}]});
+    assert.equal(staged.status,201,await staged.clone().text());
+    const candidateId=(await staged.json() as {imports:Array<{candidates:Array<{id:number}>}>}).imports[0].candidates[0].id;
+    await localDb.prepare("UPDATE import_candidates SET discipline_id=?,topic_id=?,subtopic_id=? WHERE id=?").bind(origin,topic,sub,candidateId).run();
+    const questionsBefore=await count("SELECT COUNT(*) AS n FROM questions"),attemptsBefore=await count("SELECT COUNT(*) AS n FROM attempts");
+
+    // Validações e duplicidade no mesmo escopo/pai (inclusive slug de disciplina).
+    await create("topic","QA Duplicado",destination);
+    assert.equal((await edit({kind:"topic",id:topic,name:"qa duplicado",parentId:destination})).status,409);
+    assert.equal((await edit({kind:"discipline",id:origin,name:"QA Edição Destino"})).status,409);
+    assert.equal((await edit({kind:"discipline",id:origin,name:"QA-Edição-Destino"})).status,409);
+    assert.equal((await edit({kind:"topic",id:topic,parentId:999999})).status,400);
+    assert.equal((await edit({kind:"topic",id:topic,sortOrder:-1})).status,400);
+    assert.equal((await edit({kind:"topic",id:topic,name:"x"})).status,400);
+    assert.equal((await edit({kind:"topic",id:topic,active:"sim"})).status,400);
+    assert.equal((await edit({kind:"topic",id:topic,name:"QA Tópico móvel",parentId:destination},)).status,200,"mesmo nome em outra disciplina é permitido");
+    assert.equal((await edit({kind:"topic",id:topic,parentId:origin})).status,200);
+
+    // Edição completa do assunto: nome + status + ordem + troca de disciplina, com dependentes no mesmo batch.
+    const moved=await edit({kind:"topic",id:topic,name:"QA Tópico movido",active:false,sortOrder:7,parentId:destination});
+    assert.equal(moved.status,200,await moved.clone().text());
+    const movedPayload=await moved.json() as {parentChanged:boolean;movedQuestions:number};
+    assert.equal(movedPayload.parentChanged,true);assert.equal(movedPayload.movedQuestions,1);
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,name,active,sort_order AS sortOrder FROM topics WHERE id=?",topic),{disciplineId:destination,name:"QA Tópico movido",active:0,sortOrder:7});
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,topic_id AS topicId,subtopic_id AS subtopicId FROM questions WHERE id=?",questionId),{disciplineId:destination,topicId:topic,subtopicId:sub});
+    assert.equal(Number((await row("SELECT topic_id AS topicId FROM subtopics WHERE id=?",sub)).topicId),topic);
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,topic_name AS topicName FROM import_candidates WHERE id=?",candidateId),{disciplineId:destination,topicName:"QA Tópico movido"});
+    assert.equal((await edit({kind:"topic",id:topic,name:"QA Tópico movido 2"})).status,200);
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,active,sort_order AS sortOrder FROM topics WHERE id=?",topic),{disciplineId:destination,active:0,sortOrder:7},"campos omitidos são preservados");
+    const metaTopic=(await (await invoke("settings/entities")).json() as {entities:Array<{kind:string;id:number;sortOrder:number;active:number}>}).entities.find((entry)=>entry.kind==="topic"&&entry.id===topic)!;
+    assert.equal(metaTopic.sortOrder,7);assert.equal(Number(metaTopic.active),0);
+
+    // Subassunto troca de assunto entre disciplinas; destino inativo é recusado.
+    const back=await create("topic","QA Tópico de volta",origin);
+    assert.equal((await edit({kind:"subtopic",id:sub,parentId:topic})).status,200,"o pai atual (mesmo inativo) pode ser mantido");
+    const inactiveTarget=await create("topic","QA Tópico inativo",origin);
+    assert.equal((await invoke("settings/entities","PATCH",{kind:"topic",id:inactiveTarget,action:"toggle",active:false})).status,200);
+    assert.equal((await edit({kind:"subtopic",id:sub,parentId:inactiveTarget})).status,400);
+    const subMoved=await edit({kind:"subtopic",id:sub,name:"QA Sub renomeado",parentId:back});
+    assert.equal(subMoved.status,200,await subMoved.clone().text());
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,topic_id AS topicId,subtopic_id AS subtopicId,subtopic FROM questions WHERE id=?",questionId),{disciplineId:origin,topicId:back,subtopicId:sub,subtopic:"QA Sub renomeado"});
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,topic_id AS topicId,subtopic FROM import_candidates WHERE id=?",candidateId),{disciplineId:origin,topicId:back,subtopic:"QA Sub renomeado"});
+
+    // Exclusão de cadastros opcionais em uso: desvincula (= NULL), nunca apaga questões.
+    const boardImpact=await (await invoke(`settings/entities?impact=1&kind=board&id=${board}`)).json() as {impact:{requiresPermanent:boolean;preservesQuestions:boolean;dependencies:Array<{label:string;count:number}>}};
+    assert.equal(boardImpact.impact.requiresPermanent,false);assert.equal(boardImpact.impact.preservesQuestions,true);assert.equal(boardImpact.impact.dependencies.find((d)=>d.label==="Questões")?.count,1);
+    const boardDeleted=await invoke(`settings/entities?kind=board&id=${board}`,"DELETE");
+    assert.equal(boardDeleted.status,200,await boardDeleted.clone().text());
+    assert.equal((await boardDeleted.json() as {unlinkedQuestions:number}).unlinkedQuestions,1);
+    assert.deepEqual(await row("SELECT board_id AS boardId,board FROM questions WHERE id=?",questionId),{boardId:null,board:null});
+    assert.equal((await invoke(`settings/entities?kind=difficulty&id=${difficulty}`,"DELETE")).status,200);
+    assert.deepEqual(await row("SELECT difficulty_id AS difficultyId,difficulty FROM questions WHERE id=?",questionId),{difficultyId:null,difficulty:"Média"});
+    const topicImpact=await (await invoke(`settings/entities?impact=1&kind=topic&id=${back}`)).json() as {impact:{requiresPermanent:boolean;dependencies:Array<{label:string;count:number}>}};
+    assert.equal(topicImpact.impact.requiresPermanent,false);
+    assert.deepEqual(topicImpact.impact.dependencies.filter((d)=>["Questões","Subassuntos","Candidatas de importação"].includes(d.label)).map((d)=>[d.label,d.count]),[["Questões",1],["Subassuntos",1],["Candidatas de importação",1]]);
+    assert.equal((await invoke(`settings/entities?kind=topic&id=${back}`,"DELETE")).status,200);
+    assert.deepEqual(await row("SELECT discipline_id AS disciplineId,topic_id AS topicId,subtopic_id AS subtopicId,subtopic,classification_review_required AS review FROM questions WHERE id=?",questionId),{disciplineId:origin,topicId:null,subtopicId:null,subtopic:null,review:1});
+    assert.equal(await count("SELECT COUNT(*) AS n FROM subtopics WHERE id=?",sub),0);
+    assert.deepEqual(await row("SELECT topic_id AS topicId,subtopic_id AS subtopicId,review_state AS state,classification_review_required AS review FROM import_candidates WHERE id=?",candidateId),{topicId:null,subtopicId:null,state:"Pendente",review:1});
+    assert.equal((await invoke(`settings/entities?kind=topic&id=${back}`,"DELETE")).status,404);
+
+    // Disciplina é obrigatória: com questões, exige o fluxo permanente explícito.
+    const disciplineImpact=await (await invoke(`settings/entities?impact=1&kind=discipline&id=${origin}`)).json() as {impact:{requiresPermanent:boolean;preservesQuestions:boolean}};
+    assert.equal(disciplineImpact.impact.requiresPermanent,true);assert.equal(disciplineImpact.impact.preservesQuestions,false);
+    assert.equal((await invoke(`settings/entities?kind=discipline&id=${origin}`,"DELETE")).status,409);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM questions"),questionsBefore,"nenhuma questão foi apagada");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM attempts"),attemptsBefore,"histórico preservado");
+    assert.equal((await invoke(`questions/${questionId}`)).status,200);
+
+    // Imagens de texto-base definitivo: listar no detalhe, contar no resumo, enviar ao R2 e remover.
+    const withBase=await invoke("questions","POST",{statement:"QA texto-base com imagens",disciplineId:destination,baseTextTitle:"QA Base com imagens",baseTextContent:"Conteúdo com figuras",options,answerKey:"A"});
+    assert.equal(withBase.status,201,await withBase.clone().text());
+    const baseId=(await withBase.json() as {question:{baseTextId:number}}).question.baseTextId;
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=','base64');
+    const imageIds:number[]=[];
+    for(const name of ["primeira.png","segunda.png"]){
+      const form=new FormData();form.set("owner","baseText");form.set("id",String(baseId));form.set("altText",`Figura ${name}`);form.set("file",new File([png],name,{type:"image/png"}));
+      const uploaded=await invoke("media","POST",form);assert.equal(uploaded.status,201,await uploaded.clone().text());
+      imageIds.push((await uploaded.json() as {imageId:number}).imageId);
+    }
+    const detail=await (await invoke(`base-texts?id=${baseId}`)).json() as {baseText:{images:Array<{id:number;originalName:string;altText:string}>}};
+    assert.deepEqual(detail.baseText.images.map((image)=>[image.id,image.originalName,image.altText]),[[imageIds[0],"primeira.png","Figura primeira.png"],[imageIds[1],"segunda.png","Figura segunda.png"]]);
+    const summary=await (await invoke("base-texts?summary=1&page=1")).json() as {baseTexts:Array<{id:number;imageCount:number}>};
+    assert.equal(summary.baseTexts.find((item)=>item.id===baseId)?.imageCount,2);
+    const key=String((await row("SELECT object_key AS k FROM media_assets WHERE id=?",imageIds[0])).k);
+    const bucket=await local.getR2Bucket("MEDIA");assert.ok(await bucket.get(key));
+    assert.equal((await invoke(`media/${imageIds[0]}`,"DELETE")).status,200);
+    assert.equal(await bucket.get(key),null);
+    const after=await (await invoke(`base-texts?id=${baseId}`)).json() as {baseText:{images:Array<{id:number}>}};
+    assert.deepEqual(after.baseText.images.map((image)=>image.id),[imageIds[1]]);
+    assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
+    assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
+  });
+  await t.test("DELETE de texto-base desvincula questões e importação, remove só o texto e suas imagens",async()=>{
+    const text="# TEXTO-BASE 1\nTexto-base que será excluído.\n# QUESTÃO 801\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado vinculado 801\nA) Sim\nB) Não\nGABARITO: A\n# QUESTÃO 802\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado vinculado 802\nA) Sim\nB) Não\nGABARITO: B";
+    const staged=await invoke("imports","POST",{items:[{name:"exclusao-texto-base.txt",type:"text/plain",text}]});
+    assert.equal(staged.status,201,await staged.clone().text());
+    const record=(await staged.json() as {imports:Array<{id:number;candidates:Array<{id:number}>;baseTexts:Array<{id:number}>}>}).imports[0];
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=','base64');
+    const form=new FormData();form.set("owner","importBaseText");form.set("id",String(record.baseTexts[0].id));form.set("file",new File([png],"exclusao.png",{type:"image/png"}));
+    assert.equal((await invoke("media","POST",form)).status,201);
+    for(const c of record.candidates)assert.equal((await invoke(`import-candidates/${c.id}`,"PATCH",c)).status,200);
+    const confirmed=await invoke(`imports/${record.id}`,"PATCH",{action:"confirm",candidateIds:record.candidates.map((c)=>c.id)});
+    assert.equal(confirmed.status,200,await confirmed.clone().text());
+    const questionIds=(await confirmed.json() as {results:Array<{questionId:number}>}).results.map((row)=>row.questionId);
+    assert.equal(questionIds.length,2);
+    const baseId=(await localDb.prepare("SELECT base_text_id AS id FROM questions WHERE id=?").bind(questionIds[0]).first() as {id:number}).id;
+    assert.ok(baseId);
+    assert.equal((await invoke("attempts","POST",{questionId:questionIds[0],selectedOption:"A",confidence:"Seguro"})).status,201);
+    const count=async(sql:string,...binds:unknown[])=>(await localDb.prepare(sql).bind(...binds).first() as {n:number}).n;
+    const importLinks=await count("SELECT COUNT(*) AS n FROM import_base_texts WHERE confirmed_base_text_id=?",baseId);
+    assert.ok(importLinks>=1,"a importação temporária referencia o texto-base definitivo");
+    const keys=(await localDb.prepare("SELECT object_key AS key FROM media_assets WHERE base_text_id=?").bind(baseId).all() as {results:Array<{key:string}>}).results.map((row)=>row.key);
+    assert.equal(keys.length,1);
+    const bucket=await local.getR2Bucket("MEDIA");assert.ok(await bucket.get(keys[0]));
+    const questionsBefore=await count("SELECT COUNT(*) AS n FROM questions");
+    const attemptsBefore=await count("SELECT COUNT(*) AS n FROM attempts");
+    const optionsBefore=await count("SELECT COUNT(*) AS n FROM question_options WHERE question_id IN (?,?)",...questionIds);
+
+    assert.equal((await invoke(`base-texts?id=${baseId}`,"DELETE",undefined,false)).status,401);
+    for(const bad of ["","0","-1","abc","1.5"])assert.equal((await invoke(`base-texts?id=${bad}`,"DELETE")).status,400,bad);
+    assert.equal((await invoke("base-texts","DELETE")).status,400);
+    assert.equal((await invoke(`base-texts?id=${baseId+9000}`,"DELETE")).status,404);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM base_texts WHERE id=?",baseId),1,"rejeições não alteram nada");
+
+    const removed=await invoke(`base-texts?id=${baseId}`,"DELETE");
+    assert.equal(removed.status,200,await removed.clone().text());
+    const payload=await removed.json() as {ok:boolean;id:number;unlinkedQuestions:number;unlinkedImportBaseTexts:number;removedImages:number;message:string};
+    assert.deepEqual({ok:payload.ok,id:payload.id,unlinkedQuestions:payload.unlinkedQuestions,unlinkedImportBaseTexts:payload.unlinkedImportBaseTexts,removedImages:payload.removedImages},{ok:true,id:baseId,unlinkedQuestions:2,unlinkedImportBaseTexts:importLinks,removedImages:1});
+    assert.match(payload.message,/2 questão\(ões\) ficaram sem texto-base/);
+
+    assert.equal(await count("SELECT COUNT(*) AS n FROM base_texts WHERE id=?",baseId),0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM questions"),questionsBefore,"nenhuma questão apagada");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM questions WHERE id IN (?,?) AND base_text_id IS NULL",...questionIds),2);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM attempts"),attemptsBefore,"histórico de estudo preservado");
+    assert.equal(await count("SELECT COUNT(*) AS n FROM question_options WHERE question_id IN (?,?)",...questionIds),optionsBefore);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM import_base_texts WHERE id=? AND confirmed_base_text_id IS NULL",record.baseTexts[0].id),1);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM media_assets WHERE base_text_id=?",baseId),0);
+    assert.equal(await bucket.get(keys[0]),null);
+    for(const id of questionIds){
+      const detail=await invoke(`questions/${id}`);assert.equal(detail.status,200);
+      const question=(await detail.json() as {question:{baseTextId:number|null;statement:string}}).question;
+      assert.equal(question.baseTextId,null);assert.match(question.statement,/Enunciado vinculado/);
+    }
+    assert.equal((await invoke(`base-texts?id=${baseId}`)).status,404);
+    assert.equal((await invoke(`base-texts?id=${baseId}`,"DELETE")).status,404);
+
+    const lone=await invoke("questions","POST",{disciplineId:meta.disciplines[0].id,statement:"Texto-base sem imagem",baseTextTitle:"Sozinho",baseTextContent:"Conteúdo sem imagem",options:[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}],answerKey:"A"});
+    assert.equal(lone.status,201,await lone.clone().text());
+    const loneQuestion=(await lone.json() as {question:{id:number;baseTextId:number}}).question;
+    const loneResult=await (await invoke(`base-texts?id=${loneQuestion.baseTextId}`,"DELETE")).json() as {unlinkedQuestions:number;removedImages:number};
+    assert.equal(loneResult.unlinkedQuestions,1);assert.equal(loneResult.removedImages,0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM questions WHERE id=? AND base_text_id IS NULL",loneQuestion.id),1);
+    assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
+    assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
   });
   for(const total of [53,130])await t.test(`${total} revisões e confirmações atravessam sublotes reais sem duplicar`,async()=>{
     const text=Array.from({length:total},(_,i)=>`# QUESTÃO ${i+1}\nDISCIPLINA: Matemática\nEnunciado exclusivo do lote grande ${total}-${i+1}\nA) Certo\nB) Errado\nGABARITO: A`).join("\n\n");

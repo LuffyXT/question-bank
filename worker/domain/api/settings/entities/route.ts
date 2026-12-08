@@ -24,13 +24,16 @@ export function validKind(value: unknown): value is EntityKind {
   return ["discipline", "topic", "subtopic", "board", "organization", "contest", "role", "difficulty"].includes(String(value));
 }
 
+type ExistingEntity = { id: number; name: string; active: number; sortOrder: number; parentId?: number | null };
 async function entityExists(kind: EntityKind, id: number) {
   const db = getD1();
-  if (kind === "discipline") return db.prepare("SELECT id, name FROM disciplines WHERE id = ?").bind(id).first<{ id: number; name: string }>();
-  if (kind === "topic") return db.prepare("SELECT id, name, discipline_id AS parentId FROM topics WHERE id = ?").bind(id).first<{ id: number; name: string; parentId: number }>();
-  if (kind === "subtopic") return db.prepare("SELECT id, name, topic_id AS parentId FROM subtopics WHERE id = ?").bind(id).first<{ id: number; name: string; parentId: number }>();
-  return db.prepare("SELECT id, name FROM catalog_entities WHERE id = ? AND kind = ?").bind(id, kind).first<{ id: number; name: string }>();
+  if (kind === "discipline") return db.prepare("SELECT id, name, active, sort_order AS sortOrder FROM disciplines WHERE id = ?").bind(id).first<ExistingEntity>();
+  if (kind === "topic") return db.prepare("SELECT id, name, active, sort_order AS sortOrder, discipline_id AS parentId FROM topics WHERE id = ?").bind(id).first<ExistingEntity>();
+  if (kind === "subtopic") return db.prepare("SELECT id, name, active, sort_order AS sortOrder, topic_id AS parentId FROM subtopics WHERE id = ?").bind(id).first<ExistingEntity>();
+  return db.prepare("SELECT id, name, active, sort_order AS sortOrder FROM catalog_entities WHERE id = ? AND kind = ?").bind(id, kind).first<ExistingEntity>();
 }
+
+const MAX_SORT_ORDER = 100_000;
 
 export async function GET(request: NextRequest) {
   try {
@@ -107,7 +110,7 @@ export async function POST(request: NextRequest) {
     if (kind === "subtopic" && (!parentId || !await db.prepare("SELECT t.id FROM topics t JOIN disciplines d ON d.id=t.discipline_id WHERE t.id=? AND t.active=1 AND d.active=1").bind(parentId).first()))
       return NextResponse.json({error:"Selecione um assunto ativo da disciplina antes de criar o subassunto."},{status:400});
     let existing: unknown;
-    if (kind === "discipline") existing = await db.prepare("SELECT id FROM disciplines WHERE normalized_name=?").bind(normalized).first();
+    if (kind === "discipline") existing = await db.prepare("SELECT id FROM disciplines WHERE normalized_name=? OR slug=?").bind(normalized, slugifyEntity(name)).first();
     else if (kind === "topic") existing = parentId ? await db.prepare("SELECT id FROM topics WHERE discipline_id=? AND normalized_name=?").bind(parentId, normalized).first() : true;
     else if (kind === "subtopic") existing = parentId ? await db.prepare("SELECT id FROM subtopics WHERE topic_id=? AND normalized_name=?").bind(parentId, normalized).first() : true;
     else existing = await db.prepare("SELECT id FROM catalog_entities WHERE kind=? AND normalized_name=?").bind(kind, normalized).first();
@@ -205,38 +208,62 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: true, message: "Entidades mescladas." });
     }
 
-    const name = cleanEntityName(body.name);
+    if (action !== "update") return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
+    // Edição completa em uma operação: nome, status, ordem de exibição e, em Assuntos/Subassuntos, o pai.
+    // Campos omitidos mantêm o valor atual (um cliente antigo que só renomeia não zera a ordem nem o status).
+    const name = cleanEntityName(body.name ?? source.name);
     const normalized = normalizeEntityName(name);
-    const sortOrder = Number(body.sortOrder || 0);
-    if (!name || !normalized) return NextResponse.json({ error: "Informe um nome válido." }, { status: 400 });
-    const parentId = Number(body.parentId || source.parentId || 0);
+    if (name.length < 2 || !normalized) return NextResponse.json({ error: "Informe um nome válido, com pelo menos 2 caracteres." }, { status: 400 });
+    const sortOrder = body.sortOrder === undefined ? Number(source.sortOrder ?? 0) : Number(body.sortOrder);
+    if (!Number.isSafeInteger(sortOrder) || sortOrder < 0 || sortOrder > MAX_SORT_ORDER) return NextResponse.json({ error: `A ordem de exibição deve ser um número inteiro entre 0 e ${MAX_SORT_ORDER}.` }, { status: 400 });
+    if (body.active !== undefined && typeof body.active !== "boolean" && body.active !== 0 && body.active !== 1) return NextResponse.json({ error: "Status inválido." }, { status: 400 });
+    const active = body.active === undefined ? (source.active ? 1 : 0) : body.active ? 1 : 0;
+    const currentParent = Number(source.parentId || 0);
+    const parentId = kind === "topic" || kind === "subtopic" ? (body.parentId === undefined || body.parentId === null || body.parentId === "" ? currentParent : Number(body.parentId)) : 0;
+    const parentChanged = (kind === "topic" || kind === "subtopic") && parentId !== currentParent;
+    if ((kind === "topic" || kind === "subtopic") && (!Number.isSafeInteger(parentId) || parentId < 1)) return NextResponse.json({ error: kind === "topic" ? "Selecione a disciplina do assunto." : "Selecione o assunto do subassunto." }, { status: 400 });
+    let topicParent: { discipline_id: number; name: string; active: number; disciplineActive: number } | null = null;
+    if (kind === "topic") {
+      const discipline = await db.prepare("SELECT id, active FROM disciplines WHERE id=?").bind(parentId).first<{ id: number; active: number }>();
+      if (!discipline || (parentChanged && !discipline.active)) return NextResponse.json({ error: "Selecione uma disciplina ativa para o assunto." }, { status: 400 });
+    } else if (kind === "subtopic") {
+      topicParent = await db.prepare("SELECT t.discipline_id, t.name, t.active, d.active AS disciplineActive FROM topics t JOIN disciplines d ON d.id=t.discipline_id WHERE t.id=?").bind(parentId).first();
+      if (!topicParent || (parentChanged && (!topicParent.active || !topicParent.disciplineActive))) return NextResponse.json({ error: "Selecione um assunto ativo, de uma disciplina ativa, para o subassunto." }, { status: 400 });
+    }
     let duplicate: unknown;
-    if (kind === "discipline") duplicate = await db.prepare("SELECT id FROM disciplines WHERE normalized_name=? AND id<>?").bind(normalized, id).first();
+    if (kind === "discipline") duplicate = await db.prepare("SELECT id FROM disciplines WHERE (normalized_name=? OR slug=?) AND id<>?").bind(normalized, slugifyEntity(name), id).first();
     else if (kind === "topic") duplicate = await db.prepare("SELECT id FROM topics WHERE discipline_id=? AND normalized_name=? AND id<>?").bind(parentId, normalized, id).first();
     else if (kind === "subtopic") duplicate = await db.prepare("SELECT id FROM subtopics WHERE topic_id=? AND normalized_name=? AND id<>?").bind(parentId, normalized, id).first();
     else duplicate = await db.prepare("SELECT id FROM catalog_entities WHERE kind=? AND normalized_name=? AND id<>?").bind(kind, normalized, id).first();
-    if (duplicate) return NextResponse.json({ error: "Já existe uma entidade cadastrada com este nome." }, { status: 409 });
+    if (duplicate) return NextResponse.json({ error: kind === "topic" ? "Já existe um assunto com este nome nesta disciplina." : kind === "subtopic" ? "Já existe um subassunto com este nome neste assunto." : "Já existe uma entidade cadastrada com este nome." }, { status: 409 });
     const statements: D1PreparedStatement[] = [];
+    // Índices dos statements que movem questões, para informar quantas foram atualizadas.
+    const questionMoves: number[] = [];
     if (kind === "discipline") {
-      statements.push(db.prepare("UPDATE disciplines SET name=?,slug=?,normalized_name=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name, slugifyEntity(name), normalized, sortOrder, id));
+      statements.push(db.prepare("UPDATE disciplines SET name=?,slug=?,normalized_name=?,active=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name, slugifyEntity(name), normalized, active, sortOrder, id));
     } else if (kind === "topic") {
-      statements.push(db.prepare("UPDATE topics SET discipline_id=?,name=?,normalized_name=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(parentId, name, normalized, sortOrder, id));
-      statements.push(db.prepare("UPDATE questions SET discipline_id=? WHERE topic_id=?").bind(parentId,id));
-      statements.push(db.prepare("UPDATE import_candidates SET discipline_id=?,topic_name=? WHERE topic_id=?").bind(parentId,name,id));
+      const children = "SELECT id FROM subtopics WHERE topic_id=?";
+      statements.push(db.prepare("UPDATE topics SET discipline_id=?,name=?,normalized_name=?,active=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(parentId, name, normalized, active, sortOrder, id));
+      // Os subassuntos acompanham o assunto pela FK topic_id; questões e candidatas recebem a nova disciplina
+      // (inclusive as ligadas só pelo subassunto) para não haver disciplina/assunto/subassunto incoerentes.
+      questionMoves.push(statements.push(db.prepare("UPDATE questions SET discipline_id=?,updated_at=CURRENT_TIMESTAMP WHERE topic_id=? AND discipline_id<>?").bind(parentId, id, parentId)) - 1);
+      questionMoves.push(statements.push(db.prepare(`UPDATE questions SET discipline_id=?,topic_id=?,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id IN (${children}) AND (topic_id IS NULL OR topic_id<>? OR discipline_id<>?)`).bind(parentId, id, id, id, parentId)) - 1);
+      statements.push(db.prepare("UPDATE import_candidates SET discipline_id=?,topic_name=?,updated_at=CURRENT_TIMESTAMP WHERE topic_id=?").bind(parentId, name, id));
+      statements.push(db.prepare(`UPDATE import_candidates SET discipline_id=?,topic_id=?,topic_name=?,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id IN (${children}) AND (topic_id IS NULL OR topic_id<>?)`).bind(parentId, id, name, id, id));
     } else if (kind === "subtopic") {
-      statements.push(db.prepare("UPDATE subtopics SET topic_id=?,name=?,normalized_name=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(parentId, name, normalized, sortOrder, id));
-      const parent=await db.prepare("SELECT discipline_id,name FROM topics WHERE id=?").bind(parentId).first<{discipline_id:number;name:string}>();
-      if(!parent) return NextResponse.json({error:"Assunto superior não encontrado."},{status:400});
-      statements.push(db.prepare("UPDATE questions SET discipline_id=?,topic_id=?,subtopic=? WHERE subtopic_id=?").bind(parent.discipline_id,parentId,name,id));
-      statements.push(db.prepare("UPDATE import_candidates SET discipline_id=?,topic_id=?,topic_name=?,subtopic=? WHERE subtopic_id=?").bind(parent.discipline_id,parentId,parent.name,name,id));
+      statements.push(db.prepare("UPDATE subtopics SET topic_id=?,name=?,normalized_name=?,active=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(parentId, name, normalized, active, sortOrder, id));
+      questionMoves.push(statements.push(db.prepare("UPDATE questions SET discipline_id=?,topic_id=?,subtopic=?,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id=?").bind(topicParent!.discipline_id, parentId, name, id)) - 1);
+      statements.push(db.prepare("UPDATE import_candidates SET discipline_id=?,topic_id=?,topic_name=?,subtopic=?,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id=?").bind(topicParent!.discipline_id, parentId, topicParent!.name, name, id));
     } else {
       const [fk, legacy] = catalogColumns[kind];
-      statements.push(db.prepare("UPDATE catalog_entities SET name=?,normalized_name=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND kind=?").bind(name, normalized, sortOrder, id, kind));
+      statements.push(db.prepare("UPDATE catalog_entities SET name=?,normalized_name=?,active=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND kind=?").bind(name, normalized, active, sortOrder, id, kind));
       statements.push(db.prepare(`UPDATE questions SET ${legacy}=? WHERE ${fk}=?`).bind(name, id));
       statements.push(db.prepare(`UPDATE import_candidates SET ${legacy}=? WHERE ${fk}=?`).bind(name, id));
     }
-    await db.batch(statements);
-    return NextResponse.json({ ok: true });
+    statements.push(db.prepare("INSERT INTO technical_logs (category,message,metadata) VALUES ('Configuração',?,?)").bind("Cadastro atualizado.", JSON.stringify({ kind, id, parentChanged })));
+    const results = await db.batch(statements);
+    const movedQuestions = parentChanged ? questionMoves.reduce((total, index) => total + Number(results[index]?.meta?.changes ?? 0), 0) : 0;
+    return NextResponse.json({ ok: true, parentChanged, movedQuestions, message: parentChanged ? `Cadastro atualizado; ${movedQuestions} questão(ões) acompanharam a nova hierarquia.` : "Cadastro atualizado." });
   } catch (error) {
     console.error("settings_entity_update_failed", error);
     return NextResponse.json({ error: "Não foi possível atualizar a entidade sem comprometer os relacionamentos." }, { status: 500 });
@@ -250,8 +277,10 @@ export async function DELETE(request: NextRequest) {
     if (!validKind(kindValue)) return NextResponse.json({ error: "Categoria inválida." }, { status: 400 });
     const result=await deleteEntity(kindValue,id,request.nextUrl.searchParams.get("permanent")==="1");
     if(result.blocked)return NextResponse.json({error:"Confira os relacionamentos antes de excluir permanentemente.",impact:result.impact},{status:409});
-    return NextResponse.json({ ok: true });
+    const unlinked=result.unlinkedQuestions;
+    return NextResponse.json({ ok: true, unlinkedQuestions: unlinked, message: unlinked ? `Cadastro excluído; ${unlinked} questão(ões) desvinculada(s), nenhuma apagada.` : "Cadastro excluído." });
   } catch (error) {
+    if (error instanceof Error && error.message === "Entidade não encontrada.") return NextResponse.json({ error: error.message }, { status: 404 });
     console.error("settings_entity_delete_failed", error);
     return NextResponse.json({ error: "A exclusão não foi concluída. Se havia imagens, consulte os relacionamentos antes de tentar novamente." }, { status: 500 });
   }

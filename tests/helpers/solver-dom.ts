@@ -30,7 +30,7 @@ const load = createUiLoader({
   "next/navigation": { usePathname: () => "/resolver", useSearchParams: () => params },
   "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
   "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
-  sonner: { toast: { warning: (v: string) => notices.push(v), error: (v: string) => notices.push(v) } },
+  sonner: { toast: { warning: (v: string) => notices.push(v), error: (v: string) => notices.push(v), success: (v: string) => notices.push(v) } },
 });
 export const { readingPreferencesStore } = load<typeof import("../../lib/reading-preferences.ts")>("lib/reading-preferences.ts");
 const { invalidateMeta } = load<typeof import("../../lib/client-meta.ts")>("lib/client-meta.ts");
@@ -72,7 +72,7 @@ export async function checkLabel(text: string) {
 }
 export async function answerOption(label: string, within?: Element) { await clickElement((within ?? solverDocument).querySelector<HTMLElement>(`[role="radiogroup"][aria-label="Alternativas"] [role="radio"][value="${label}"]`)!); }
 export async function certainty(value: string, within?: Element) { await clickElement((within ?? solverDocument).querySelector<HTMLElement>(`[role="radiogroup"][aria-label="Grau de certeza"] [role="radio"][value="${value}"]`)!); }
-export type SolverOptions = { query?: string; count?: number; question?: Question; catalog?: MetaCatalog; shell?: boolean; metaError?: boolean; countError?: boolean; loadError?: boolean; empty?: boolean; answerError?: boolean; holdAnswer?: boolean; holdQuestion?: boolean; specialResult?: string };
+export type SolverOptions = { query?: string; count?: number; question?: Question; catalog?: MetaCatalog; shell?: boolean; metaError?: boolean; countError?: boolean; loadError?: boolean; empty?: boolean; answerError?: boolean; holdAnswer?: boolean; holdQuestion?: boolean; specialResult?: string; deleteError?: boolean };
 export async function mountSolver(options: SolverOptions = {}) {
   await closeSolver();
   params = new URLSearchParams(options.query ?? "quantity=1");
@@ -102,6 +102,11 @@ export async function mountSolver(options: SolverOptions = {}) {
       const question=questions.find(q=>q.id===body.questionId)!;
       const classified=classifyAttempt(body.selectedOption,question.answerKey,body.confidence);
       return Response.json({attempt:{selectedOption:body.selectedOption,confidence:body.confidence,result:options.specialResult??classified.result,isCorrect:classified.isCorrect===null?null:Boolean(classified.isCorrect)},answerKey:question.answerKey,comment:question.comment,commentOrigin:question.commentOrigin,commentReviewStatus:question.commentReviewStatus});
+    }
+    if(/^\/api\/questions\/\d+\?impact=1$/.test(url))return Response.json({impact:{name:questions.find(q=>q.id===Number(url.match(/\d+/)![0]))?.statement??"",requiresPermanent:false,dependencies:[]}});
+    if(/^\/api\/questions\/\d+$/.test(url)&&init?.method==="DELETE"){
+      if(options.deleteError)return Response.json({error:"Falha local ao excluir questão"},{status:503});
+      const index=questions.findIndex(q=>q.id===Number(url.split("/").at(-1)));if(index>=0)questions.splice(index,1);return Response.json({ok:true});
     }
     throw new Error(`Unexpected request in offline fixture: ${url}`);
   }) as typeof fetch;

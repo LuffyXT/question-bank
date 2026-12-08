@@ -159,3 +159,34 @@ test("Resolver: teclado opera alternativas sem revelar gabarito",async()=>{
   assert.equal(d.querySelectorAll('[data-answer-state="correct"]').length,0);
   assert.equal(text().includes("Gabarito:"),false);
 });
+
+const progressText=()=>el(".solver-session-toolbar").textContent??"";
+const deletions=(h:Awaited<ReturnType<typeof mountSolver>>)=>h.requests.filter(r=>r.init?.method==="DELETE").map(r=>r.url);
+test("Resolver: Editar leva à página de edição e Excluir usa o diálogo compartilhado, avançando a fila",async()=>{
+  const h=await mountSolver({query:"quantity=2"});await clickText("Iniciar questões");
+  assert.equal(el<HTMLAnchorElement>('[aria-label="Editar questão 401"]').getAttribute("href"),"/questoes/401/editar");assert.match(progressText(),/Questão 1 de 2/);
+  await clickElement(el('[aria-label="Excluir questão 401"]'));assert.ok(h.requests.some(r=>r.url==="/api/questions/401?impact=1"));
+  const dialog=el("[data-question-deletion]");assert.match(dialog.textContent??"",/Excluir questão #401\?/);assert.match(dialog.textContent??"",/A exclusão é permanente/);
+  await clickText("Cancelar");assert.equal(d.querySelector("[role=alertdialog]"),null);assert.deepEqual(deletions(h),[]);assert.ok(el('[aria-label="Excluir questão 401"]'));
+  await clickElement(el('[aria-label="Excluir questão 401"]'));await clickText("Excluir permanentemente");
+  assert.deepEqual(deletions(h),["/api/questions/401"]);assert.equal(d.querySelector("[role=alertdialog]"),null);assert.match(h.notices.join(),/Questão excluída/);
+  assert.ok(el('[aria-label="Excluir questão 402"]'),"a fila avançou para a próxima questão");assert.match(progressText(),/Questão 1 de 1/);
+});
+test("Resolver: excluir a questão já respondida desfaz o placar e encerra quando não há mais questões",async()=>{
+  const h=await mountSolver({query:"quantity=2"});await clickText("Iniciar questões");await answerOption("B");await clickText("Confirmar resposta");
+  assert.match(progressText(),/1 acertos · 0 erros/);
+  await clickElement(el('[aria-label="Excluir questão 401"]'));await clickText("Excluir permanentemente");assert.deepEqual(deletions(h),["/api/questions/401"]);
+  assert.match(progressText(),/0 acertos · 0 erros/);assert.match(progressText(),/de 1/);assert.ok(el('[aria-label="Excluir questão 402"]'));
+  await clickElement(el('[aria-label="Excluir questão 402"]'));await clickText("Excluir permanentemente");assert.match(text(),/Sessão concluída/);
+});
+test("Resolver: falha ao excluir mantém a questão, o diálogo e o placar",async()=>{
+  const h=await mountSolver({query:"quantity=2",deleteError:true});await clickText("Iniciar questões");await clickElement(el('[aria-label="Excluir questão 401"]'));await clickText("Excluir permanentemente");
+  assert.match(h.notices.join(),/Falha local ao excluir questão/);assert.equal(h.notices.some(n=>/Questão excluída/.test(n)),false);assert.ok(d.querySelector("[role=alertdialog]"));
+  await clickText("Cancelar");assert.ok(el('[aria-label="Excluir questão 401"]'));assert.match(progressText(),/Questão 1 de 2/);
+});
+test("Resolver: na lista contínua, excluir remove só o cartão e ajusta o total",async()=>{
+  const h=await mountSolver({query:"quantity=2"});await selectValue("Visualização","Lista contínua");await clickText("Iniciar questões");
+  assert.equal(d.querySelectorAll(".solver-question").length,2);assert.match(progressText(),/0 de 2 respondidas/);
+  await clickElement(el('[aria-label="Excluir questão 402"]'));await clickText("Excluir permanentemente");assert.deepEqual(deletions(h),["/api/questions/402"]);
+  assert.equal(d.querySelectorAll(".solver-question").length,1);assert.ok(el('[aria-label="Excluir questão 401"]'));assert.match(progressText(),/0 de 1 respondidas/);
+});
