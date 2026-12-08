@@ -36,7 +36,7 @@
 [data-classification-review] .classification-recorded strong { font-weight: 500; color: var(--foreground); }
 [data-classification-review] .classification-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; font-size: 1rem; line-height: 1.65; }
 [data-classification-review] .classification-statement > p:first-of-type { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.75; margin-block: .75rem 1rem; }
-[data-classification-review] .classification-editor-link { display: inline-flex; align-items: center; min-height: var(--control-touch-height); color: var(--primary); font-size: .875rem; text-decoration: underline; text-underline-offset: .25rem; }
+[data-classification-review] .classification-editor-link { display: inline-flex; align-items: center; min-height: var(--control-touch-height); color: var(--link); font-size: .875rem; text-decoration: underline; text-underline-offset: .25rem; }
 [data-classification-review] .classification-navigation-note { color: var(--muted-foreground); font-size: .75rem; line-height: 1.5; margin-bottom: 1rem; }
 [data-classification-review] .classification-adjustment { display: grid; gap: 1rem; margin-top: 1rem; }
 [data-classification-review] .classification-adjustment h4 { font-size: .8125rem; font-weight: 600; }

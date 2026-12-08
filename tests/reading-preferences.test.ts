@@ -36,10 +36,10 @@ test("font and line spacing change only reading variables", () => {
   const store = createReadingPreferencesStore(() => fakeStorage());
   store.update({ font: "serif", spacing: "wide" });
   const style = readingCssVars(store.getSnapshot());
-  assert.match(String(style["--question-font-family"]), /^Georgia/);
+  assert.equal(style["--question-font-family"], "var(--font-editorial)");
   assert.equal(style["--question-line-height"], "1.8");
   store.update({ font: "comfortable", spacing: "compact" });
-  assert.match(String(readingCssVars(store.getSnapshot())["--question-font-family"]), /^system-ui/);
+  assert.equal(readingCssVars(store.getSnapshot())["--question-font-family"], "var(--font-sans)");
   assert.equal(readingCssVars(store.getSnapshot())["--question-line-height"], "1.45");
 });
 

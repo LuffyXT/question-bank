@@ -16,17 +16,17 @@ export type DemoMediaDefinition = {
   svg: string;
 };
 
-const INK = "#1d2633";
+const INK = "#191a18";
 const PAPER = "#fbfaf6";
-const ACCENT = "#345b88";
-const WARM = "#9a3b2e";
+const ACCENT = "#2b455c";
+const WARM = "#a13232";
 const FONT = "Georgia, 'Times New Roman', serif";
 
 function frame(width: number, height: number, title: string, body: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}">
 <title>${title}</title>
-<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="${PAPER}" stroke="#d5dbe5"/>
+<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="${PAPER}" stroke="#e2dfd7"/>
 <g font-family="${FONT}" fill="${INK}" stroke-linecap="round" stroke-linejoin="round">
 ${body}
 </g>
@@ -71,7 +71,7 @@ function weightedGraphSvg(): string {
 <text x="30" y="34" font-size="17" font-weight="700">Directed weighted graph G (source S)</text>
 ${edges}
 ${circles}
-<text x="30" y="392" font-size="15" fill="#4a5568">Edge B → A has negative weight −4; G contains no directed cycle.</text>`;
+<text x="30" y="392" font-size="15" fill="#5c5c56">Edge B → A has negative weight −4; G contains no directed cycle.</text>`;
   return frame(680, 410, "Directed weighted graph G with vertices S, A, B, C, T", body);
 }
 
@@ -101,10 +101,10 @@ function inclineSvg(): string {
 <marker id="force-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker>
 <marker id="force-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${ACCENT}"/></marker>
 <marker id="force-warm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${WARM}"/></marker>
-<marker id="dim" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker>
+<marker id="dim" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5c5c56"/></marker>
 </defs>
 <text x="30" y="34" font-size="17" font-weight="700">Block on a rough incline (free-body diagram)</text>
-<polygon points="${base.x},${base.y} ${round(top.x)},${round(top.y)} ${round(top.x)},${base.y}" fill="#e8eef7" stroke="${INK}" stroke-width="2.4"/>
+<polygon points="${base.x},${base.y} ${round(top.x)},${round(top.y)} ${round(top.x)},${base.y}" fill="#efece5" stroke="${INK}" stroke-width="2.4"/>
 <line x1="40" y1="${base.y}" x2="640" y2="${base.y}" stroke="${INK}" stroke-width="2"/>
 <path d="M${base.x + arc},${base.y} A${arc},${arc} 0 0,0 ${round(arcEnd.x)},${round(arcEnd.y)}" fill="none" stroke="${INK}" stroke-width="1.8"/>
 <text x="${base.x + arc + 12}" y="${base.y - 12}" font-size="18" font-style="italic">θ = 30°</text>
@@ -115,9 +115,9 @@ ${arrow(normalEnd, ACCENT, "force-accent")}
 <text x="${round(normalEnd.x - 26)}" y="${round(normalEnd.y - 4)}" font-size="18" font-style="italic" fill="${ACCENT}">N</text>
 ${arrow(frictionEnd, WARM, "force-warm")}
 <text x="${round(frictionEnd.x + 8)}" y="${round(frictionEnd.y - 6)}" font-size="18" font-style="italic" fill="${WARM}">fₖ</text>
-<line x1="${round(dimStart.x)}" y1="${round(dimStart.y)}" x2="${round(dimEnd.x)}" y2="${round(dimEnd.y)}" stroke="#4a5568" stroke-width="1.6" marker-start="url(#dim)" marker-end="url(#dim)"/>
-<text x="${round(dimMid.x)}" y="${round(dimMid.y)}" font-size="17" text-anchor="middle" transform="rotate(-30 ${round(dimMid.x)} ${round(dimMid.y)})" fill="#4a5568">d = 5.0 m along the ramp</text>
-<text x="400" y="384" font-size="15" fill="#4a5568">m = 2.0 kg · μₖ = 0.20 · g = 9.8 m/s²</text>`;
+<line x1="${round(dimStart.x)}" y1="${round(dimStart.y)}" x2="${round(dimEnd.x)}" y2="${round(dimEnd.y)}" stroke="#5c5c56" stroke-width="1.6" marker-start="url(#dim)" marker-end="url(#dim)"/>
+<text x="${round(dimMid.x)}" y="${round(dimMid.y)}" font-size="17" text-anchor="middle" transform="rotate(-30 ${round(dimMid.x)} ${round(dimMid.y)})" fill="#5c5c56">d = 5.0 m along the ramp</text>
+<text x="400" y="384" font-size="15" fill="#5c5c56">m = 2.0 kg · μₖ = 0.20 · g = 9.8 m/s²</text>`;
   return frame(680, 400, "Free-body diagram of a 2.0 kg block on a 30 degree rough incline", body);
 }
 
@@ -148,7 +148,7 @@ function rcCircuitSvg(): string {
 <text x="${left - 92}" y="${topY + 116}" font-size="18">12 V</text>
 <text x="${left + 42}" y="${topY + 84}" font-size="18" font-weight="700">+</text>
 <text x="${left + 42}" y="${topY + 152}" font-size="20" font-weight="700">−</text>
-<text x="30" y="372" font-size="15" fill="#4a5568">Ideal battery; switch S open for t &lt; 0, closed at t = 0; capacitor initially uncharged.</text>`;
+<text x="30" y="372" font-size="15" fill="#5c5c56">Ideal battery; switch S open for t &lt; 0, closed at t = 0; capacitor initially uncharged.</text>`;
   return frame(680, 392, "Series RC circuit: 12 V battery, switch S, 2.0 kilo-ohm resistor and 50 microfarad capacitor", body);
 }
 
@@ -175,12 +175,12 @@ function improperIntegralSvg(): string {
 ${ticksX}${ticksY}
 <text x="${px(6.6) + 6}" y="${py(0) + 5}" font-size="17" font-style="italic">x</text>
 <text x="${px(0) - 6}" y="${py(1.6) - 8}" font-size="17" font-style="italic">y</text>
-<line x1="${px(1)}" y1="${py(0)}" x2="${px(1)}" y2="${py(1)}" stroke="#4a5568" stroke-width="1.4" stroke-dasharray="5 5"/>
+<line x1="${px(1)}" y1="${py(0)}" x2="${px(1)}" y2="${py(1)}" stroke="#5c5c56" stroke-width="1.4" stroke-dasharray="5 5"/>
 <polyline points="${inverse.join(" ")}" fill="none" stroke="${WARM}" stroke-width="2.8" data-curve="1/x"/>
 <polyline points="${inverseSquare.join(" ")}" fill="none" stroke="${ACCENT}" stroke-width="2.8" data-curve="1/x^2"/>
 <text x="${px(2.55)}" y="${py(1 / 2.55) - 12}" font-size="17" fill="${WARM}" font-style="italic">y = 1/x</text>
 <text x="${px(1.45)}" y="${py(1 / (1.45 * 1.45)) + 34}" font-size="17" fill="${ACCENT}" font-style="italic">y = 1/x²</text>
-<text x="${px(3.6)}" y="${py(0) - 14}" font-size="15" fill="#2b4a70">shaded: x ≥ 1, under y = 1/x² (continues to ∞)</text>`;
+<text x="${px(3.6)}" y="${py(0) - 14}" font-size="15" fill="#2b455c">shaded: x ≥ 1, under y = 1/x² (continues to ∞)</text>`;
   return frame(680, 400, "Graphs of y equals 1 over x and y equals 1 over x squared, with the region under 1 over x squared for x at least 1 shaded", body);
 }
 

@@ -281,7 +281,8 @@ test("Demo: login mostra Try Demo (en) e Explorar modo demo (pt-BR) como POST /a
   assert.equal(page.headers.get("referrer-policy"), "same-origin");
   const en = await page.text();
   assert.match(en, /<form method="post" action="\/auth\/demo" class="demo"><button type="submit" class="secondary">Try Demo<\/button><\/form>/);
-  assert.match(en, /Read-only; nothing is saved\./);
+  assert.match(en, /Your changes stay in this browser\./);
+  assert.doesNotMatch(en, /read-only/i);
   const pt = await (await handleAuthRoute(new Request(`${SITE}/auth/login`, { headers: { cookie: "locale=pt-BR" } }), env, deps))!.text();
   assert.match(pt, /action="\/auth\/demo"[\s\S]*>Explorar modo demo<\/button>/);
 });
@@ -348,4 +349,16 @@ test("Demo: /auth/login não pula a tela para o visitante; logout encerra a sess
   assert.equal(out!.status, 303);
   assert.equal(out!.headers.get("location"), "/auth/login?saiu=1");
   assert.ok(setCookies(out!).some((value) => value.startsWith("__Host-banco_session=;") && value.includes("Max-Age=0")));
+});
+
+test("Auth: login segue o tema escolhido no app pelo cookie e, sem ele, prefers-color-scheme", async () => {
+  const render = async (cookie?: string) => (await handleAuthRoute(new Request(`${SITE}/auth/login`, cookie ? { headers: { cookie } } : {}), env, deps))!.text();
+  const plain = await render();
+  assert.match(plain, /<html lang="en">/);
+  assert.match(plain, /@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme\]\)/);
+  assert.match(plain, /--bg:#f7f6f2;/);
+  assert.doesNotMatch(plain, /#345b88|#a5bce0/, "paleta antiga removida do login");
+  assert.match(await render("theme=dark"), /<html lang="en" data-theme="dark">/);
+  assert.match(await render("locale=pt-BR; theme=light"), /<html lang="pt-BR" data-theme="light">/);
+  assert.match(await render("theme=%3Cscript%3E"), /<html lang="en">/, "valor desconhecido é ignorado");
 });

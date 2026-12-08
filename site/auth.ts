@@ -277,6 +277,14 @@ export function requestLocale(request: Request): Locale {
   return localeFromCookieHeader(request.headers.get("cookie")) ?? DEFAULT_LOCALE;
 }
 
+export type LoginTheme = "light" | "dark";
+
+/** Theme chosen in the app (cookie "theme", written by ThemeProvider); null lets prefers-color-scheme decide. */
+export function requestTheme(request: Request): LoginTheme | null {
+  const value = readCookie(request, "theme");
+  return value === "light" || value === "dark" ? value : null;
+}
+
 async function startGoogle(url: URL, env: AuthEnv, nowMs: number, locale: Locale = DEFAULT_LOCALE): Promise<Response> {
   if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [], locale);
   const returnTo = safeReturnTo(url.searchParams.get("return_to"));
@@ -302,7 +310,7 @@ async function startGoogle(url: URL, env: AuthEnv, nowMs: number, locale: Locale
 async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Required<AuthDeps>): Promise<Response> {
   const names = cookieNames(url);
   const clearOauth = serializeCookie(names.oauth, "", 0, names.secure);
-  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [clearOauth], requestLocale(request));
+  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [clearOauth], requestLocale(request), requestTheme(request));
 
   const nowMs = deps.now();
   const stored = readCookie(request, names.oauth);
@@ -366,7 +374,7 @@ async function startDemo(request: Request, url: URL, env: AuthEnv, nowMs: number
   const text = loginMessages[locale];
   if (request.method !== "POST") return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "POST" } });
   if (!sameOrigin(request, url)) return new Response(text.originNotAllowed, { status: 403 });
-  if (!sessionSecret(env)) return loginPage(url, env, "config", 503, [], locale);
+  if (!sessionSecret(env)) return loginPage(url, env, "config", 503, [], locale, requestTheme(request));
   return redirect("/", [await createDemoSessionCookie(url, env, nowMs)], 303);
 }
 
@@ -394,7 +402,7 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
       // ?lang=en|pt-BR troca o idioma do login e grava a preferência (mesmo cookie da aplicação).
       const chosen = resolveLocale(url.searchParams.get("lang"));
       const pageLocale = chosen ?? locale;
-      return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined), 200, chosen ? [localeCookie(chosen, url.protocol === "https:")] : [], pageLocale);
+      return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined), 200, chosen ? [localeCookie(chosen, url.protocol === "https:")] : [], pageLocale, requestTheme(request));
     }
     case "/auth/google/start":
       return isGet ? startGoogle(url, env, resolved.now(), locale) : new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
@@ -454,7 +462,7 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 }
 
-export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, cookies: string[] = [], locale: Locale = DEFAULT_LOCALE): Response {
+export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, cookies: string[] = [], locale: Locale = DEFAULT_LOCALE, theme: LoginTheme | null = null): Response {
   const text = loginMessages[locale];
   const returnTo = safeReturnTo(url.searchParams.get("return_to"));
   const query = returnTo === "/" ? "" : `?return_to=${encodeURIComponent(returnTo)}`;
@@ -467,7 +475,7 @@ export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, 
     ? `<a class="secondary" href="/auth/dev-login${query}">${escapeHtml(text.localAccount)}</a><p class="hint">${escapeHtml(text.localOnly)}</p>`
     : "";
   const html = `<!DOCTYPE html>
-<html lang="${locale}">
+<html lang="${locale}"${theme ? ` data-theme="${theme}"` : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -475,16 +483,21 @@ export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, 
 <title>${escapeHtml(text.title)} · ${escapeHtml(text.appName)}</title>
 <link rel="icon" href="/favicon.svg">
 <style>
-:root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--text:#1d2633;--muted:#5a6578;--brand:#345b88;--brand-text:#fff;--line:#d5dbe5;--error-bg:#fbeaec;--error:#8f2433;--notice-bg:#e8eef7}
-@media (prefers-color-scheme:dark){:root{--bg:#141922;--card:#1c2330;--text:#e6eaf1;--muted:#a3adbd;--brand:#a5bce0;--brand-text:#141922;--line:#313b4b;--error-bg:#3a1e24;--error:#f2b8c0;--notice-bg:#243042}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+/* Same values and self-hosted fonts as app/globals.css (Archival Paper, Carbon & Slate). */
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:400 600;font-display:swap;src:url("/fonts/source-serif-4-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Source Serif 4";font-style:italic;font-weight:400 600;font-display:swap;src:url("/fonts/source-serif-4-italic-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Source Sans 3";font-style:normal;font-weight:400 600;font-display:swap;src:url("/fonts/source-sans-3-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+:root{color-scheme:light;--bg:#f7f6f2;--card:#ffffff;--text:#191a18;--muted:#5c5c56;--brand:#1c1e1c;--brand-text:#fafaf7;--accent:#2b455c;--line:#e2dfd7;--control:#7d7a71;--error-bg:#fcf0f0;--error:#a13232;--notice-bg:#ebeff2}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111211;--card:#181a18;--text:#f0efea;--muted:#a0a098;--brand:#ecebe4;--brand-text:#151614;--accent:#88a8c4;--line:#2b2d29;--control:#7a7b73;--error-bg:#2b1717;--error:#e58080;--notice-bg:#1a232b}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#111211;--card:#181a18;--text:#f0efea;--muted:#a0a098;--brand:#ecebe4;--brand-text:#151614;--accent:#88a8c4;--line:#2b2d29;--control:#7a7b73;--error-bg:#2b1717;--error:#e58080;--notice-bg:#1a232b}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:16px/1.5 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px 28px}
-.mark{font:italic 600 28px/1 Georgia,serif;color:var(--brand)}h1{font:600 26px/1.2 Georgia,serif;margin:12px 0 4px}p{margin:0 0 20px;color:var(--muted)}
+.mark{font:italic 600 28px/1 "Source Serif 4",Georgia,serif;color:var(--accent)}h1{font:600 26px/1.2 "Source Serif 4",Georgia,serif;margin:12px 0 4px;text-wrap:balance}p{margin:0 0 20px;color:var(--muted)}
 a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;font-weight:600;text-decoration:none;padding:0 16px}
-a.primary{background:var(--brand);color:var(--brand-text)}a.secondary{margin-top:12px;border:1px solid var(--line);color:var(--text)}
-form.demo{margin:12px 0 0}button.secondary{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border-radius:8px;font:inherit;font-weight:600;padding:0 16px;cursor:pointer;background:transparent;border:1px solid var(--line);color:var(--text)}
-button.secondary:hover{border-color:var(--brand)}
-a:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
+a.primary{background:var(--brand);color:var(--brand-text)}a.secondary{margin-top:12px;border:1px solid var(--control);color:var(--text)}
+form.demo{margin:12px 0 0}button.secondary{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border-radius:8px;font:inherit;font-weight:600;padding:0 16px;cursor:pointer;background:transparent;border:1px solid var(--control);color:var(--text)}
+a.secondary:hover,button.secondary:hover{border-color:var(--control)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
 .alert.error{background:var(--error-bg);color:var(--error)}.alert.notice{background:var(--notice-bg);color:var(--text)}.hint{margin:6px 0 0;font-size:13px;text-align:center}
 a.language{margin:16px auto 0;min-height:44px;width:max-content;font-weight:500;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 </style>

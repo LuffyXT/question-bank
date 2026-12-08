@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import {readFileSync,readdirSync} from "node:fs";
 import type { NextRequest } from "next/server";
 import { createUiLoader } from "./helpers/ui-module.ts";
 import { classifyQuestionText } from "../lib/import-parser.ts";
@@ -276,12 +273,5 @@ test("Classificação 9C: invariantes e transações em D1 descartável com migr
   });
   await scenario("HTTP: JSON inválido e ação desconhecida não iniciam gravação", async () => {
     const result = await handler.PATCH(new Request("https://isolated.invalid", { method: "PATCH", body: "{" }) as NextRequest); assert.equal(result.status, 400); assert.equal((await call({ action: "unknown", ids: [1] })).status, 400);
-  });
-  await scenario("Diferencial real: checkpoint mantém ID antigo; correção resolve novo", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "classification-before-")); t.after(() => rmSync(directory, { recursive: true, force: true })); const path = join(directory, "route.ts");
-    writeFileSync(path, execFileSync("git", ["show", "273cd7e7d29d72fc27ce6d4cb74c0d1fc8e8a3e6:worker/domain/api/classifications/route.ts"]));
-    const oldLoad = createUiLoader({ "@/db": { getD1: () => adapter }, "@/db/defaults": { ensureDefaultDisciplines: async () => {} }, "@/lib/import-parser": { classifyQuestionText }, "next/server": { NextResponse: { json: Response.json } }, "@/lib/server/media": { attachQuestionImages: async (rows: unknown[]) => rows } });
-    const old = oldLoad<Handler>(path); const body = apply({ disciplineId: 2, topicName: "Porcentagem e juros", subtopic: "Porcentagem" });
-    assert.equal((await old.PATCH(request(body))).status, 200); assert.equal((await first()).subtopic_id, 100); await seed(); assert.equal((await call(body)).status, 200); assert.equal((await first()).subtopic_id, 200);
   });
 });

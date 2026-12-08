@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Discipline, ManagedEntity, MetaCatalog, Question, Topic } from "@/lib/types";
+import { StudyText } from "@/components/study-text";
 
 type AnswerResult = {
   attempt: {
@@ -491,11 +492,11 @@ export function QuestionSolver() {
             {question.baseTextContent ? (
               <section className="study-base">
                 <h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle || S.passage}</h2>
-                <p className="study-prose">{question.baseTextContent}</p>
+                <StudyText className="study-prose" text={question.baseTextContent} />
                 <MediaGallery images={question.baseTextImages} label={S.passageImages} />
               </section>
             ) : null}
-            <p className="study-prose font-medium">{question.statement}</p>
+            <StudyText className="study-prose study-statement" text={question.statement} />
             <MediaGallery images={question.images} label={S.questionImages} />
             <RadioGroup aria-label={S.options} value={selectedOption} onValueChange={setSelectedOption} disabled={Boolean(result)} className="gap-3">
               {question.options?.map((option) => {
@@ -587,8 +588,8 @@ function ContinuousStudyCard({question,index,sessionType,onAnswered,onDelete}:{q
   return <Card className="solver-question study-sheet" id={`questao-${question.id}`}>
     <CardHeader className="solver-question-meta"><SolverMetadata question={question} index={index} /><SolverQuestionTools questionId={question.id} onDelete={onDelete} /></CardHeader>
     <CardContent className="solver-question-content space-y-6">
-      {question.baseTextContent?<section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle||S.passage}</h2><p className="study-prose">{question.baseTextContent}</p><MediaGallery images={question.baseTextImages} label={S.passageImages}/></section>:null}
-      <p className="study-prose font-medium">{question.statement}</p>
+      {question.baseTextContent?<section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle||S.passage}</h2><StudyText className="study-prose" text={question.baseTextContent} /><MediaGallery images={question.baseTextImages} label={S.passageImages}/></section>:null}
+      <StudyText className="study-prose study-statement" text={question.statement} />
       <MediaGallery images={question.images} label={S.questionImages} />
       <RadioGroup aria-label={S.options} value={selectedOption} onValueChange={setSelectedOption} disabled={Boolean(result)||saving} className="gap-3">
         {question.options?.map((option)=>{
@@ -611,8 +612,15 @@ function Correction({ result }: { result: AnswerResult }) {
   const S = t.solver;
   const correct = result.attempt.isCorrect === true;
   const [commentOpen, setCommentOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  // "Confirm answer" unmounts with the grading, which drops focus to <body>. Only then the
+  // result takes focus, so keyboard and screen-reader users continue from the correction.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) panel.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div className="solver-correction space-y-4">
+    <div ref={panel} tabIndex={-1} className="solver-correction space-y-4">
       <Alert role="status" className={result.attempt.result === "BRANCO" || result.attempt.result === "SEM GABARITO" ? "tone-neutral" : ["ANULADA", "ACERTO COM DÚVIDA", "ACERTO POR CHUTE"].includes(result.attempt.result) ? "tone-warning" : correct ? "tone-success" : "tone-error"}>
         {result.attempt.result === "BRANCO" || result.attempt.result === "SEM GABARITO" ? <CircleAlert /> : correct ? <CheckCircle2 /> : <XCircle />}
         <AlertTitle>{S.result(enumLabel(t, "result", result.attempt.result))}</AlertTitle>
@@ -630,7 +638,7 @@ function Correction({ result }: { result: AnswerResult }) {
           <span className="solver-comment-meta">{enumLabel(t, "commentOrigin", result.commentOrigin)}</span>
           <span className="solver-comment-meta">{enumLabel(t, "commentReviewStatus", result.commentReviewStatus)}</span>
         </div>
-        <p className="study-prose">{result.comment}</p>
+        <StudyText className="study-prose" text={result.comment} />
         </div> : null}
       </section> : null}
     </div>

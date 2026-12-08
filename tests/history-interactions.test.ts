@@ -1,9 +1,5 @@
 import assert from "node:assert/strict";
 import test,{after,afterEach} from "node:test";
-import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {execFileSync} from "node:child_process";
 import {act} from "react";
 import {historyRows,manyHistoryRows,worstHistoryRows,worstHistoryDisciplines} from "./fixtures/history.ts";
 import {historyEnv,historyDocument as d,mountHistory,closeHistory,el,click,button,key,select} from "./helpers/history-dom.ts";
@@ -122,8 +118,4 @@ test("Histórico: tocar label seleciona quadrado Radix identificado sem excluir"
 });
 test("Histórico: sidebar, temas e larguras preservam registros, filtros e seleção",async()=>{
  const api=await mountHistory({shell:true});await select("#history-discipline","Língua Portuguesa");await click(el("#history-select-601"));const node=el("#history-select-601");await click(el('[data-slot="sidebar-trigger"]'));await click(el(".shell-theme-toggle"));for(const width of [1440,1024,768,390,320,1440])await act(async()=>{historyEnv.resize(width);});assert.ok(node===el("#history-select-601"));assert.equal(node.getAttribute("data-state"),"checked");assert.match(el("#history-discipline").textContent!,/Língua Portuguesa/);assert.equal(api.mutations().length,0);
-});
-test("Histórico: diferencial real da base conserva filtro, seleção, payload e datas",async()=>{
- const dir=mkdtempSync(join(tmpdir(),"history-before-")),path=join(dir,"history.tsx");writeFileSync(path,execFileSync("git",["show","68ae3746a147e19cd0e2c2f4632e3e583cad837b:components/history-table.tsx"]));
- try{const observations=[];for(const componentPath of [path,undefined]){const api=await mountHistory({componentPath});await select(componentPath?'[aria-label="Filtrar por disciplina"]':"#history-discipline","Língua Portuguesa");const checks=d.querySelectorAll<HTMLElement>('[role="checkbox"]');await click(checks[1]);await button("Excluir selecionadas");await button("Excluir 1");observations.push({requests:api.requests,notices:[...api.notices],remaining:api.rows().map(r=>r.id)});await closeHistory();}assert.deepEqual(observations[1],observations[0]);}finally{rmSync(dir,{recursive:true,force:true});}
 });

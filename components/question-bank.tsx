@@ -49,6 +49,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Discipline, ManagedEntity, MetaCatalog, Question, Topic } from "@/lib/types";
+import { StudyText } from "@/components/study-text";
 
 export function QuestionBank() {
   const { t } = useI18n();
@@ -329,8 +330,8 @@ export function QuestionBank() {
                 {questions.map((question) => (
                   <TableRow key={question.id} data-selected={selectedIds.includes(question.id)}>
                     <TableCell data-label={B.colSelect}><label className="bank-checkbox-target"><span className="sr-only">{B.selectQuestion(question.id)}</span><Checkbox aria-label={B.selectQuestion(question.id)} checked={selectedIds.includes(question.id)} onCheckedChange={(checked)=>setSelectedIds((current)=>checked?[...new Set([...current,question.id])]:current.filter((id)=>id!==question.id))}/></label></TableCell>
-                    <TableCell data-label="ID" className="font-mono text-xs text-muted-foreground">#{question.id}</TableCell>
-                    <TableCell data-label={B.colQuestion}>
+                    <TableCell data-col="id" data-label="ID" className="font-mono text-xs text-muted-foreground">#{question.id}</TableCell>
+                    <TableCell data-col="question" data-label={B.colQuestion}>
                       <button type="button" className="bank-question-link control-focus" onClick={() => showDetail(question.id)}>
                         <span className="bank-question-excerpt">{question.statement}</span>
                         <span className="bank-question-context">
@@ -341,11 +342,11 @@ export function QuestionBank() {
                         {question.comment ? <span className="bank-comment-indicator">{B.commented}</span> : null}
                       </button>
                     </TableCell>
-                    <TableCell data-label={B.colSubject} className="text-sm">{question.disciplineName}</TableCell>
-                    <TableCell data-label={B.colSource}><OriginBadge source={question.sourceType} /></TableCell>
-                    <TableCell data-label={B.colStatus}><span className="bank-status" data-status={question.status}>{enumLabel(t, "questionStatus", question.status)}</span></TableCell>
-                    <TableCell data-label={B.colAttempts} className="text-center tabular-nums">{question.attemptCount ?? "—"}</TableCell>
-                    <TableCell data-label={B.colActions}>
+                    <TableCell data-col="subject" data-label={B.colSubject} className="text-sm">{question.disciplineName}</TableCell>
+                    <TableCell data-col="source" data-label={B.colSource}><OriginBadge source={question.sourceType} /></TableCell>
+                    <TableCell data-col="status" data-label={B.colStatus}><span className="bank-status" data-status={question.status}>{enumLabel(t, "questionStatus", question.status)}</span></TableCell>
+                    <TableCell data-col="attempts" data-label={B.colAttempts} className="text-center tabular-nums">{question.attemptCount ?? "—"}</TableCell>
+                    <TableCell data-col="actions" data-label={B.colActions}>
                       <div className="bank-row-actions">
                         <Button variant="ghost" size="icon" aria-label={B.view(question.id)} onClick={() => showDetail(question.id)}><Eye /></Button>
                         <Button variant="ghost" size="icon" aria-label={B.edit(question.id)} asChild><a href={`/questions/${question.id}/edit`}><Pencil /></a></Button>
@@ -427,11 +428,11 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
         {question.baseTextContent ? (
           <section className="bank-detail-base">
             <h3 className="mb-2 text-sm font-semibold">{question.baseTextTitle || B.passage}</h3>
-            <p className="bank-detail-prose">{question.baseTextContent}</p>
+            <StudyText className="bank-detail-prose" text={question.baseTextContent} />
             <MediaGallery images={question.baseTextImages} label={B.passageImages} />
           </section>
         ) : null}
-        <p className="bank-detail-prose bank-detail-statement">{question.statement}</p>
+        <StudyText className="bank-detail-prose bank-detail-statement" text={question.statement} />
         <MediaGallery images={question.images} label={B.questionImages} />
         <div className="space-y-3">
           {question.options?.map((option) => (
@@ -451,7 +452,7 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
               <span className="bank-detail-meta">{B.commentSource(enumLabel(t, "commentOrigin", question.commentOrigin))}</span>
               <span className="bank-detail-meta">{B.commentReview(enumLabel(t, "commentReviewStatus", question.commentReviewStatus))}</span>
             </div>
-            <p className="bank-detail-prose">{question.comment}</p>
+            <StudyText className="bank-detail-prose" text={question.comment} />
           </section>
         ) : <p className="text-sm text-muted-foreground">{B.noComment}</p>}
         <div className="grid gap-2 sm:grid-cols-2">

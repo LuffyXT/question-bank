@@ -26,7 +26,7 @@ function GalleryImage({ image }: { image: MediaAsset }) {
   return <a href={src} target="_blank" rel="noopener noreferrer" className={className} aria-label={label}>
     {/* O otimizador remoto não pode buscar um endpoint privado sem a sessão do navegador. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={src} alt={image.altText} loading="lazy" className="block max-h-80 max-w-full rounded object-contain" style={{ minHeight: "5rem" }} />
+    <img data-figure-paper src={src} alt={image.altText} loading="lazy" className="block max-h-80 max-w-full rounded object-contain" style={{ minHeight: "5rem" }} />
   </a>;
 }
 

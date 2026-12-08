@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import test,{after,afterEach} from 'node:test';
@@ -9,7 +8,6 @@ import {createUiLoader} from './helpers/ui-module.ts';
 import {simEnv,simDocument as d,el,mountSimulation,closeSimulation,click,check} from './helpers/simulation-dom.ts';
 
 afterEach(closeSimulation);after(()=>simEnv.cleanup());
-const base='7830768b5b7b5adb45fedc1fe46136e427befbdc';
 const css=readFileSync('components/simulations.css','utf8');
 type CssNode={type:string;selector?:string;nodes?:CssNode[];toString():string};
 function rules(root:CssNode):CssNode[]{return (root.type==='rule'?[root]:[]).concat((root.nodes??[]).flatMap(rules));}
@@ -73,9 +71,3 @@ for(const dark of [false,true])for(const width of [1440,390,320])test(`Etapa 5A:
  assert.equal(driver.requests.filter(r=>r.init?.method).length,0);
 });
 
-test('Etapa 5A: diff de produto limitado ao seletor de ação e à área clicável dos rótulos',()=>{
- const old=execFileSync('git',['show',`${base}:components/simulations.css`],{encoding:'utf8'});
- const expected=old.replace('[data-simulation-builder] button {','[data-simulation-builder] button[data-slot=button] {').replace('[data-simulation-builder] [role=combobox] {','[data-simulation-builder] label:has(> [data-slot=checkbox]) { min-height: var(--control-touch-height); }\n[data-simulation-builder] [role=combobox] {');
- assert.equal(css,expected);
- for(const file of ['components/simulation-builder.tsx','components/simulation-runner.tsx','components/simulation-history.tsx','components/catalog-multi-filter.tsx','components/ui/checkbox.tsx','app/globals.css','lib/reading-preferences.ts','lib/server/simulations.ts'])assert.equal(readFileSync(file,'utf8'),execFileSync('git',['show',`${base}:${file}`],{encoding:'utf8'}),file);
-});

@@ -24,11 +24,14 @@
 [data-statistics] .statistics-analysis { display: grid; grid-template-columns: minmax(0,1fr); gap: 2rem; margin-block: 2rem; }
 [data-statistics] :is(.statistics-timeline,.statistics-insights,.statistics-detail) { min-width: 0; }
 [data-statistics] .statistics-chart { margin-top: 1rem; max-width: 100%; }
-[data-statistics] .statistics-chart :is(.recharts-wrapper,.recharts-surface) { max-width: 100%; }
+/* No max-width on .recharts-wrapper/.recharts-surface: Recharts 3 measures them inside a 0x0
+   ResponsiveContainer child, so a percentage clamp collapsed the SVG to 0 px (empty chart).
+   Tick colour comes from the axes' tick prop: Recharts writes an inline fill that CSS cannot override. */
+[data-statistics] .statistics-chart .recharts-cartesian-grid line { stroke: var(--border); }
 [data-statistics] .statistics-chart .recharts-surface:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
 [data-statistics] .statistics-chart-description { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: 1rem; font-size: .75rem; color: var(--muted-foreground); }
 [data-statistics] .statistics-timeline-values { margin-top: 1rem; }
-[data-statistics] summary { min-height: var(--control-touch-height); align-content: center; color: var(--primary); font-size: .8125rem; cursor: pointer; }
+[data-statistics] summary { min-height: var(--control-touch-height); align-content: center; color: var(--link); font-size: .8125rem; cursor: pointer; }
 [data-statistics] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
 [data-statistics] .statistics-timeline-values table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: .5rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
 [data-statistics] caption { text-align: left; caption-side: top; color: var(--muted-foreground); font-size: .75rem; line-height: 1.65; padding-block: .75rem; }

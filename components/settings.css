@@ -19,6 +19,7 @@
 [data-settings] .settings-workspace { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.5rem; margin-top: 1.25rem; }
 [data-settings] .settings-kinds { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .25rem; align-content: start; }
 [data-settings] .settings-kinds button { justify-content: start; text-align: left; }
+[data-settings] .settings-kinds button[aria-pressed=true] { color: var(--link); font-weight: 600; }
 [data-settings] .settings-catalog { min-width: 0; }
 [data-settings] .settings-catalog > h3 { font-size: 1rem; line-height: 1.5; font-weight: 600; }
 [data-settings] .settings-kinds > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -48,7 +49,7 @@
 [data-settings] .settings-entity-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: start; }
 [data-settings] .settings-danger { color: var(--error); }
 [data-settings] .settings-merge { min-width: 0; grid-column: 1 / -1; }
-[data-settings] summary { min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; line-height: 1.65; color: var(--primary); cursor: pointer; }
+[data-settings] summary { min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; line-height: 1.65; color: var(--link); cursor: pointer; }
 [data-settings] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
 [data-settings] .settings-merge > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; padding-top: .5rem; }
 [data-settings] .settings-merge [data-slot=select-trigger] { flex: 1 1 16rem; }

@@ -347,7 +347,7 @@ test("Demo: faixa no AppShell só aparece em sessão demo, com Reset demo e Exit
   assert.doesNotMatch(banner, /read-only/i);
   const reset = banner.match(/<button[^>]*data-demo-reset[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
   assert.match(reset, /type="button"/);
-  assert.match(reset, /aria-label="Reset the demo workspace to its initial sample data"/);
+  assert.match(reset, /aria-label="Reset demo: restore the initial sample data"/, "label-in-name (WCAG 2.5.3): the name starts with the visible text");
   assert.match(reset, />Reset demo</);
   assert.match(banner, /<form (?=[^>]*action="\/auth\/logout")(?=[^>]*method="post")[^>]*>/);
   assert.match(banner, />Exit demo</);

@@ -21,7 +21,7 @@
       "tag": "LineChart",
       "props": [
         "data={data.timeline}",
-        "margin={{ left: 0, right: 18, top: 8, bottom: 0 }}"
+        "margin={{ left: 0, right: 36, top: 8, bottom: 0 }}"
       ]
     },
     {
@@ -30,7 +30,8 @@
         "dataKey=\"date\"",
         "tickLine={false}",
         "axisLine={false}",
-        "minTickGap={24}"
+        "minTickGap={24}",
+        "tick={{ fill: \"var(--muted-foreground)\" }}"
       ]
     },
     {
@@ -39,7 +40,8 @@
         "domain={[0, 100]}",
         "tickLine={false}",
         "axisLine={false}",
-        "width={34}"
+        "width={34}",
+        "tick={{ fill: \"var(--muted-foreground)\" }}"
       ]
     },
     {
@@ -60,7 +62,7 @@
         "strokeDasharray=\"5 4\"",
         "stroke=\"var(--color-masteryPercent)\"",
         "strokeWidth={2.5}",
-        "dot={false}"
+        "dot={{ r: 3, strokeWidth: 2, fill: \"var(--card)\" }}"
       ]
     }
   ]

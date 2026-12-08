@@ -13,7 +13,7 @@ export type ReadingPreferences = {
 
 export const defaultReadingPreferences: Readonly<ReadingPreferences> = Object.freeze({
   size: 1,
-  font: "comfortable",
+  font: "serif",
   spacing: "comfortable",
 });
 
@@ -23,9 +23,10 @@ const lineHeights: Record<ReadingSpacing, number> = {
   wide: 1.8,
 };
 
+// Same self-hosted families as the theme (app/globals.css): Source Serif 4 / Source Sans 3.
 const fontFamilies: Record<ReadingFont, string> = {
-  comfortable: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
+  comfortable: "var(--font-sans)",
+  serif: "var(--font-editorial)",
 };
 
 export function parseReadingPreferences(raw: string | null): ReadingPreferences {
@@ -35,7 +36,7 @@ export function parseReadingPreferences(raw: string | null): ReadingPreferences 
     return {
       size: Number.isInteger(value.size) && Number(value.size) >= 0 && Number(value.size) < readingSizes.length
         ? value.size as ReadingSize : defaultReadingPreferences.size,
-      font: value.font === "serif" ? "serif" : "comfortable",
+      font: value.font === "comfortable" || value.font === "serif" ? value.font : defaultReadingPreferences.font,
       spacing: value.spacing === "compact" || value.spacing === "wide" ? value.spacing : "comfortable",
     };
   } catch {

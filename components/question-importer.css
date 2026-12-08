@@ -1,4 +1,4 @@
-/* P3 import route only. Actions never impose geometry on Radix checkboxes. */
+/* Import route only. Actions never impose geometry on Radix checkboxes. */
 [data-question-importer] { container: importer / inline-size; min-width: 0; max-width: 100%; }
 [data-question-importer] :is(h2,h3,h4,p,label,summary) { overflow-wrap: anywhere; }
 [data-question-importer] :is(h2,h3,h4) { color: var(--foreground); }
@@ -20,7 +20,7 @@
 [data-question-importer] .import-history-name { display: block; overflow-wrap: anywhere; white-space: normal; font-size: .875rem; font-weight: 500; }
 [data-question-importer] .import-workspace { display: grid; gap: 1.5rem; }
 [data-question-importer] .import-stages { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); font-size: .8125rem; color: var(--muted-foreground); }
-[data-question-importer] .import-stages [aria-current=step] { font-weight: 600; color: var(--primary); text-decoration: underline; text-underline-offset: .4rem; }
+[data-question-importer] .import-stages [aria-current=step] { font-weight: 600; color: var(--link); text-decoration: underline; text-underline-offset: .4rem; }
 [data-question-importer] .import-document { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: center; }
 [data-question-importer] .import-document-name { font: 500 1.35rem/1.4 var(--font-editorial); min-width: 0; overflow-wrap: anywhere; }
 [data-question-importer] .metric-strip { margin: 0; grid-template-columns: repeat(2,minmax(0,1fr)); border-block: 1px solid var(--border); }
@@ -85,4 +85,4 @@
   [data-question-importer] .import-selection > button, [data-question-importer] .import-entry-form > button { width: 100%; }
   [data-question-importer] .import-candidate-body, [data-question-importer] .import-candidate-heading { padding: .75rem; }
 }
-@media (hover: hover) and (pointer: fine) { [data-question-importer] .import-history-item:hover { color: var(--primary); } }
+@media (hover: hover) and (pointer: fine) { [data-question-importer] .import-history-item:hover { color: var(--link); } }

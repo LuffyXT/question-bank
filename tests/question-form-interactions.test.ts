@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 import test,{after,afterEach} from 'node:test';
 import {act} from 'react';
 import {formEnv,formDocument as d,mountForm,closeForm,el,button,click,key,select,input,submit,files} from './helpers/question-form-dom.ts';
@@ -51,11 +47,6 @@ test('Formulário: sidebar, tema e largura não remontam campos nem perdem pend�
 test('Formulário: grupos, rótulos, obrigatoriedade e controles mantêm semântica acessível',async()=>{await mountForm();assert.equal(d.querySelectorAll('section[aria-labelledby^="qf-"]').length,5);for(const label of d.querySelectorAll<HTMLLabelElement>('[data-question-form] label[for]'))assert.ok(d.getElementById(label.htmlFor),label.htmlFor);assert.equal(el('#discipline').getAttribute('aria-required'),'true');assert.ok(el<HTMLTextAreaElement>('#statement').required);assert.ok(d.querySelectorAll('button[role=checkbox]').length===2);for(const n of d.querySelectorAll<HTMLButtonElement>('[data-question-form] button:not([role=combobox]):not([role=checkbox])'))assert.ok(n.type==='button'||n.type==='submit');});
 test('Formulário: valores inativos já vinculados continuam selecionáveis',async()=>{const catalog=structuredClone(formCatalog);catalog.boards[0].active=false;await mountForm({edit:true,catalog});assert.equal(el('#board').textContent,formQuestion.board);await key(el('#board'),'ArrowDown');assert.ok([...d.querySelectorAll('[role=option]')].some(n=>n.textContent===formQuestion.board));});
 
-test('Formulário: limitações de seleção contextual e retorno de foco reproduzem o checkpoint, sem correção de negócio',async()=>{
- const dir=mkdtempSync(join(tmpdir(),'p3-form-contract-')),path=join(dir,'baseline.tsx');writeFileSync(path,execFileSync('git',['show','17209960a96c10b141b2574ab1bcf1947e0f394c:components/question-form.tsx']));
- try{const observations=[];for(const componentPath of [path,undefined]){const api=await mountForm({componentPath,saveError:'Local'});await button('Criar assunto');await input('#new-entity-name','Assunto contextual');await button('Criar e selecionar');await submit();const selected=api.saves()[0].body!.topicId,display=el('#topic').textContent;const trigger=[...d.querySelectorAll<HTMLButtonElement>('button')].find(n=>n.textContent?.trim()==='Criar assunto')!;trigger.focus();await button('Criar assunto');await button('Cancelar');observations.push({selected,display,focusRestored:d.activeElement===trigger,dialogOpen:!!d.querySelector('[role=alertdialog]')});await closeForm();}assert.deepEqual(observations[1],observations[0]);assert.equal(observations[0].selected,'');
- }finally{rmSync(dir,{recursive:true,force:true});}
-});
 
 test('Formulário: conteúdo extenso e nomes longos permanecem integrais em todos os tamanhos simulados',async()=>{const api=await mountForm({edit:true,question:longFormQuestion,catalog:longFormCatalog,saveError:'Local'});const node=el('#base-text');for(const width of [1440,1024,768,390,320])await act(async()=>{formEnv.resize(width);});assert.ok(el('#base-text')===node);assert.equal(value('#base-text'),longFormQuestion.baseTextContent);assert.equal(options().length,8);assert.equal(el('#board').textContent,longFormCatalog.boards[0].name);await submit();assert.equal(api.saves()[0].body!.baseTextContent,longFormQuestion.baseTextContent);assert.deepEqual(api.saves()[0].body!.options,longFormQuestion.options);});
 

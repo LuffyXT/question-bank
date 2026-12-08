@@ -5,13 +5,15 @@ import { defaultReadingPreferences, readingCssVars } from "../lib/reading-prefer
 
 const css=readFileSync("app/globals.css","utf8");
 
-test("Resolver e Simulados expandem texto-base, enunciado e comentário até a largura útil do card",()=>{
-  assert.match(css,/\.question-reading \.study-prose\s*\{\s*max-width:\s*100%;\s*\}/);
+test("Resolver e Simulados limitam texto-base, enunciado e alternativas a ~70 caracteres por linha",()=>{
+  assert.match(css,/\.question-reading :is\(\.study-prose, \.answer-content\)\s*\{\s*max-width:\s*70ch;\s*\}/);
+  assert.doesNotMatch(css,/\[data-solver-session\]\.study-page\s*\{[^}]*max-width:\s*100%/);
   for(const path of ["components/question-solver.tsx","components/simulation-runner.tsx"]){
     const source=readFileSync(path,"utf8");
     assert.match(source,/className="question-reading|className="study-page question-reading"/,path);
-    assert.match(source,/className="study-prose">\{question\.baseTextContent\}/,path);
-    assert.match(source,/className="study-prose font-medium">\{question\.statement\}/,path);
+    assert.match(source,/<StudyText className="study-prose" text=\{question\.baseTextContent\} \/>/,path);
+    assert.match(source,/<StudyText className="study-prose study-statement" text=\{question\.statement\} \/>/,path);
+    assert.doesNotMatch(source,/study-prose font-medium/,path);
     assert.match(source,/answer-option \$\{/,path);
     assert.doesNotMatch(source,/(?:max-w-|w-\[|maxWidth:).*(?:question\.statement|question\.baseTextContent)/,path);
   }

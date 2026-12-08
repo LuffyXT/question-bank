@@ -22,7 +22,7 @@
 .bank-filter-value { color: var(--muted-foreground); overflow-wrap: anywhere; min-width: 0; }
 .bank-list-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-block: .75rem; }
 .bank-page-select { display: none; }
-.bank-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; border: 1px solid var(--primary); background: var(--secondary); padding: 1rem; margin-bottom: 1rem; border-radius: var(--radius-sm); font-size: .8125rem; }
+.bank-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; border: 1px solid var(--input); background: var(--secondary); padding: 1rem; margin-bottom: 1rem; border-radius: var(--radius-sm); font-size: .8125rem; }
 .bank-bulk-choice { flex: 1 1 16rem; max-width: 26rem; }
 .bank-selection-note { flex-basis: 100%; font-size: .75rem; color: var(--muted-foreground); }
 .bank-bulk-failures, .bank-error { border: 1px solid var(--error-border); background: var(--error-bg); color: var(--error); padding: 1rem; margin-block: 1rem; border-radius: var(--radius-sm); font-size: .8125rem; }
@@ -88,5 +88,5 @@
   .bank-detail-header { padding-left: 1rem; }
   .bank-detail-content { padding: 1rem; }
 }
-@media (hover: hover) and (pointer: fine) { .bank-question-link:hover .bank-question-excerpt { color: var(--primary); } }
+@media (hover: hover) and (pointer: fine) { .bank-question-link:hover .bank-question-excerpt { color: var(--link); } }
 [data-bank-deletion] :is([data-slot=alert-dialog-action],[data-slot=alert-dialog-cancel]) { min-height: var(--control-touch-height); height: auto; white-space: normal; }

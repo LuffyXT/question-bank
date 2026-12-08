@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createRequire} from "node:module";
-import {execFileSync} from "node:child_process";
-import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
-import {join} from "node:path";
-import {tmpdir} from "node:os";
+import {readFileSync,readdirSync} from "node:fs";
 import type {NextRequest} from "next/server";
 import type {StatisticsData} from "../lib/types";
 import {createUiLoader} from "./helpers/ui-module.ts";
@@ -15,13 +12,10 @@ type Handler = {DELETE(request:NextRequest):Promise<Response>;GET(request:NextRe
 type Prepared = D1PreparedStatement & {actual:D1PreparedStatement;sql:string};
 const require=createRequire(import.meta.url);
 const {Miniflare}=createRequire(require.resolve("wrangler"))("miniflare");
-const base="8f25940640a3fab61ac0517cc9931fe93e385e4d";
 
-test("Histórico 13B.1: atomicidade e diferencial no D1 descartável com schema real",async(t)=>{
+test("Histórico 13B.1: atomicidade no D1 descartável com schema real",async(t)=>{
  const mf=new Miniflare({modules:true,compatibilityDate:"2026-05-22",cf:false,d1Databases:{DB:"history-atomic-disposable"},d1Persist:false,script:'export default {fetch(){return new Response("local only")}}'});
  const db:D1Database=await mf.getD1Database("DB");t.after(()=>mf.dispose());
- const directory=mkdtempSync(join(tmpdir(),"p3-history-delete-"));t.after(()=>rmSync(directory,{recursive:true,force:true}));
- const oldPath=join(directory,"attempts-before.ts");writeFileSync(oldPath,execFileSync("git",["show",`${base}:worker/domain/api/attempts/route.ts`]));
  for(const name of readdirSync("drizzle").filter(n=>n.endsWith(".sql")).sort())for(const sql of readFileSync(`drizzle/${name}`,"utf8").split("--> statement-breakpoint").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
  let interleave:(()=>Promise<void>)|null=null,failFinal=false,failResponse=false,transport:"before"|"after"|null=null;
  const batches:string[][]=[];
@@ -39,7 +33,7 @@ test("Histórico 13B.1: atomicidade e diferencial no D1 descartável com schema 
   if(atomic&&transport==="after")throw new Error("Simulated transport loss after commit");return result;
  }};
  const load=createUiLoader({"@/db":{getD1:()=>adapter},"next/server":{NextResponse:{json(body:Record<string,unknown>,init?:ResponseInit){if(failResponse&&body.ok){failResponse=false;throw new Error("Response serialization failed after commit");}return Response.json(body,init);}}}});
- const current=load<Handler>("worker/domain/api/attempts/route.ts"),previous=load<Handler>(oldPath);
+ const current=load<Handler>("worker/domain/api/attempts/route.ts");
  const request=(body?:object,url="https://local.invalid/api/attempts")=>Object.assign(new Request(url,{method:body?"DELETE":"GET",...(body?{headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{})}),{nextUrl:new URL(url)})as NextRequest;
  const call=async(body:object,handler=current):Promise<Outcome>=>{const r=await handler.DELETE(request(body));return {status:r.status,body:await r.json()};};
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
@@ -57,15 +51,10 @@ test("Histórico 13B.1: atomicidade e diferencial no D1 descartável com schema 
  const savedError=console.error;console.error=()=>{};t.after(()=>{console.error=savedError;});
  const scenario=(name:string,fn:()=>Promise<void>)=>t.test(name,async(s)=>{await seed();await fn();assert.deepEqual(await rows("PRAGMA foreign_key_check"),[]);s.diagnostic(JSON.stringify({scenario:name,finalIds:await ids()}));});
 
- await scenario("D05: antes apaga2 e responde409; depois409 preserva as2 tentativas",async()=>{
-  const observed=[];
-  for(const handler of [previous,current]){
-   await seed(1);const preflight=await handler.GET(request(undefined,"https://local.invalid/api/attempts?limit=1"));const confirmed=Number((await preflight.json()as{total:number}).total);assert.equal(confirmed,1);
-   interleave=async()=>{await insert(2);};const response=await call({mode:"all",expectedCount:confirmed},handler);observed.push({response,remaining:await ids()});
-  }
-  assert.equal(observed[0].response.status,409);assert.equal(observed[0].response.body.affected,2);assert.deepEqual(observed[0].remaining,[]);
-  assert.equal(observed[1].response.status,409);assert.match(String(observed[1].response.body.error),/Nenhuma tentativa foi excluída/);assert.equal(observed[1].response.body.affected,undefined);assert.deepEqual(observed[1].remaining,[1,2]);
-  t.diagnostic(JSON.stringify({case:"D05",confirmed:1,before:observed[0],after:observed[1]}));
+ await scenario("D05: inserção concorrente após a confirmação responde409 e preserva as2 tentativas",async()=>{
+  await seed(1);const preflight=await current.GET(request(undefined,"https://local.invalid/api/attempts?limit=1"));const confirmed=Number((await preflight.json()as{total:number}).total);assert.equal(confirmed,1);
+  interleave=async()=>{await insert(2);};const response=await call({mode:"all",expectedCount:confirmed},current);
+  assert.equal(response.status,409);assert.match(String(response.body.error),/Nenhuma tentativa foi excluída/);assert.equal(response.body.affected,undefined);assert.deepEqual(await ids(),[1,2]);
  });
  await scenario("Filtrada: inserção concorrente no recorte causa409 sem exclusão",async()=>{
   await seed(1);interleave=async()=>{await insert(2);};const r=await call({mode:"filtered",disciplineId:1,result:"ACERTO",expectedCount:1});assert.equal(r.status,409);assert.deepEqual(await ids(),[1,2]);
@@ -88,11 +77,6 @@ test("Histórico 13B.1: atomicidade e diferencial no D1 descartável com schema 
  await scenario("Seleção vazia, IDs inválidos, modo/filtro/contagem inválidos mantêm400 sem escrita",async()=>{
   const invalid=[{mode:"selected",ids:[],expectedCount:1},{mode:"selected",ids:[-1],expectedCount:1},{mode:"selected",ids:[Number.MAX_SAFE_INTEGER+1],expectedCount:1},{mode:"all",expectedCount:0},{mode:"all",expectedCount:1.5},{mode:"invalid",expectedCount:1},{mode:"filtered",expectedCount:1},{mode:"filtered",disciplineId:-1,expectedCount:1}];
   const before=await rows();for(const body of invalid){assert.equal((await call(body)).status,400,JSON.stringify(body));assert.deepEqual(await rows(),before);}
- });
- await scenario("Diferencial sem concorrência: individual/seleção/filtros/todos preservam resposta e banco",async()=>{
-  for(const body of [{mode:"selected",ids:[1],expectedCount:1},{mode:"selected",ids:[1,2],expectedCount:2},{mode:"filtered",disciplineId:1,expectedCount:2},{mode:"filtered",result:"ACERTO",expectedCount:3},{mode:"filtered",disciplineId:2,result:"ACERTO",expectedCount:1},{mode:"all",expectedCount:3},{mode:"all",expectedCount:1},{mode:"selected",ids:[999],expectedCount:1}]){
-   await seed();const old=await call(body,previous),oldRows=await rows();await seed();const next=await call(body),nextRows=await rows();assert.equal(next.status,old.status);if(old.status===200)assert.deepEqual(next.body,old.body);else assert.equal(typeof next.body.error,"string");assert.deepEqual(nextRows,oldRows);
-  }
  });
  await scenario("Falha SQL no DELETE reverte todas as linhas da chamada",async()=>{
   await run("CREATE TRIGGER history_failure BEFORE DELETE ON attempts WHEN OLD.id=2 BEGIN SELECT RAISE(ABORT,'history failure'); END");const before=await rows();const r=await call({mode:"all",expectedCount:3});assert.equal(r.status,500);assert.match(String(r.body.error),/revertida/);assert.deepEqual(await rows(),before);

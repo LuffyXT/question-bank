@@ -140,7 +140,7 @@ test("recomendações usam os objetos retornados sem nova prioridade ou filtros"
   assert.match(s, /fetch\("\/api\/dashboard", \{ cache: "no-store" \}\)/);
 });
 
-test("CSS compilado usa P3, containers flexíveis, nomes completos e nenhum movimento novo", async () => {
+test("CSS compilado usa os tokens do tema, containers flexíveis, nomes completos e nenhum movimento novo", async () => {
   const source = readFileSync("app/globals.css", "utf8").split("/* Dashboard composition.")[1];
   assert.doesNotMatch(source, /#[\da-f]{3,8}\b|transition|animation|line-clamp|text-overflow|height:\s*\d.*dashboard-statement/);
   const css = (await compiledDesignCss()).css;

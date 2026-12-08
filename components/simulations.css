@@ -1,11 +1,11 @@
-/* P3 Simulados. Local presentation only; shared reading and shell rules stay intact. */
+/* Simulados. Local presentation only; shared reading and shell rules stay intact. */
 [data-simulation-builder], [data-simulation-runner], [data-simulation-history] { min-width: 0; container-type: inline-size; }
 [data-simulation-builder] :is(h1,h2,p,a,label), [data-simulation-runner] :is(h1,h2,p,span), [data-simulation-history] :is(h1,h2,td) { overflow-wrap: anywhere; }
 .sim-loading { padding-block: 2rem; color: var(--muted-foreground); font-size: .875rem; }
 .sim-builder-grid { display: grid; gap: 1.5rem; }
 .sim-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
 .sim-section-heading h2, .sim-final-summary > h2 { font-size: 1rem; font-weight: 650; letter-spacing: -.015em; }
-.sim-section-heading a { font-size: .875rem; color: var(--primary); text-underline-offset: .2em; }
+.sim-section-heading a { font-size: .875rem; color: var(--link); text-underline-offset: .2em; }
 .sim-composition { min-width: 0; }
 .sim-filter-panel { min-width: 0; border-block-start: 1px solid var(--border); padding-block: 1rem; }
 .sim-filter-panel > summary, .sim-question-map > summary { cursor: pointer; min-height: 2.75rem; align-content: center; font-size: .875rem; font-weight: 600; }
@@ -53,7 +53,7 @@
 .sim-question-map { padding-block: .25rem .75rem; margin-block: 1rem; border-block-end: 1px solid var(--border); }
 .sim-map-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(2.75rem,1fr)); gap: .5rem; max-height: 13rem; overflow-y: auto; padding: .25rem; }
 .sim-map-item { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.sim-map-item[aria-current=step] { border-color: var(--primary); }
+.sim-map-item[aria-current=step] { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
 .sim-map-blank { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
 .sim-map-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-size: .75rem; color: var(--muted-foreground); margin-block: .75rem .25rem; }
 .sim-question-layout { display: block; min-width: 0; }
@@ -65,7 +65,7 @@
 .sim-question-content { padding: 1.25rem; }
 [data-simulation-runner] .study-prose { max-width: none; }
 [data-simulation-runner] .answer-option { border: 1px solid var(--input); transition: none; align-items: start; }
-[data-simulation-runner] .answer-option[data-answer-state=selected] { border-color: var(--primary); background: var(--secondary); }
+[data-simulation-runner] .answer-option[data-answer-state=selected] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); background: var(--secondary); }
 [data-simulation-runner] .answer-option[data-answer-state=correct] { border-color: var(--success-border); background: var(--success-bg); color: var(--success); }
 [data-simulation-runner] .answer-option[data-answer-state=incorrect] { border-color: var(--error-border); background: var(--error-bg); color: var(--error); }
 [data-simulation-runner] .answer-option[data-finished=true] { cursor: default; }

@@ -90,7 +90,7 @@ test("Resolver: 20px/Serifada/Amplo ficam no wrapper de leitura e sobrevivem ao 
   for(const width of [1024,768,390,320,1440])await act(async()=>{solverEnv.resize(width);});
   assert.equal(el("[data-solver-session]"),session);assert.equal(el(".solver-question"),question);assert.equal(d.querySelectorAll('[data-answer-state="selected"]').length,1);
   assert.equal(session.style.getPropertyValue("--question-font-size"),"20px");assert.equal(session.style.getPropertyValue("--question-line-height"),"1.8");
-  assert.match(session.style.getPropertyValue("--question-font-family"),/Georgia/);
+  assert.equal(session.style.getPropertyValue("--question-font-family"),"var(--font-editorial)");
   assert.equal(el('[data-slot="sidebar-trigger"]').style.getPropertyValue("--question-font-size"),"");
   assert.equal(h.requests.filter(r=>r.url.includes("session=1")).length,1);
   assert.match(solverEnv.window.localStorage.getItem("banco-questoes:reading:v1")??"",/serif/);
@@ -261,4 +261,13 @@ test("Resolver: Cargos e Dificuldades buscam sem acento e seguem para contagem, 
   await checkLabel("Analista Judiciário");await checkLabel("Média");await clickText("Limpar dificuldades");
   p=query(c.counts().at(-1)!.url);assert.equal(p.get("roleIds"),"14");assert.equal(p.has("difficultyIds"),false);
   await clickText("Iniciar questões");const batch=questionLoads(c).find(r=>r.url.includes("batch=1"))!;assert.equal(query(batch.url).get("roleIds"),"14");assert.equal(query(batch.url).has("difficultyIds"),false);
+});
+
+test("Resolver: após confirmar, o foco vai para a correção em vez de cair no body",async()=>{
+  await mountSolver();await clickText("Iniciar questões");await answerOption("B");
+  (d.activeElement as HTMLElement|null)?.blur();
+  await clickText("Confirmar resposta");
+  const panel=el<HTMLElement>(".solver-correction");
+  assert.equal(panel.getAttribute("tabindex"),"-1");
+  assert.equal(d.activeElement,panel);
 });

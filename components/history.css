@@ -41,7 +41,7 @@
 [data-history] .history-result-field { grid-column: 1 / -1; }
 [data-history] .history-result { background: transparent; border: 0; padding: 0; overflow-wrap: anywhere; }
 [data-history] .history-statement { margin-top: .75rem; }
-[data-history] summary { display: list-item; min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; color: var(--primary); cursor: pointer; }
+[data-history] summary { display: list-item; min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; color: var(--link); cursor: pointer; }
 [data-history] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); border-radius: var(--radius-sm); }
 [data-history] .history-statement > p { margin-top: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.75; }
 [data-history] .history-loading { padding-block: 1rem; color: var(--muted-foreground); font-size: .875rem; }
@@ -72,5 +72,5 @@
 }
 @container history (max-width: 18rem) { [data-history] .history-pagination { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 767px) { [data-history] [data-slot=checkbox] { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; } }
-@media (hover: hover) and (pointer: fine) { [data-history] .history-question-link:hover { color: var(--primary); } }
+@media (hover: hover) and (pointer: fine) { [data-history] .history-question-link:hover { color: var(--link); } }
 @media (prefers-reduced-motion: reduce) { [data-history] .history-loading-placeholder { animation: none; } }

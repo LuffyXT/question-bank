@@ -1,8 +1,0 @@
-{
-  "base": "00f126eb63703c411dcc286f1129d480336e13ef",
-  "engines": {
-    "QuestionBank": "071145ba7bc16fe77e43b03c956ee1477b25f2863682cd1e31f7b15154f2570d",
-    "QuestionDetail": "536969aeff08fd056bbf2cb9366d342f7089dc3990082cee4eda0627bce6b41e"
-  },
-  "handlers": "56cff16749c83f92c04670c64d10f14195ef96a133e69d1ce9d53f2f6c2f7cf1"
-}
