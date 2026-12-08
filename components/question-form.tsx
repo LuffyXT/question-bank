@@ -11,7 +11,7 @@ import { getMeta, invalidateMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/page-heading";
 import { MediaEditor, uploadPendingImages, type PendingImage } from "@/components/media-editor";
 import { QuestionDeleteDialog } from "@/components/question-delete-dialog";
-import { filterBySearch } from "@/lib/settings-search";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -127,7 +127,6 @@ export function QuestionForm({ editId }: { editId?: number }) {
   const [entityError,setEntityError]=useState("");
   // Estado salvo da questão em edição: base do aviso de troca de gabarito com tentativas registradas.
   const [original,setOriginal]=useState<{answerKey:string|null;attemptCount:number}|null>(null);
-  const [baseSearch,setBaseSearch]=useState("");
   const [deleting,setDeleting]=useState<number|null>(null);
 
   useEffect(() => {
@@ -174,17 +173,11 @@ export function QuestionForm({ editId }: { editId?: number }) {
   const topics = useMemo(() => meta?.topics.filter((topic)=>topic.disciplineId===Number(form.disciplineId)&&(topic.active!==false||String(topic.id)===form.topicId)) ?? [], [meta,form.disciplineId,form.topicId]);
   const subtopics = useMemo(() => meta?.subtopics.filter((entry)=>entry.parentId===Number(form.topicId)&&(entry.active!==false||String(entry.id)===form.subtopicId)) ?? [], [meta,form.topicId,form.subtopicId]);
   const selectable=(items:Array<{id:number;name:string;active?:boolean}>,value:string)=>items.filter((entry)=>entry.active!==false||String(entry.id)===value);
-  // Busca local (sem acentos/maiúsculas) por título, conteúdo ou ID; o texto vinculado continua sempre na lista.
-  const baseOptions = useMemo(() => {
-    const found = filterBySearch(baseTexts, baseSearch, (item) => [item.title, item.content, String(item.id), `#${item.id}`]);
-    const current = baseTexts.find((item) => String(item.id) === form.baseTextId);
-    return current && !found.includes(current) ? [current, ...found] : found;
-  }, [baseTexts, baseSearch, form.baseTextId]);
+  const baseTextOptions = useMemo(() => baseTexts.map((item) => ({ ...item, name: item.title || `Texto ${item.id}` })), [baseTexts]);
   const answerKeyChanged = !!original && original.attemptCount > 0 && effectiveKey(form.status, form.answerKey) !== original.answerKey;
 
   function unlinkBaseText() {
     setForm((current)=>({...current,baseTextId:"",baseTextTitle:"",baseTextContent:""}));
-    setBaseSearch("");
   }
 
   async function questionDeleted() {
@@ -359,22 +352,16 @@ export function QuestionForm({ editId }: { editId?: number }) {
         <header className="qf-section-heading"><h2 id="qf-classification-title">Classificação</h2></header>
         <div className="qf-field-grid">
               <Field label="Disciplina" htmlFor="discipline" required>
-                <Select value={form.disciplineId} onValueChange={(value) => setForm((current)=>({...current,disciplineId:value,topicId:"",topicName:"",subtopicId:"",subtopic:""}))}>
-                  <SelectTrigger id="discipline" aria-required="true" className="w-full"><SelectValue placeholder="Selecione" /></SelectTrigger>
-                  <SelectContent data-question-form-select="">
-                    {selectable(disciplines,form.disciplineId).map((discipline) => (
-                      <SelectItem key={discipline.id} value={String(discipline.id)}>{discipline.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect id="discipline" label="disciplina" value={form.disciplineId} items={selectable(disciplines,form.disciplineId)} triggerProps={{"aria-required":"true"}} contentProps={{"data-question-form-select":""}}
+                  onChange={(value) => setForm((current)=>({...current,disciplineId:value,topicId:"",topicName:"",subtopicId:"",subtopic:""}))} />
                 <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("discipline")}><Plus/> Criar disciplina</Button>
               </Field>
               <Field label="Assunto" htmlFor="topic">
-                <Select value={form.topicId || "none"} onValueChange={(value)=>selectManaged("topicId","topicName",value,topics)}><SelectTrigger id="topic" className="w-full"><SelectValue placeholder="Selecione"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Não informado</SelectItem>{topics.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent></Select>
+                <SearchableSelect key={`topic-${form.disciplineId}`} id="topic" label="assunto" value={form.topicId} items={topics} noneLabel="Não informado" contentProps={{"data-question-form-select":""}} onChange={(value)=>selectManaged("topicId","topicName",value,topics)} />
                 <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("topic")}><Plus/> Criar assunto</Button>
               </Field>
               <Field label="Subassunto" htmlFor="subtopic">
-                <Select value={form.subtopicId || "none"} onValueChange={(value)=>selectManaged("subtopicId","subtopic",value,subtopics)}><SelectTrigger id="subtopic" className="w-full"><SelectValue placeholder="Selecione"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Não informado</SelectItem>{subtopics.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent></Select>
+                <SearchableSelect key={`subtopic-${form.topicId}`} id="subtopic" label="subassunto" value={form.subtopicId} items={subtopics} noneLabel="Não informado" contentProps={{"data-question-form-select":""}} onChange={(value)=>selectManaged("subtopicId","subtopic",value,subtopics)} />
                 <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("subtopic")}><Plus/> Criar subassunto</Button>
               </Field>
               <Field label="Método da classificação" htmlFor="classification-method">
@@ -420,9 +407,11 @@ export function QuestionForm({ editId }: { editId?: number }) {
         <header className="qf-section-heading"><h2 id="qf-content-title">Conteúdo da questão</h2></header>
         <div className="qf-content-fields">
               <Field label="Texto-base (opcional)" htmlFor="base-text">
-                {baseTexts.length ? <Input id="base-text-search" type="search" aria-label="Buscar texto-base por título, conteúdo ou ID" placeholder="Buscar texto-base existente (título, conteúdo ou #ID)" className="mb-2" value={baseSearch} onChange={(event)=>setBaseSearch(event.target.value)} /> : null}
-                {baseSearch.trim() ? <p className="qf-hint mb-2" role="status">{baseOptions.length ? `${baseOptions.length} texto(s)-base na lista abaixo.` : "Nenhum texto-base encontrado para esta busca."}</p> : null}
-                <Select value={form.baseTextId||"none"} onValueChange={(value)=>{const selected=baseTexts.find((item)=>String(item.id)===value);setForm((current)=>({...current,baseTextId:value==="none"?"":value,baseTextTitle:selected?.title||"",baseTextContent:selected?.content||""}));}}><SelectTrigger aria-label="Vínculo do texto-base" className="mb-2 w-full"><SelectValue placeholder="Novo texto-base ou existente"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Criar novo / sem vínculo</SelectItem>{baseOptions.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.title||`Texto ${item.id}`} · {item.questionCount} questão(ões)</SelectItem>)}</SelectContent></Select>
+                <SearchableSelect label="texto-base" value={form.baseTextId} items={baseTextOptions} noneLabel="Criar novo / sem vínculo" placeholder="Novo texto-base ou existente"
+                  searchId="base-text-search" searchPlaceholder="Buscar texto-base existente (título, conteúdo ou #ID)"
+                  fields={(item)=>[item.title,item.content,String(item.id),`#${item.id}`]} itemLabel={(item)=>`${item.title||`Texto ${item.id}`} · ${item.questionCount} questão(ões)`}
+                  triggerProps={{"aria-label":"Vínculo do texto-base",className:"mb-2 w-full"}} contentProps={{"data-question-form-select":""}}
+                  onChange={(value)=>{const selected=baseTexts.find((item)=>String(item.id)===value);setForm((current)=>({...current,baseTextId:value,baseTextTitle:selected?.title||"",baseTextContent:selected?.content||""}));}} />
                 <Input
                   id="base-title"
                   aria-label="Título do texto-base"
@@ -523,13 +512,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                 </Alert>
               ) : null}
               <Field label="Dificuldade" htmlFor="difficulty">
-                <Select value={form.difficultyId || "none"} onValueChange={(value) => selectManaged("difficultyId","difficulty",value,meta?.difficulties||[])}>
-                  <SelectTrigger id="difficulty" className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent data-question-form-select="">
-                    <SelectItem value="none">Não informada</SelectItem>
-                    {(meta?.difficulties||[]).map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect id="difficulty" label="dificuldade" value={form.difficultyId} items={meta?.difficulties||[]} noneLabel="Não informada" contentProps={{"data-question-form-select":""}} onChange={(value) => selectManaged("difficultyId","difficulty",value,meta?.difficulties||[])} />
               </Field>
 </div>
       </section>
@@ -615,7 +598,7 @@ function Field({
 }
 
 function EntitySelect({label,id,value,items,onChange,onCreate}:{label:string;id:string;value:string;items:Array<{id:number;name:string}>;onChange:(value:string)=>void;onCreate:()=>void}) {
-  return <Field label={label} htmlFor={id}><div className="qf-entity-controls"><Select value={value||"none"} onValueChange={onChange}><SelectTrigger id={id} className="w-full"><SelectValue placeholder="Selecione"/></SelectTrigger><SelectContent data-question-form-select=""><SelectItem value="none">Não informado</SelectItem>{items.map((item)=><SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent></Select><Button type="button" size="sm" variant="ghost" className="qf-entity-create" aria-label={`Criar ${label.toLowerCase()}`} title={`Criar ${label.toLowerCase()}`} onClick={onCreate}><Plus/><span className="sr-only">Criar {label.toLowerCase()}</span></Button></div></Field>;
+  return <Field label={label} htmlFor={id}><div className="qf-entity-controls"><SearchableSelect id={id} label={label.toLowerCase()} value={value} items={items} noneLabel="Não informado" contentProps={{"data-question-form-select":""}} onChange={onChange} /><Button type="button" size="sm" variant="ghost" className="qf-entity-create" aria-label={`Criar ${label.toLowerCase()}`} title={`Criar ${label.toLowerCase()}`} onClick={onCreate}><Plus/><span className="sr-only">Criar {label.toLowerCase()}</span></Button></div></Field>;
 }
 
 /** Gabarito que classifica as tentativas (mesma regra do servidor): anulada não tem gabarito. */

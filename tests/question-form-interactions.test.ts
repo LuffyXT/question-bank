@@ -94,11 +94,43 @@ test('Formulário: sem tentativas, trocar gabarito não mostra aviso',async()=>{
 test('Formulário: busca de texto-base filtra por conteúdo sem acento e por ID, mantendo o vínculo atual',async()=>{
  const api=await mountForm({edit:true,saveError});const current=`${formQuestion.baseTextTitle} · 2 questão(ões)`,other='Outro texto compartilhado · 3 questão(ões)';
  assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);
- await input('#base-text-search','OUTRO CONTEUDO');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);assert.match(el('[data-question-form] [role=status]').textContent!,/2 texto\(s\)-base/);
+ await input('#base-text-search','OUTRO CONTEUDO');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);assert.match(el('[data-question-form] [role=status]').textContent!,/1 de 2 na lista/);
  await input('#base-text-search','#92');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current,other]);
- await input('#base-text-search','inexistente local');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current]);assert.match(el('[data-question-form] [role=status]').textContent!,/1 texto\(s\)-base/);
- await select('[aria-label="Vínculo do texto-base"]','Criar novo / sem vínculo');await input('#base-text-search','inexistente local');assert.match(el('[data-question-form] [role=status]').textContent!,/Nenhum texto-base encontrado/);
+ await input('#base-text-search','inexistente local');assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo',current]);assert.match(el('[data-question-form] [role=status]').textContent!,/Nenhum resultado para “inexistente local”/);
+ await select('[aria-label="Vínculo do texto-base"]','Criar novo / sem vínculo');await input('#base-text-search','inexistente local');assert.match(el('[data-question-form] [role=status]').textContent!,/Nenhum resultado/);assert.deepEqual(await baseLinkOptions(),['Criar novo / sem vínculo']);
  await input('#base-text-search','compartilhado');await select('[aria-label="Vínculo do texto-base"]',other);assert.equal(value('#base-text'),'Outro conteúdo literal');await submit();assert.equal(api.saves()[0].body!.baseTextId,'92');
+});
+
+const optionsOf=async(selector:string)=>{await key(el(selector),'ArrowDown');const labels=[...d.querySelectorAll('[role=option]')].map(n=>n.textContent);await key(el('[role=listbox]'),'Escape');return labels;};
+const searchStatus=(id:string)=>el(`#${id}`).closest('[data-searchable-select]')!.querySelector('[role=status]')?.textContent||'';
+
+test('Formulário: seletores de disciplina, assunto e subassunto buscam sem acento e sem maiúsculas, mantendo o item atual',async()=>{
+ const api=await mountForm({edit:true,saveError});
+ await input('#discipline-search','DIREITO constitucional');assert.deepEqual(await optionsOf('#discipline'),['Língua Portuguesa','Direito Constitucional']);assert.match(searchStatus('discipline'),/1 de 2 na lista/);
+ await key(el('#discipline-search'),'Escape');assert.equal(value('#discipline-search'),'');
+ await input('#topic-search','REGENCIA');assert.deepEqual(await optionsOf('#topic'),['Não informado','Concordância verbal','Regência']);
+ await input('#subtopic-search','inexistente');assert.deepEqual(await optionsOf('#subtopic'),['Não informado','Sujeito composto']);assert.match(searchStatus('subtopic'),/Nenhum resultado para “inexistente”/);
+ await click(el('[aria-label="Limpar busca de subassunto"]'));assert.equal(value('#subtopic-search'),'');
+ await select('#topic','Regência');assert.equal(el('#subtopic').textContent,'Não informado');assert.equal(value('#subtopic-search'),'');
+ await select('#subtopic','Verbos transitivos');
+ await input('#discipline-search','direito');await select('#discipline','Direito Constitucional');
+ assert.equal(value('#topic-search'),'');assert.deepEqual(await optionsOf('#topic'),['Não informado','Direitos fundamentais']);
+ await input('#topic-search','fundamentais');await select('#topic','Direitos fundamentais');await select('#subtopic','Garantias individuais');
+ await submit();const body=api.saves()[0].body!;
+ assert.deepEqual([body.disciplineId,body.topicId,body.subtopicId].map(Number),[2,21,211]);
+});
+
+test('Formulário: banca, órgão, concurso, cargo e dificuldade buscam sem acento e podem ser limpos',async()=>{
+ const api=await mountForm({edit:true,saveError});
+ await input('#board-search','MUNICIPAL');assert.deepEqual(await optionsOf('#board'),['Não informado','Banca de referência','Banca municipal']);await select('#board','Banca municipal');
+ await input('#organization-search','ministerio publico');assert.deepEqual(await optionsOf('#organization'),['Não informado','Prefeitura Municipal','Ministério Público']);await select('#organization','Ministério Público');
+ await input('#contest-search','selecao');await select('#contest','Seleção regional');
+ await input('#role-search','tecnico');assert.deepEqual(await optionsOf('#role'),['Não informado','Técnico administrativo']);await select('#role','Não informado');
+ await input('#difficulty-search','DIFICIL');assert.deepEqual(await optionsOf('#difficulty'),['Não informada','Média','Difícil']);await select('#difficulty','Difícil');
+ await input('#difficulty-search','muito facil');assert.match(searchStatus('difficulty'),/Nenhum resultado/);assert.deepEqual(await optionsOf('#difficulty'),['Não informada','Difícil']);
+ assert.ok(el('[aria-label="Criar banca"]'),'o atalho "Criar e selecionar" continua ao lado do seletor');
+ await submit();const body=api.saves()[0].body!;
+ assert.equal(body.boardId,'4');assert.equal(body.organizationId,'6');assert.equal(body.contestId,'8');assert.equal(body.roleId,'');assert.equal(body.difficultyId,'13');
 });
 test('Formulário: Desvincular texto-base limpa o vínculo explicitamente e preserva o enunciado',async()=>{
  const api=await mountForm({edit:true,saveError});await button('Desvincular texto-base');assert.equal(value('#base-text'),'');assert.equal(value('#base-title'),'');assert.equal([...d.querySelectorAll('button')].some(n=>n.textContent?.trim()==='Desvincular texto-base'),false);

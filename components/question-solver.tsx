@@ -15,6 +15,8 @@ import {
 import { toast } from "sonner";
 import { PageHeading } from "@/components/page-heading";
 import { CatalogMultiFilter } from "@/components/catalog-multi-filter";
+import { FilterSearchInput } from "@/components/filter-search-input";
+import { filterKeepingSelected, searchTerms } from "@/lib/settings-search";
 import { addMultiFilter } from "@/lib/catalog-selection";
 import { getMeta } from "@/lib/client-meta";
 import { MediaGallery } from "@/components/media-gallery";
@@ -69,6 +71,8 @@ export function QuestionSolver() {
   const [boardIds,setBoardIds]=useState<number[]>([]);
   const [organizationIds,setOrganizationIds]=useState<number[]>([]);
   const [contestIds,setContestIds]=useState<number[]>([]);
+  const [roleIds,setRoleIds]=useState<number[]>([]);
+  const [difficultyIds,setDifficultyIds]=useState<number[]>([]);
   const [years,setYears]=useState<number[]>([]);
   const [disciplineMode, setDisciplineMode] = useState<"all"|"custom">("all");
   const [disciplineIds, setDisciplineIds] = useState<number[]>([]);
@@ -76,6 +80,13 @@ export function QuestionSolver() {
   const [subtopicIds, setSubtopicIds] = useState<number[]>([]);
   const [sessionIds, setSessionIds] = useState("");
   const [available, setAvailable] = useState<number|null>(null);
+  // Busca de questões (enunciado, texto-base ou #ID): o texto digitado vai direto para a sessão;
+  // a contagem prévia espera uma pausa na digitação para não consultar a cada tecla.
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [countedSearch, setCountedSearch] = useState("");
+  const [disciplineSearch, setDisciplineSearch] = useState("");
+  const [topicSearch, setTopicSearch] = useState("");
+  const [subtopicSearch, setSubtopicSearch] = useState("");
   const [viewMode, setViewMode] = useState<"single"|"continuous">("single");
   const [continuousQuestions, setContinuousQuestions] = useState<Question[]>([]);
   const [continuousDone, setContinuousDone] = useState(false);
@@ -113,6 +124,11 @@ export function QuestionSolver() {
   }, []);
 
   useEffect(() => {
+    const timer = setTimeout(() => setCountedSearch(questionSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [questionSearch]);
+
+  useEffect(() => {
     if (sessionStarted || (disciplineMode === "custom" && !disciplineIds.length && !requestedIds)) return;
     const controller = new AbortController();
     const params = filters([], true);
@@ -123,7 +139,7 @@ export function QuestionSolver() {
     return ()=>controller.abort();
   // Os filtros são lidos na função abaixo, somente enquanto a configuração está aberta.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, years, reviewOnly, officialOnly, commentFilter, requestedIds]);
+  }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, reviewOnly, officialOnly, commentFilter, requestedIds, countedSearch]);
 
   useEffect(() => {
     if (!autoStart || autoStarted.current || sessionStarted) return;
@@ -140,6 +156,11 @@ export function QuestionSolver() {
   const activeDisciplineIds=disciplineMode==="all"?disciplines.map((entry)=>entry.id):disciplineIds;
   const selectedTopics=topics.filter((topic)=>activeDisciplineIds.includes(topic.disciplineId));
   const selectedSubtopics=subtopics.filter((subtopic)=>topicIds.includes(Number(subtopic.parentId)));
+  const disciplineName=(id:number)=>disciplines.find((entry)=>entry.id===id)?.name;
+  const disciplineChoices=filterKeepingSelected(disciplines,disciplineSearch,(entry)=>[entry.name],disciplineIds);
+  const topicChoices=filterKeepingSelected(selectedTopics,topicSearch,(topic)=>[topic.name,disciplineName(topic.disciplineId)],topicIds);
+  const subtopicChoices=filterKeepingSelected(selectedSubtopics,subtopicSearch,(entry)=>[entry.name,entry.parentName,topics.find((topic)=>topic.id===Number(entry.parentId))?.name],subtopicIds);
+  const searchingQuestions=searchTerms(questionSearch).length>0;
   function filters(excluded: number[], count = false, batch = false, queue = sessionIds) {
     const params=new URLSearchParams({random:"1"});
     if(count)params.set("count","1");
@@ -149,12 +170,15 @@ export function QuestionSolver() {
       if(topicIds.length)params.set("topicIds",topicIds.join(","));
       if(subtopicIds.length)params.set("subtopicIds",subtopicIds.join(","));
     }
+    if(questionSearch.trim())params.set("q",questionSearch.trim());
     if(reviewOnly)params.set("review","1");
     if(officialOnly)params.set("sourceType","Oficial");
     if(commentFilter!=="all")params.set("comment",commentFilter);
     addMultiFilter(params,"boardIds",boardIds);
     addMultiFilter(params,"organizationIds",organizationIds);
     addMultiFilter(params,"contestIds",contestIds);
+    addMultiFilter(params,"roleIds",roleIds);
+    addMultiFilter(params,"difficultyIds",difficultyIds);
     addMultiFilter(params,"years",years);
     if(requestedIds || queue)params.set("ids",requestedIds || queue);
     if(excluded.length)params.set("exclude",excluded.join(","));
@@ -214,6 +238,7 @@ export function QuestionSolver() {
   },[sessionStarted,viewMode,loading,continuousDone,continuousQuestions,total]);
 
   async function startSession() {
+    if (available===0 && searchingQuestions) {setError("Nenhuma questão encontrada para a busca. Ajuste ou limpe a busca.");return;}
     if ((!requestedIds && (available===null || (disciplineMode==="custom"&&!disciplineIds.length))) || available===0) {setError("Escolha disciplinas com questões disponíveis.");return;}
     if (!requestedIds && available!==null && Number(quantity)>available) {setError(`Existem apenas ${available} questões compatíveis. Reduza a quantidade ou altere os filtros.`);return;}
     let queue=requestedIds;
@@ -333,28 +358,39 @@ export function QuestionSolver() {
             <h2 id="solver-content-title">Conteúdo da sessão</h2>
             <p>Questões elegíveis conforme os filtros selecionados.</p>
           </header>
+          <div className="solver-question-search" role="search">
+            <Label htmlFor="solver-question-search">Buscar questões (opcional)</Label>
+            <FilterSearchInput id="solver-question-search" label="questões por enunciado, texto-base ou ID" value={questionSearch} placeholder="Trecho do enunciado, do texto-base ou #ID"
+              onChange={(value)=>{setQuestionSearch(value);setAvailable(null);setError("");}} />
+            <p className="text-xs text-muted-foreground">Ignora acentos e maiúsculas; todas as palavras precisam aparecer. A busca vale para a contagem e para a sessão.</p>
+          </div>
           <div className="solver-content-grid">
             <fieldset className="solver-disciplines min-w-0 space-y-2">
               <legend className="mb-2 text-sm font-medium">Disciplinas</legend>
               <label className="flex items-center gap-2"><input type="radio" name="study-disciplines" checked={disciplineMode==="all"} onChange={()=>{setDisciplineMode("all");setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setAvailable(null);}} /> Todas as disciplinas ativas</label>
               <label className="flex items-center gap-2"><input type="radio" name="study-disciplines" checked={disciplineMode==="custom"} onChange={()=>{setDisciplineMode("custom");setAvailable(null);}} /> Escolher disciplinas</label>
-              {disciplineMode==="custom"?<div className="solver-choice-list solver-discipline-list">{disciplines.map((entry)=><label key={entry.id} className="flex min-w-0 items-center gap-2 text-sm"><Checkbox checked={disciplineIds.includes(entry.id)} onCheckedChange={(checked)=>{const next=checked===true?[...disciplineIds,entry.id]:disciplineIds.filter((id)=>id!==entry.id);setDisciplineIds(next);setAvailable(null);const valid=topics.filter((topic)=>next.includes(topic.disciplineId)).map((topic)=>topic.id);setTopicIds((current)=>current.filter((id)=>valid.includes(id)));setSubtopicIds((current)=>current.filter((id)=>subtopics.some((sub)=>sub.id===id&&valid.includes(Number(sub.parentId)))));}}/><span className="min-w-0 break-words">{entry.name}</span></label>)}<div className="solver-selection-actions"><Button size="sm" variant="outline" onClick={()=>{setDisciplineIds(disciplines.map((entry)=>entry.id));setAvailable(null);}}>Selecionar todas</Button><Button size="sm" variant="ghost" onClick={()=>{setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setAvailable(null);}}>Limpar seleção</Button></div></div>:null}
+              {disciplineMode==="custom"&&disciplines.length?<FilterSearchInput label="disciplinas" value={disciplineSearch} onChange={setDisciplineSearch}/>:null}
+              {disciplineMode==="custom"?<div className="solver-choice-list solver-discipline-list">{disciplineChoices.visible.map((entry)=><label key={entry.id} className="flex min-w-0 items-center gap-2 text-sm"><Checkbox checked={disciplineIds.includes(entry.id)} onCheckedChange={(checked)=>{const next=checked===true?[...disciplineIds,entry.id]:disciplineIds.filter((id)=>id!==entry.id);setDisciplineIds(next);setAvailable(null);const valid=topics.filter((topic)=>next.includes(topic.disciplineId)).map((topic)=>topic.id);setTopicIds((current)=>current.filter((id)=>valid.includes(id)));setSubtopicIds((current)=>current.filter((id)=>subtopics.some((sub)=>sub.id===id&&valid.includes(Number(sub.parentId)))));}}/><span className="min-w-0 break-words">{entry.name}</span></label>)}{disciplineSearch.trim()&&!disciplineChoices.matches?<NoChoice query={disciplineSearch}/>:null}<div className="solver-selection-actions"><Button size="sm" variant="outline" onClick={()=>{setDisciplineIds(disciplines.map((entry)=>entry.id));setAvailable(null);}}>Selecionar todas</Button><Button size="sm" variant="ghost" onClick={()=>{setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setAvailable(null);}}>Limpar seleção</Button></div></div>:null}
             </fieldset>
             <fieldset className="min-w-0 space-y-2"><legend className="text-sm font-medium">Assuntos (opcional)</legend>
-              {selectedTopics.length?<div className="solver-choice-list">{selectedTopics.map((topic)=><label key={topic.id} className="flex items-center gap-2 text-sm"><Checkbox checked={topicIds.includes(topic.id)} onCheckedChange={(checked)=>{setTopicIds((current)=>checked===true?[...current,topic.id]:current.filter((id)=>id!==topic.id));setAvailable(null);if(checked!==true)setSubtopicIds((current)=>current.filter((id)=>!subtopics.some((sub)=>sub.id===id&&Number(sub.parentId)===topic.id)));}}/>{disciplines.find((entry)=>entry.id===topic.disciplineId)?.name} · {topic.name}</label>)}</div>:<p className="text-sm text-muted-foreground">Nenhum assunto cadastrado para a seleção.</p>}
+              {selectedTopics.length?<FilterSearchInput label="assuntos" value={topicSearch} onChange={setTopicSearch}/>:null}
+              {selectedTopics.length?<div className="solver-choice-list">{topicChoices.visible.map((topic)=><label key={topic.id} className="flex items-center gap-2 text-sm"><Checkbox checked={topicIds.includes(topic.id)} onCheckedChange={(checked)=>{setTopicIds((current)=>checked===true?[...current,topic.id]:current.filter((id)=>id!==topic.id));setAvailable(null);if(checked!==true)setSubtopicIds((current)=>current.filter((id)=>!subtopics.some((sub)=>sub.id===id&&Number(sub.parentId)===topic.id)));}}/>{disciplineName(topic.disciplineId)} · {topic.name}</label>)}{topicSearch.trim()&&!topicChoices.matches?<NoChoice query={topicSearch}/>:null}</div>:<p className="text-sm text-muted-foreground">Nenhum assunto cadastrado para a seleção.</p>}
             </fieldset>
             <fieldset className="min-w-0 space-y-2"><legend className="text-sm font-medium">Subassuntos (opcional)</legend>
-              {selectedSubtopics.length?<div className="solver-choice-list">{selectedSubtopics.map((entry)=><label key={entry.id} className="flex items-center gap-2 text-sm"><Checkbox checked={subtopicIds.includes(entry.id)} onCheckedChange={(checked)=>{setSubtopicIds((current)=>checked===true?[...current,entry.id]:current.filter((id)=>id!==entry.id));setAvailable(null);}}/>{entry.name}</label>)}</div>:<p className="text-sm text-muted-foreground">Selecione um assunto para filtrar subassuntos.</p>}
+              {selectedSubtopics.length?<FilterSearchInput label="subassuntos" value={subtopicSearch} onChange={setSubtopicSearch}/>:null}
+              {selectedSubtopics.length?<div className="solver-choice-list">{subtopicChoices.visible.map((entry)=><label key={entry.id} className="flex items-center gap-2 text-sm"><Checkbox checked={subtopicIds.includes(entry.id)} onCheckedChange={(checked)=>{setSubtopicIds((current)=>checked===true?[...current,entry.id]:current.filter((id)=>id!==entry.id));setAvailable(null);}}/>{entry.name}</label>)}{subtopicSearch.trim()&&!subtopicChoices.matches?<NoChoice query={subtopicSearch}/>:null}</div>:<p className="text-sm text-muted-foreground">Selecione um assunto para filtrar subassuntos.</p>}
             </fieldset>
           </div>
         </section>
         <details className="solver-optional">
-          <summary>Restrições opcionais <span>{boardIds.length || organizationIds.length || contestIds.length || years.length || reviewOnly || officialOnly || commentFilter!=="all" ? "Com filtros selecionados" : "Bancas, órgãos, concursos, anos e revisão"}</span></summary>
+          <summary>Restrições opcionais <span>{boardIds.length || organizationIds.length || contestIds.length || roleIds.length || difficultyIds.length || years.length || reviewOnly || officialOnly || commentFilter!=="all" ? "Com filtros selecionados" : "Bancas, órgãos, concursos, cargos, dificuldades, anos e revisão"}</span></summary>
           <div className="solver-optional-content">
             <div className="solver-catalog-grid">
               <CatalogMultiFilter label="Bancas" items={catalog?.boards||[]} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);setAvailable(null);}}/>
               <CatalogMultiFilter label="Órgãos" items={catalog?.organizations||[]} selected={organizationIds} onChange={(ids)=>{setOrganizationIds(ids);setAvailable(null);}}/>
               <CatalogMultiFilter label="Concursos" items={catalog?.contests||[]} selected={contestIds} onChange={(ids)=>{setContestIds(ids);setAvailable(null);}}/>
+              <CatalogMultiFilter label="Cargos" items={catalog?.roles||[]} selected={roleIds} onChange={(ids)=>{setRoleIds(ids);setAvailable(null);}}/>
+              <CatalogMultiFilter label="Dificuldades" items={catalog?.difficulties||[]} selected={difficultyIds} onChange={(ids)=>{setDifficultyIds(ids);setAvailable(null);}}/>
               <CatalogMultiFilter label="Anos" items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={years} onChange={(ids)=>{setYears(ids);setAvailable(null);}}/>
             </div>
             <div className="solver-restriction-grid">
@@ -397,7 +433,7 @@ export function QuestionSolver() {
           </div>
         </section>
           <div className="solver-start-bar">
-            <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?"Escolha os filtros para consultar a disponibilidade.":`${available} ${available===1?"questão disponível":"questões disponíveis"}`}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">Reduza a quantidade ou altere os filtros. <Button size="sm" variant="link" onClick={()=>setQuantity(String(available))}>Usar {available}</Button></span>:null}</span>
+            <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?"Escolha os filtros para consultar a disponibilidade.":`${available} ${available===1?"questão disponível":"questões disponíveis"}${searchingQuestions?" para a busca":""}`}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">Reduza a quantidade ou altere os filtros. <Button size="sm" variant="link" onClick={()=>setQuantity(String(available))}>Usar {available}</Button></span>:null}</span>
             <Button size="lg" className="ml-auto" onClick={startSession} disabled={Boolean(error) || loading || !Number.isSafeInteger(Number(quantity)) || Number(quantity)<1 || Number(quantity)>100 || (!requestedIds&&(available===null || (disciplineMode==="custom"&&!disciplineIds.length) || Number(quantity)>available)) || available===0}>
               Iniciar questões <ArrowRight />
             </Button>
@@ -626,4 +662,8 @@ function SolverMetadata({ question, index }: { question: Question; index?: numbe
     {question.subtopic ? <span className="solver-taxonomy">{question.subtopic}</span> : null}
     {exam ? <span className="solver-exam">{exam}</span> : null}
   </div>;
+}
+
+function NoChoice({ query }: { query: string }) {
+  return <p className="text-sm text-muted-foreground" role="status">Nenhum resultado para “{query.trim()}”. A busca ignora acentos e maiúsculas.</p>;
 }

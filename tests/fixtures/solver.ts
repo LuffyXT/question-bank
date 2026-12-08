@@ -31,3 +31,9 @@ export const longSolverQuestion: Question = { ...solverQuestion,
   contest: "Concurso para provimento de cargos efetivos da Administração Pública Municipal",
   options: Array.from({length: 8}, (_, i) => ({ label: String.fromCharCode(65+i), content: i===1 ? ("Alternativa com várias linhas e fundamentação para leitura cuidadosa.\n  Conteúdo literal. ").repeat(6) : i===6 ? "Certo" : `Alternativa ${i+1}.`, position: i })),
 };
+/** Catálogo com cargos e dificuldades, para os filtros do Banco e do Resolver. */
+export const rolesCatalog: MetaCatalog = {
+  ...solverCatalog,
+  roles: [entity(9, "role", "Técnico administrativo"), entity(14, "role", "Analista Judiciário")],
+  difficulties: [entity(10, "difficulty", "Média"), entity(13, "difficulty", "Difícil")],
+};

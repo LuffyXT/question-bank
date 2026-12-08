@@ -14,14 +14,14 @@ test('Simulados: criação preserva defaults, payload, limites e redirect nativo
  await input('[aria-label="Quantidade total de questões"]','101');assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,true);
  await input('[aria-label="Quantidade total de questões"]','0');assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,true);
  await input('[aria-label="Quantidade total de questões"]','10');await button('Criar simulado');
- assert.deepEqual(posts(h)[0].body,{title:'',mode:'automatic',disciplineIds:[],quantity:10,filters:{sourceMode:'official-external',boardIds:[],organizationIds:[],contestIds:[],years:[],neverAnswered:false,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true},timerMode:'Sem cronômetro',timeLimitSeconds:null,allowPartial:false});
+ assert.deepEqual(posts(h)[0].body,{title:'',mode:'automatic',disciplineIds:[],quantity:10,filters:{sourceMode:'official-external',boardIds:[],organizationIds:[],contestIds:[],roleIds:[],difficultyIds:[],years:[],neverAnswered:false,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true},timerMode:'Sem cronômetro',timeLimitSeconds:null,allowPartial:false});
  assert.deepEqual(h.redirects,['/simulados/71']);assert.equal(posts(h).length,1);
 });
 test('Simulados: catálogos independentes, seleção explícita e tempo seguem para criação',async()=>{
  const h=await mountSimulation({view:'builder'});await check('Escolher disciplinas');assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,true);await check('Língua Portuguesa');
  for(const label of ['Banca de referência','Prefeitura Municipal','Concurso de referência','2026','Nunca respondidas'])await check(label);
  await check('Prefeitura Municipal');await select('Cronômetro','Tempo limite');await input('[aria-label="Horas"]','0');await input('[aria-label="Minutos"]','25');await input('[aria-label="Nome do simulado"]','Revisão local');await button('Criar simulado');
- const body=posts(h)[0].body!;assert.deepEqual(body.disciplineIds,[1]);assert.equal(body.timeLimitSeconds,1500);assert.equal(body.title,'Revisão local');assert.deepEqual(body.filters,{sourceMode:'official-external',boardIds:[3],organizationIds:[],contestIds:[7],years:[2026],neverAnswered:true,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true});
+ const body=posts(h)[0].body!;assert.deepEqual(body.disciplineIds,[1]);assert.equal(body.timeLimitSeconds,1500);assert.equal(body.title,'Revisão local');assert.deepEqual(body.filters,{sourceMode:'official-external',boardIds:[3],organizationIds:[],contestIds:[7],roleIds:[],difficultyIds:[],years:[2026],neverAnswered:true,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true});
 });
 test('Simulados: blocos preservam hierarquia e limpam filhos incompatíveis',async()=>{
  const h=await mountSimulation({view:'builder'});await check('Personalizada por blocos');

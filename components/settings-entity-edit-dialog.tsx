@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { keepEscapeForSearch } from "@/components/filter-search-input";
+import { SearchableSelect } from "@/components/searchable-select";
 import type { ManagedEntity } from "@/lib/types";
 
 export type EntityEditPayload = { kind: string; id: number; action: "update"; name: string; active: boolean; sortOrder: number; parentId?: number };
@@ -55,15 +57,15 @@ export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSa
   }
 
   return <AlertDialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-    <AlertDialogContent data-settings-dialog="">
+    <AlertDialogContent data-settings-dialog="" onEscapeKeyDown={keepEscapeForSearch}>
       <AlertDialogHeader>
         <AlertDialogTitle>Editar “{entity.name}”</AlertDialogTitle>
         <AlertDialogDescription>As alterações são aplicadas ao acervo de uma só vez, após a confirmação do servidor.</AlertDialogDescription>
       </AlertDialogHeader>
       <form className="settings-edit-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <div><Label htmlFor="settings-edit-name">Nome</Label><Input id="settings-edit-name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy} autoFocus aria-invalid={!validName} />{!validName ? <p className="settings-edit-hint">Use pelo menos 2 caracteres.</p> : null}</div>
-        {entity.kind === "topic" || entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-discipline">Disciplina</Label><Select value={disciplineId} onValueChange={(value) => { setDisciplineId(value); setTopicId(""); }} disabled={busy}><SelectTrigger id="settings-edit-discipline" aria-label={`Disciplina do ${kindLabel}`}><SelectValue placeholder="Selecione a disciplina" /></SelectTrigger><SelectContent data-settings-select="">{disciplines.map((entry) => <SelectItem key={entry.id} value={String(entry.id)}>{entry.name}{entry.active ? "" : " (inativa)"}</SelectItem>)}</SelectContent></Select></div> : null}
-        {entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-topic">Assunto</Label><Select value={topicId} onValueChange={setTopicId} disabled={busy || !disciplineId}><SelectTrigger id="settings-edit-topic" aria-label="Assunto do subassunto"><SelectValue placeholder="Selecione o assunto" /></SelectTrigger><SelectContent data-settings-select="">{topics.map((entry) => <SelectItem key={entry.id} value={String(entry.id)}>{entry.name}{entry.active ? "" : " (inativo)"}</SelectItem>)}</SelectContent></Select>{disciplineId && !topics.length ? <p className="settings-edit-hint">Esta disciplina não tem assuntos ativos.</p> : null}</div> : null}
+        {entity.kind === "topic" || entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-discipline">Disciplina</Label><SearchableSelect id="settings-edit-discipline" label="disciplina" value={disciplineId} items={disciplines} placeholder="Selecione a disciplina" disabled={busy} itemLabel={(entry) => `${entry.name}${entry.active ? "" : " (inativa)"}`} triggerProps={{ "aria-label": `Disciplina do ${kindLabel}` }} contentProps={{ "data-settings-select": "" }} onChange={(value) => { setDisciplineId(value); setTopicId(""); }} /></div> : null}
+        {entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-topic">Assunto</Label><SearchableSelect key={`topic-${disciplineId}`} id="settings-edit-topic" label="assunto" value={topicId} items={topics} placeholder="Selecione o assunto" disabled={busy || !disciplineId} itemLabel={(entry) => `${entry.name}${entry.active ? "" : " (inativo)"}`} triggerProps={{ "aria-label": "Assunto do subassunto" }} contentProps={{ "data-settings-select": "" }} onChange={setTopicId} />{disciplineId && !topics.length ? <p className="settings-edit-hint">Esta disciplina não tem assuntos ativos.</p> : null}</div> : null}
         <div><Label htmlFor="settings-edit-status">Status</Label><Select value={active ? "active" : "inactive"} onValueChange={(value) => setActive(value === "active")} disabled={busy}><SelectTrigger id="settings-edit-status" aria-label="Status do cadastro"><SelectValue /></SelectTrigger><SelectContent data-settings-select=""><SelectItem value="active">Ativa</SelectItem><SelectItem value="inactive">Inativa</SelectItem></SelectContent></Select></div>
         <div><Label htmlFor="settings-edit-order">Ordem de exibição</Label><Input id="settings-edit-order" type="number" inputMode="numeric" min={0} max={MAX_SORT_ORDER} step={1} value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} disabled={busy} aria-invalid={!validOrder} /><p className="settings-edit-hint">{validOrder ? "Menores aparecem primeiro; empates seguem a ordem alfabética." : `Informe um número inteiro entre 0 e ${MAX_SORT_ORDER}.`}</p></div>
         {parentChanged && parentId ? <p className="settings-delete-warning" role="note">{entity.kind === "topic"

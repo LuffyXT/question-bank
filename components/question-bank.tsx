@@ -65,6 +65,8 @@ export function QuestionBank() {
   const [boardIds,setBoardIds]=useState<number[]>([]);
   const [organizationIds,setOrganizationIds]=useState<number[]>([]);
   const [contestIds,setContestIds]=useState<number[]>([]);
+  const [roleIds,setRoleIds]=useState<number[]>([]);
+  const [difficultyIds,setDifficultyIds]=useState<number[]>([]);
   const [years,setYears]=useState<number[]>([]);
   const [status, setStatus] = useState("all");
   const [commentFilter, setCommentFilter] = useState("all");
@@ -93,6 +95,8 @@ export function QuestionBank() {
       addMultiFilter(params,"boardIds",boardIds);
       addMultiFilter(params,"organizationIds",organizationIds);
       addMultiFilter(params,"contestIds",contestIds);
+      addMultiFilter(params,"roleIds",roleIds);
+      addMultiFilter(params,"difficultyIds",difficultyIds);
       addMultiFilter(params,"years",years);
       if (status !== "all") params.set("status", status);
       if (commentFilter !== "all") params.set("comment", commentFilter);
@@ -109,7 +113,7 @@ export function QuestionBank() {
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }
-  }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, years, status, commentFilter, page]);
+  }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, status, commentFilter, page]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -119,7 +123,12 @@ export function QuestionBank() {
 
   useEffect(()=>{
     let active=true;
-    const refresh=()=>{getMeta().then((meta)=>{if(active){setDisciplines(meta.disciplines);setTopics(meta.topics??[]);setSubtopics(meta.subtopics??[]);setCatalog(meta);}}).catch((error)=>{if(active)setError(error.message);});};
+    // Ao mudar o catálogo (bank-meta-changed), descarta filtros de cadastros excluídos ou desativados:
+    // a API recusa filtro inativo. O array só muda (e só recarrega) se algum ID saiu.
+    const prune=(ids:number[],items:Array<{id:number}>)=>{const kept=keepValidIds(ids,items);return kept.length===ids.length?ids:kept;};
+    const refresh=()=>{getMeta().then((meta)=>{if(active){setDisciplines(meta.disciplines);setTopics(meta.topics??[]);setSubtopics(meta.subtopics??[]);setCatalog(meta);
+      setBoardIds((ids)=>prune(ids,meta.boards??[]));setOrganizationIds((ids)=>prune(ids,meta.organizations??[]));setContestIds((ids)=>prune(ids,meta.contests??[]));
+      setRoleIds((ids)=>prune(ids,meta.roles??[]));setDifficultyIds((ids)=>prune(ids,meta.difficulties??[]));}}).catch((error)=>{if(active)setError(error.message);});};
     refresh();window.addEventListener("bank-meta-changed",refresh);
     return ()=>{active=false;window.removeEventListener("bank-meta-changed",refresh);};
   },[]);
@@ -131,7 +140,7 @@ export function QuestionBank() {
   }
 
   function clearFilters() {
-    setSearch(""); setSearchInput(""); setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setBoardIds([]);setOrganizationIds([]);setContestIds([]);setYears([]);setStatus("all"); setCommentFilter("all"); setPage(1);
+    setSearch(""); setSearchInput(""); setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setBoardIds([]);setOrganizationIds([]);setContestIds([]);setRoleIds([]);setDifficultyIds([]);setYears([]);setStatus("all"); setCommentFilter("all"); setPage(1);
   }
 
   function filtersChanged(){setPage(1);}
@@ -244,7 +253,9 @@ export function QuestionBank() {
               <Input
                 aria-label="Pesquisar questões"
                 className="pl-9"
-                placeholder="Enunciado, comentário, banca, cargo ou assunto"
+                placeholder="Enunciado, texto-base, comentário ou #ID"
+                title="Busca por enunciado, texto-base, comentário, banca, cargo, assunto ou #ID. Ignora acentos e maiúsculas."
+                onKeyDown={(event)=>{if(event.key==="Escape"&&searchInput){event.preventDefault();setSearchInput("");setSearch("");setPage(1);}}}
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
               />
@@ -276,10 +287,12 @@ export function QuestionBank() {
             <CatalogMultiFilter label="Bancas" items={catalog?.boards||[]} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);filtersChanged();}}/>
             <CatalogMultiFilter label="Órgãos" items={catalog?.organizations||[]} selected={organizationIds} onChange={(ids)=>{setOrganizationIds(ids);filtersChanged();}}/>
             <CatalogMultiFilter label="Concursos" items={catalog?.contests||[]} selected={contestIds} onChange={(ids)=>{setContestIds(ids);filtersChanged();}}/>
+            <CatalogMultiFilter label="Cargos" items={catalog?.roles||[]} selected={roleIds} onChange={(ids)=>{setRoleIds(ids);filtersChanged();}}/>
+            <CatalogMultiFilter label="Dificuldades" items={catalog?.difficulties||[]} selected={difficultyIds} onChange={(ids)=>{setDifficultyIds(ids);filtersChanged();}}/>
             <CatalogMultiFilter label="Anos" items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={years} onChange={(ids)=>{setYears(ids);filtersChanged();}}/>
           </div>
           </details>
-          {(search || disciplineIds.length || topicIds.length || subtopicIds.length || boardIds.length || organizationIds.length || contestIds.length || years.length || status !== "all" || commentFilter !== "all") ? <div className="bank-applied-filters"><span className="bank-filter-caption">Critérios selecionados</span>{search ? <span className="bank-filter-value">Texto enviado: {search}</span> : null}{[disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,years].map((ids,index)=>ids.length?<span key={index} className="bank-filter-value">{["Disciplinas","Assuntos","Subassuntos","Bancas","Órgãos","Concursos","Anos"][index]}: {ids.length}</span>:null)}{status!=="all" ? <span className="bank-filter-value">Status: {status}</span> : null}{commentFilter!=="all" ? <span className="bank-filter-value">{commentFilter==="with"?"Com comentário":"Sem comentário"}</span> : null}<Button type="button" variant="ghost" size="sm" onClick={clearFilters}>Limpar filtros</Button></div> : null}
+          {(search || disciplineIds.length || topicIds.length || subtopicIds.length || boardIds.length || organizationIds.length || contestIds.length || roleIds.length || difficultyIds.length || years.length || status !== "all" || commentFilter !== "all") ? <div className="bank-applied-filters"><span className="bank-filter-caption">Critérios selecionados</span>{search ? <span className="bank-filter-value">Texto enviado: {search}</span> : null}{[disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].map((ids,index)=>ids.length?<span key={index} className="bank-filter-value">{["Disciplinas","Assuntos","Subassuntos","Bancas","Órgãos","Concursos","Cargos","Dificuldades","Anos"][index]}: {ids.length}</span>:null)}{status!=="all" ? <span className="bank-filter-value">Status: {status}</span> : null}{commentFilter!=="all" ? <span className="bank-filter-value">{commentFilter==="with"?"Com comentário":"Sem comentário"}</span> : null}<Button type="button" variant="ghost" size="sm" onClick={clearFilters}>Limpar filtros</Button></div> : null}
       </section>
       <div className="bank-list-heading"><p className="text-sm text-muted-foreground" aria-live="polite">{error ? "Contagem indisponível" : loading ? "Buscando questões…" : `${total} questão(ões) encontrada(s)`}</p>{questions.length ? <label className="bank-page-select"><Checkbox aria-label="Selecionar página no celular" checked={questions.every((q)=>selectedIds.includes(q.id))} onCheckedChange={(checked)=>setSelectedIds((current)=>checked?[...new Set([...current,...questions.map((q)=>q.id)])]:current.filter((id)=>!questions.some((q)=>q.id===id)))}/>Selecionar esta página</label> : null}</div>
       {bulkFailures.length?<section role="status" className="bank-bulk-failures"><strong>{bulkFailures.length} questão(ões) preservada(s)</strong><ul className="mt-2 list-inside list-disc">{bulkFailures.map((item)=><li key={item.id}>#{item.id}: {item.reason}</li>)}</ul></section>:null}

@@ -7,6 +7,7 @@ import { classifyAttempt } from "../../lib/attempt-result.ts";
 import { installShellDom } from "./shell-dom.ts";
 import { createUiLoader } from "./ui-module.ts";
 import { solverCatalog, solverQuestion } from "../fixtures/solver.ts";
+import { matchesSearch, searchHaystack, searchTerms } from "../../lib/settings-search.ts";
 
 // Isolated local driver: only fetch/host APIs are substituted. React, Radix,
 // reading store, filters, session handlers and content components are real.
@@ -87,12 +88,16 @@ export async function mountSolver(options: SolverOptions = {}) {
     if(url==="/api/meta") return options.metaError ? Response.json({error:"Falha de catálogo local"},{status:503}) : Response.json(options.catalog ?? solverCatalog);
     if(url.startsWith("/api/questions?")) {
       const p=new URL(url,"https://solver.test").searchParams;
-      if(p.has("count"))return options.countError ? Response.json({error:"Falha de contagem local"},{status:503}) : Response.json({total:options.count ?? 20});
-      if(p.has("session"))return Response.json({ids:questions.slice(0,Number(p.get("quantity"))).map(q=>q.id)});
+      // Busca "q": mesma regra do servidor (sem acentos/maiúsculas, todos os termos; "#id" procura o ID).
+      const terms=searchTerms(p.get("q")||"");
+      const found=(q:Question)=>matchesSearch(searchHaystack([q.statement,q.baseTextTitle,q.baseTextContent]),terms.filter(t=>!t.startsWith("#")))&&terms.filter(t=>t.startsWith("#")).every(t=>t===`#${q.id}`);
+      const pool=terms.length?questions.filter(found):questions;
+      if(p.has("count"))return options.countError ? Response.json({error:"Falha de contagem local"},{status:503}) : Response.json({total:terms.length?pool.length:options.count ?? 20});
+      if(p.has("session"))return Response.json({ids:pool.slice(0,Number(p.get("quantity"))).map(q=>q.id)});
       if(options.holdQuestion)await new Promise<void>(resolve=>{releaseQuestion=resolve;});
       if(options.loadError)return Response.json({error:"Falha ao carregar questão local"},{status:503});
       const exclude=(p.get("exclude")||"").split(",").map(Number);
-      const eligible=questions.filter(q=>!exclude.includes(q.id));
+      const eligible=pool.filter(q=>!exclude.includes(q.id));
       return Response.json(p.has("batch")?{questions:options.empty?[]:eligible.slice(0,Number(p.get("pageSize")))}:{question:options.empty?null:eligible[0]??null});
     }
     if(url==="/api/attempts") {

@@ -49,6 +49,7 @@
 [data-settings] summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
 [data-settings] .settings-merge > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; padding-top: .5rem; }
 [data-settings] .settings-merge [data-slot=select-trigger] { flex: 1 1 16rem; }
+[data-settings] .settings-merge [data-searchable-select] { flex: 1 1 16rem; }
 [data-settings] .settings-base > [data-slot=card] { border: 0; border-radius: 0; background: none; padding: 0; gap: 0; box-shadow: none; margin-top: .75rem; }
 /* Duplicate title only: the panel h3 of the Textos-base tab already names the section. */
 [data-settings] .settings-base > [data-slot=card] > [data-slot=card-header] { display: none; }

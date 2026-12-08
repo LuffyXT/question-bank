@@ -24,6 +24,8 @@ const defaultFilters = {
   boardIds: [] as number[],
   organizationIds: [] as number[],
   contestIds: [] as number[],
+  roleIds: [] as number[],
+  difficultyIds: [] as number[],
   years: [] as number[],
   neverAnswered: false,
   previouslyWrong: false,
@@ -150,6 +152,8 @@ export function SimulationBuilder() {
             <CatalogMultiFilter label="Bancas" items={catalog?.boards||[]} selected={filters.boardIds} onChange={(ids)=>setFilters((current)=>({...current,boardIds:ids}))}/>
             <CatalogMultiFilter label="Órgãos" items={catalog?.organizations||[]} selected={filters.organizationIds} onChange={(ids)=>setFilters((current)=>({...current,organizationIds:ids}))}/>
             <CatalogMultiFilter label="Concursos" items={catalog?.contests||[]} selected={filters.contestIds} onChange={(ids)=>setFilters((current)=>({...current,contestIds:ids}))}/>
+            <CatalogMultiFilter label="Cargos" items={catalog?.roles||[]} selected={filters.roleIds} onChange={(ids)=>setFilters((current)=>({...current,roleIds:ids}))}/>
+            <CatalogMultiFilter label="Dificuldades" items={catalog?.difficulties||[]} selected={filters.difficultyIds} onChange={(ids)=>setFilters((current)=>({...current,difficultyIds:ids}))}/>
             <CatalogMultiFilter label="Anos" items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={filters.years} onChange={(ids)=>setFilters((current)=>({...current,years:ids}))}/>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">{[

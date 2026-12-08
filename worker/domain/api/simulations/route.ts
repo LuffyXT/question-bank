@@ -11,6 +11,8 @@ type SimulationFilters = {
   boardIds?: number[];
   organizationIds?: number[];
   contestIds?: number[];
+  roleIds?: number[];
+  difficultyIds?: number[];
   years?: number[];
   neverAnswered?: boolean;
   previouslyWrong?: boolean;
@@ -48,8 +50,9 @@ function eligibility(filters: SimulationFilters, allocation: Allocation, exclude
   } else if (filters.sourceMode === "official-external") {
     conditions.push("q.source_type IN ('Oficial', 'Material externo')");
   }
-  for(const [column,ids] of [["board_id",filters.boardIds],["organization_id",filters.organizationIds],["contest_id",filters.contestIds],["year",filters.years]] as const){
-    if(ids?.length){conditions.push(`q.${column} IN (${ids.map(()=>"?").join(",")})`);bindings.push(...ids);}
+  // Lista em JSON (um parâmetro por filtro): o D1 aceita no máximo 100 parâmetros por consulta.
+  for(const [column,ids] of [["board_id",filters.boardIds],["organization_id",filters.organizationIds],["contest_id",filters.contestIds],["role_id",filters.roleIds],["difficulty_id",filters.difficultyIds],["year",filters.years]] as const){
+    if(ids?.length){conditions.push(`q.${column} IN (SELECT value FROM json_each(?))`);bindings.push(JSON.stringify(ids));}
   }
   if (filters.neverAnswered) {
     conditions.push("NOT EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id)");
@@ -91,12 +94,14 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as SimulationRequest;
     const filters = (body.filters || {}) as SimulationFilters;
     const db = getD1();
-    for(const [key,kind] of [["boardIds","board"],["organizationIds","organization"],["contestIds","contest"],["years","year"]] as const){
+    for(const [key,kind] of [["boardIds","board"],["organizationIds","organization"],["contestIds","contest"],["roleIds","role"],["difficultyIds","difficulty"],["years","year"]] as const){
       const raw=filters[key];
       if(raw!==undefined){
         const ids=Array.isArray(raw)?selectedIds(raw.map(String)):null;
         if(!ids||kind==="year"&&ids.some((year)=>year<1000||year>9999))return NextResponse.json({error:"Seleção de filtros inválida."},{status:400});
-        if(kind!=="year")for(const id of ids)if(!await db.prepare("SELECT id FROM catalog_entities WHERE id=? AND kind=? AND active=1").bind(id,kind).first())return NextResponse.json({error:"Um filtro de catálogo está inativo ou não existe."},{status:400});
+        // Uma consulta por tipo de cadastro, não por ID (limite de consultas por invocação do D1).
+        if(kind!=="year"&&ids.length&&Number((await db.prepare("SELECT COUNT(*) AS n FROM catalog_entities WHERE kind=? AND active=1 AND id IN (SELECT value FROM json_each(?))").bind(kind,JSON.stringify(ids)).first<{n:number}>())?.n)!==ids.length)
+          return NextResponse.json({error:"Um filtro de catálogo está inativo ou não existe."},{status:400});
         filters[key]=ids;
       }
     }

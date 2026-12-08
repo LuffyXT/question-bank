@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after, afterEach } from "node:test";
 import { act } from "react";
-import { solverQuestion, longSolverQuestion, literalBase, literalStatement, literalComment } from "./fixtures/solver.ts";
+import { solverQuestion, longSolverQuestion, literalBase, literalStatement, literalComment, rolesCatalog } from "./fixtures/solver.ts";
 import { solverEnv, solverDocument as d, solverElement as el, mountSolver, closeSolver, checkLabel, clickText, answerOption, certainty, clickElement, keyElement, selectValue, setInput, readingPreferencesStore } from "./helpers/solver-dom.ts";
 
 afterEach(closeSolver); after(()=>solverEnv.cleanup());
@@ -189,4 +189,76 @@ test("Resolver: na lista contínua, excluir remove só o cartão e ajusta o tota
   assert.equal(d.querySelectorAll(".solver-question").length,2);assert.match(progressText(),/0 de 2 respondidas/);
   await clickElement(el('[aria-label="Excluir questão 402"]'));await clickText("Excluir permanentemente");assert.deepEqual(deletions(h),["/api/questions/402"]);
   assert.equal(d.querySelectorAll(".solver-question").length,1);assert.ok(el('[aria-label="Excluir questão 401"]'));assert.match(progressText(),/0 de 1 respondidas/);
+});
+
+const waitCount=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,360));});
+const choiceLabels=(root:Element)=>[...root.querySelectorAll("label")].map(x=>x.textContent?.trim());
+const questionLoads=(h:{requests:Array<{url:string}>})=>h.requests.filter(r=>r.url.startsWith("/api/questions?")&&!r.url.includes("count=1")&&!r.url.includes("session=1"));
+
+test("Resolver: busca de questões por enunciado, texto-base ou #ID vale para a contagem e para a sessão",async()=>{
+  const h=await mountSolver({query:"quantity=1"});
+  await setInput("#solver-question-search","  CONCORDANCIA  correta ");await waitCount();
+  assert.equal(query(h.counts().at(-1)!.url).get("q"),"CONCORDANCIA  correta");assert.match(text(),/2 questões disponíveis para a busca/);
+  await setInput("#solver-question-search","demonstracao #402");await waitCount();
+  assert.equal(query(h.counts().at(-1)!.url).get("q"),"demonstracao #402");assert.match(text(),/1 questão disponível para a busca/);
+  await clickText("Iniciar questões");
+  const session=h.requests.find(r=>r.url.includes("session=1"))!;assert.equal(query(session.url).get("q"),"demonstracao #402");
+  const load=questionLoads(h).at(-1)!;assert.equal(query(load.url).get("q"),"demonstracao #402");assert.equal(query(load.url).get("ids"),"402");
+  assert.ok(el('[aria-label="Editar questão 402"]'));
+});
+
+test("Resolver: a contagem espera a pausa na digitação, e busca sem resultado bloqueia o início até limpar",async()=>{
+  const h=await mountSolver();await waitCount();const before=h.counts().length;
+  await setInput("#solver-question-search","o");await setInput("#solver-question-search","ou");await setInput("#solver-question-search","inexistente");
+  assert.equal(h.counts().length,before,"nenhuma contagem a cada tecla");assert.match(text(),/Escolha os filtros para consultar a disponibilidade/);
+  await waitCount();const searched=h.counts().slice(before);assert.equal(searched.length,1);assert.equal(query(searched[0].url).get("q"),"inexistente");
+  assert.match(text(),/0 questões disponíveis para a busca/);assert.equal(el<HTMLButtonElement>(".solver-start-bar > button").disabled,true);
+  await keyElement(el("#solver-question-search"),"Escape");assert.equal(el<HTMLInputElement>("#solver-question-search").value,"");
+  await waitCount();assert.equal(query(h.counts().at(-1)!.url).has("q"),false);assert.match(text(),/20 questões disponíveis/);
+  await setInput("#solver-question-search","#401");await clickElement(el('[aria-label="Limpar busca de questões por enunciado, texto-base ou ID"]'));assert.equal(el<HTMLInputElement>("#solver-question-search").value,"");
+});
+
+test("Resolver: lista contínua carrega o lote com a busca de questões",async()=>{
+  const h=await mountSolver({query:"quantity=1"});await selectValue("Visualização","Lista contínua");
+  await setInput("#solver-question-search","#401");await waitCount();assert.match(text(),/1 questão disponível para a busca/);
+  await clickText("Iniciar questões");
+  const batch=questionLoads(h).find(r=>r.url.includes("batch=1"))!;assert.equal(query(batch.url).get("q"),"#401");
+  assert.ok(el('[aria-label="Editar questão 401"]'));assert.equal(d.querySelector('[aria-label="Editar questão 402"]'),null);
+});
+
+test("Resolver: filtros de disciplina, assunto, subassunto e catálogo buscam sem acento e mantêm os marcados",async()=>{
+  const h=await mountSolver();
+  await clickElement(el('input[name="study-disciplines"]:not(:checked)'));
+  await setInput('[aria-label="Buscar disciplinas"]',"LINGUA");assert.deepEqual(choiceLabels(el(".solver-discipline-list")),["Língua Portuguesa"]);
+  await checkLabel("Língua Portuguesa");
+  await setInput('[aria-label="Buscar disciplinas"]',"constitucional");assert.deepEqual(choiceLabels(el(".solver-discipline-list")),["Língua Portuguesa","Direito Constitucional"]);
+  await setInput('[aria-label="Buscar disciplinas"]',"xyz");assert.match(field("Disciplinas").textContent??"",/Nenhum resultado para “xyz”/);
+  await keyElement(el('[aria-label="Buscar disciplinas"]'),"Escape");assert.equal(el<HTMLInputElement>('[aria-label="Buscar disciplinas"]').value,"");
+  await setInput('[aria-label="Buscar assuntos"]',"REGENCIA");assert.deepEqual(choiceLabels(field("Assuntos (opcional)")),["Língua Portuguesa · Regência"]);
+  await setInput('[aria-label="Buscar assuntos"]',"portugues");assert.equal(choiceLabels(field("Assuntos (opcional)")).length,2,"assuntos também são encontrados pela disciplina");
+  await checkLabel("Língua Portuguesa · Regência");
+  await setInput('[aria-label="Buscar subassuntos"]',"transitivos");assert.deepEqual(choiceLabels(field("Subassuntos (opcional)")),["Verbos transitivos"]);
+  await checkLabel("Verbos transitivos");
+  await setInput('[data-catalog-filter="Órgãos"] input[type="search"]',"MINISTERIO publico");assert.deepEqual(choiceLabels(el('[data-catalog-filter="Órgãos"]')),["Ministério Público"]);
+  await checkLabel("Ministério Público");
+  await setInput('[data-catalog-filter="Órgãos"] input[type="search"]',"prefeitura");assert.deepEqual(choiceLabels(el('[data-catalog-filter="Órgãos"]')),["Ministério Público","Prefeitura Municipal"]);
+  const p=query(h.counts().at(-1)!.url);assert.equal(p.get("disciplineIds"),"1");assert.equal(p.get("topicIds"),"12");assert.equal(p.get("subtopicIds"),"121");assert.equal(p.get("organizationIds"),"6");
+});
+
+test("Resolver: Cargos e Dificuldades buscam sem acento e seguem para contagem, sessão, questão única e lista contínua",async()=>{
+  const h=await mountSolver({query:"quantity=1",catalog:rolesCatalog});
+  assert.match(el(".solver-optional summary").textContent??"",/cargos, dificuldades/);
+  await setInput('[data-catalog-filter="Cargos"] input[type="search"]',"TECNICO");assert.deepEqual(choiceLabels(el('[data-catalog-filter="Cargos"]')),["Técnico administrativo"]);
+  await checkLabel("Técnico administrativo");
+  await setInput('[data-catalog-filter="Dificuldades"] input[type="search"]',"dificil");assert.deepEqual(choiceLabels(el('[data-catalog-filter="Dificuldades"]')),["Difícil"]);
+  await checkLabel("Difícil");
+  let p=query(h.counts().at(-1)!.url);assert.equal(p.get("roleIds"),"9");assert.equal(p.get("difficultyIds"),"13");
+  assert.match(el(".solver-optional summary").textContent??"",/Com filtros selecionados/);
+  await clickText("Iniciar questões");
+  assert.equal(query(h.requests.find(r=>r.url.includes("session=1"))!.url).get("roleIds"),"9");
+  const single=questionLoads(h).at(-1)!;assert.equal(query(single.url).get("roleIds"),"9");assert.equal(query(single.url).get("difficultyIds"),"13");
+  const c=await mountSolver({query:"quantity=1",catalog:rolesCatalog});await selectValue("Visualização","Lista contínua");
+  await checkLabel("Analista Judiciário");await checkLabel("Média");await clickText("Limpar dificuldades");
+  p=query(c.counts().at(-1)!.url);assert.equal(p.get("roleIds"),"14");assert.equal(p.has("difficultyIds"),false);
+  await clickText("Iniciar questões");const batch=questionLoads(c).find(r=>r.url.includes("batch=1"))!;assert.equal(query(batch.url).get("roleIds"),"14");assert.equal(query(batch.url).has("difficultyIds"),false);
 });

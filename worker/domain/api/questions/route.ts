@@ -12,6 +12,10 @@ import {
 import type { QuestionOption } from "@/lib/types";
 import { balancedCounts, selectedIds } from "@/lib/study-selection";
 import { parseQuestionYear } from "@/lib/year";
+import { questionSearchCondition } from "@/lib/server/question-search";
+
+// Mesmos aliases de questionSelect: a busca usa q, t (assunto) e bt (texto-base).
+const QUESTION_FROM = "FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id LEFT JOIN base_texts bt ON bt.id=q.base_text_id";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +42,7 @@ export async function GET(request: NextRequest) {
     const db = getD1();
     const conditions: string[] = [];
     const bindings: Array<string | number> = [];
-    const search = clean(params.get("q"));
+    const search = questionSearchCondition(params.get("q"));
     const disciplineId = Number(params.get("disciplineId") || 0);
     const topicId = Number(params.get("topicId") || 0);
     const subtopicId = Number(params.get("subtopicId") || 0);
@@ -47,10 +51,13 @@ export async function GET(request: NextRequest) {
     const disciplineIds = multi ? idsFor("disciplineIds") : [];
     const topicIds = multi ? idsFor("topicIds") : [];
     const subtopicIds = multi ? idsFor("subtopicIds") : [];
-    const boardIds=idsFor("boardIds"), organizationIds=idsFor("organizationIds"), contestIds=idsFor("contestIds"), years=idsFor("years");
-    if(!boardIds||!organizationIds||!contestIds||!years||years.some((year)=>year<1000||year>9999))return NextResponse.json({error:"Filtros de catálogo inválidos."},{status:400});
-    for(const [kind,ids] of [["board",boardIds],["organization",organizationIds],["contest",contestIds]] as const){
-      for(const id of ids) if(!await db.prepare("SELECT id FROM catalog_entities WHERE id=? AND kind=? AND active=1").bind(id,kind).first())
+    const boardIds=idsFor("boardIds"), organizationIds=idsFor("organizationIds"), contestIds=idsFor("contestIds"), roleIds=idsFor("roleIds"), difficultyIds=idsFor("difficultyIds"), years=idsFor("years");
+    if(!boardIds||!organizationIds||!contestIds||!roleIds||!difficultyIds||!years||years.some((year)=>year<1000||year>9999))return NextResponse.json({error:"Filtros de catálogo inválidos."},{status:400});
+    const catalogFilters=[["board","board_id",boardIds],["organization","organization_id",organizationIds],["contest","contest_id",contestIds],["role","role_id",roleIds],["difficulty","difficulty_id",difficultyIds]] as const;
+    // Uma consulta por tipo de cadastro (não por ID): até 100 IDs em cada um dos cinco filtros caberiam
+    // mal no limite de consultas por invocação do D1.
+    for(const [kind,,ids] of catalogFilters){
+      if(ids.length && Number((await db.prepare("SELECT COUNT(*) AS n FROM catalog_entities WHERE kind=? AND active=1 AND id IN (SELECT value FROM json_each(?))").bind(kind,JSON.stringify(ids)).first<{n:number}>())?.n)!==ids.length)
         return NextResponse.json({error:"Um filtro de catálogo está inativo ou não existe."},{status:400});
     }
     if (!disciplineIds || !topicIds || !subtopicIds || (multi && (disciplineId || topicId || subtopicId)))
@@ -90,11 +97,9 @@ export async function GET(request: NextRequest) {
     const page = Math.max(Number(params.get("page") || 1), 1);
 
     if (search) {
-      conditions.push(
-        "(q.statement LIKE ? OR q.board LIKE ? OR q.role LIKE ? OR t.name LIKE ? OR COALESCE(q.comment, q.explanation, '') LIKE ?)",
-      );
-      const term = `%${search}%`;
-      bindings.push(term, term, term, term, term);
+      // Enunciado, texto-base (título e conteúdo), banca, cargo, assunto, comentário ou #ID.
+      conditions.push(search.sql);
+      bindings.push(...search.bindings);
     }
     if (disciplineId) {
       conditions.push("q.discipline_id = ?");
@@ -109,8 +114,9 @@ export async function GET(request: NextRequest) {
     }
     if (topicId) { conditions.push("q.topic_id = ?"); bindings.push(topicId); }
     if (subtopicId) { conditions.push("q.subtopic_id = ?"); bindings.push(subtopicId); }
-    for(const [column,ids] of [["board_id",boardIds],["organization_id",organizationIds],["contest_id",contestIds],["year",years]] as const){
-      if(ids.length){conditions.push(`q.${column} IN (${ids.map(()=>"?").join(",")})`);bindings.push(...ids);}
+    // Lista em JSON (um parâmetro por filtro): o D1 aceita no máximo 100 parâmetros por consulta.
+    for(const [column,ids] of [...catalogFilters.map(([,column,ids])=>[column,ids] as const),["year",years] as const]){
+      if(ids.length){conditions.push(`q.${column} IN (SELECT value FROM json_each(?))`);bindings.push(JSON.stringify(ids));}
     }
     if (status) {
       conditions.push("q.status = ?");
@@ -149,20 +155,20 @@ export async function GET(request: NextRequest) {
 
     const where = conditions.length ? ` WHERE ${conditions.join(" AND ")}` : "";
     if (params.get("count") === "1") {
-      const counted = await db.prepare(`SELECT COUNT(*) AS total FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id${where}`).bind(...bindings).first<{total:number}>();
+      const counted = await db.prepare(`SELECT COUNT(*) AS total ${QUESTION_FROM}${where}`).bind(...bindings).first<{total:number}>();
       return NextResponse.json({total:Number(counted?.total||0)});
     }
     if (params.get("session") === "1") {
       if (!multi || !random || includedIds.length || excludedIds.length) return NextResponse.json({error:"Sessão inválida."},{status:400});
       const requested = Number(params.get("quantity"));
-      const rows = await db.prepare(`SELECT q.discipline_id AS disciplineId,COUNT(*) AS available FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id${where} GROUP BY q.discipline_id ORDER BY q.discipline_id`).bind(...bindings).all<{disciplineId:number;available:number}>();
+      const rows = await db.prepare(`SELECT q.discipline_id AS disciplineId,COUNT(*) AS available ${QUESTION_FROM}${where} GROUP BY q.discipline_id ORDER BY q.discipline_id`).bind(...bindings).all<{disciplineId:number;available:number}>();
       const capacities = rows.results??[];
       const distribution = balancedCounts(capacities.map((row)=>Number(row.available)),requested);
       if (!distribution) return NextResponse.json({error:"Há menos questões disponíveis que a quantidade solicitada.",available:capacities.reduce((n,row)=>n+Number(row.available),0)},{status:409});
       const buckets: number[][] = [];
       for (let i=0;i<capacities.length;i++) {
         if (!distribution[i]) { buckets.push([]); continue; }
-        const sampled = await db.prepare(`SELECT q.id FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id${where} AND q.discipline_id=? ORDER BY RANDOM() LIMIT ?`).bind(...bindings,Number(capacities[i].disciplineId),distribution[i]).all<{id:number}>();
+        const sampled = await db.prepare(`SELECT q.id ${QUESTION_FROM}${where} AND q.discipline_id=? ORDER BY RANDOM() LIMIT ?`).bind(...bindings,Number(capacities[i].disciplineId),distribution[i]).all<{id:number}>();
         buckets.push((sampled.results??[]).map((row)=>Number(row.id)));
       }
       const ids:number[]=[];
@@ -204,7 +210,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ question: safeQuestion });
     }
 
-    const totalRow = await db.prepare(`SELECT COUNT(*) AS total FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id${where}`).bind(...bindings).first<{total:number}>();
+    const totalRow = await db.prepare(`SELECT COUNT(*) AS total ${QUESTION_FROM}${where}`).bind(...bindings).first<{total:number}>();
     return NextResponse.json({ questions, total:Number(totalRow?.total||0), page, pageSize });
   } catch (error) {
     console.error("questions_load_failed", error);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test,{after,afterEach} from 'node:test';
 import {act} from 'react';
 import {bankQuestion,longBankQuestion} from './fixtures/bank.ts';
+import {rolesCatalog} from './fixtures/solver.ts';
 import {literalBase,literalStatement,literalComment} from './fixtures/solver.ts';
 import {bankEnv,bankDocument as d,el,mountBank,closeBank,button,click,key,select,input,submit,check,rowSelect} from './helpers/bank-dom.ts';
 afterEach(closeBank);after(()=>bankEnv.cleanup());
@@ -120,4 +121,34 @@ test('Banco: anular em lote pede confirmação explicando o recálculo; cancelar
  assert.match(cancelled.confirmations.at(-1)!,/Anular 1 questão\(ões\).*sem gabarito.*Nenhuma tentativa será apagada/);assert.equal(mutations(cancelled).length,0);
  const h=await mountBank();await rowSelect(401);await rowSelect(402);await select('Ação em lote','Status: Anulada');await button('Aplicar somente às selecionadas');
  assert.deepEqual(mutations(h).map(r=>({url:r.url,method:r.init?.method,body:r.body})),[{url:'/api/questions/bulk',method:'PATCH',body:{ids:[401,402],action:'status',value:'Anulada'}}]);
+});
+
+test('Banco: busca por texto-base ou #ID vai ao servidor, Esc limpa e filtros de catálogo ignoram acentos',async()=>{
+ const h=await mountBank();assert.match(el<HTMLInputElement>('[aria-label="Pesquisar questões"]').placeholder,/texto-base.*#ID/);
+ await input('#12 demonstracao');await submit();assert.equal(params(h.lists().at(-1)!.url).get('q'),'#12 demonstracao');
+ await key(el('[aria-label="Pesquisar questões"]'),'Escape');assert.equal(el<HTMLInputElement>('[aria-label="Pesquisar questões"]').value,'');assert.equal(params(h.lists().at(-1)!.url).has('q'),false);
+ const filter=el('[data-catalog-filter="Disciplinas"]');(filter as HTMLDetailsElement).open=true;const search=el<HTMLInputElement>('[data-catalog-filter="Disciplinas"] input[type="search"]');
+ await act(async()=>{Object.getOwnPropertyDescriptor(bankEnv.window.HTMLInputElement.prototype,'value')!.set!.call(search,'LINGUA portugues');search.dispatchEvent(new bankEnv.window.Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,15));});
+ assert.deepEqual([...filter.querySelectorAll('label')].map(n=>n.textContent?.trim()),['Língua Portuguesa']);
+ await check('Língua Portuguesa');assert.match(params(h.lists().at(-1)!.url).getAll('disciplineIds').join(','),/\b1\b/);
+});
+
+const typeIn=async(selector:string,value:string)=>{const node=el<HTMLInputElement>(selector);await act(async()=>{Object.getOwnPropertyDescriptor(bankEnv.window.HTMLInputElement.prototype,'value')!.set!.call(node,value);node.dispatchEvent(new bankEnv.window.Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,15));});};
+const filterLabels=(label:string)=>[...el(`[data-catalog-filter="${label}"]`).querySelectorAll('label')].map(n=>n.textContent?.trim());
+
+test('Banco: filtros de Cargos e Dificuldades buscam sem acento, filtram, voltam à página 1, limpam e descartam cadastros removidos',async()=>{
+ const catalog=structuredClone(rolesCatalog);const h=await mountBank({catalog});
+ assert.deepEqual(filterLabels('Cargos'),['Técnico administrativo','Analista Judiciário']);
+ await typeIn('[data-catalog-filter="Cargos"] input[type="search"]','ANALISTA judiciario');assert.deepEqual(filterLabels('Cargos'),['Analista Judiciário']);
+ await check('Analista Judiciário');let p=params(h.lists().at(-1)!.url);assert.equal(p.get('roleIds'),'14');assert.equal(p.get('page'),'1');
+ await typeIn('[data-catalog-filter="Dificuldades"] input[type="search"]','dificil');assert.deepEqual(filterLabels('Dificuldades'),['Difícil']);
+ await typeIn('[data-catalog-filter="Dificuldades"] input[type="search"]','inexistente');assert.match(el('[data-catalog-filter="Dificuldades"]').textContent!,/Nenhum resultado para “inexistente”/);
+ await typeIn('[data-catalog-filter="Dificuldades"] input[type="search"]','DIFÍCIL');await check('Difícil');
+ p=params(h.lists().at(-1)!.url);assert.equal(p.get('roleIds'),'14');assert.equal(p.get('difficultyIds'),'13');
+ assert.match(el('.bank-applied-filters').textContent!,/Cargos: 1.*Dificuldades: 1/);
+ await typeIn('[data-catalog-filter="Cargos"] input[type="search"]','tecnico');assert.deepEqual(filterLabels('Cargos'),['Analista Judiciário','Técnico administrativo'],'o cargo marcado continua visível fora da busca');
+ catalog.roles=catalog.roles.filter(r=>r.id!==14);
+ await act(async()=>{bankEnv.window.dispatchEvent(new bankEnv.window.Event('bank-meta-changed'));await new Promise(r=>setTimeout(r,30));});
+ p=params(h.lists().at(-1)!.url);assert.equal(p.has('roleIds'),false,'cargo removido do catálogo sai do filtro');assert.equal(p.get('difficultyIds'),'13');
+ await button('Limpar filtros');p=params(h.lists().at(-1)!.url);assert.equal(p.has('difficultyIds'),false);assert.equal(p.has('roleIds'),false);
 });

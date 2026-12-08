@@ -39,3 +39,10 @@ export function filterBySearch<T>(items: readonly T[], query: string, fields: (i
   if (!terms.length) return [...items];
   return items.filter((item) => matchesSearch(searchHaystack(fields(item)), terms));
 }
+
+/** Como filterBySearch, mas os itens já marcados continuam na lista (primeiro), mesmo fora da busca. */
+export function filterKeepingSelected<T extends { id: number }>(items: readonly T[], query: string, fields: (item: T) => SearchField[], selected: readonly number[]) {
+  const found = filterBySearch(items, query, fields);
+  const kept = items.filter((item) => selected.includes(item.id) && !found.includes(item));
+  return { visible: [...kept, ...found], matches: found.length };
+}

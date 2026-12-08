@@ -397,6 +397,7 @@
 .solver-section-heading h2 { font-size: 1rem; line-height: 1.5; font-weight: 600; }
 .solver-section-heading p { margin-top: var(--space-1); color: var(--muted-foreground); font-size: var(--control-text-size); line-height: 1.6; }
 .solver-configuration { padding-block: var(--space-5); border-top: 1px solid var(--border); }
+.solver-question-search { display: grid; gap: var(--space-2); max-width: 42rem; margin-bottom: var(--space-5); }
 .solver-content-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-5); }
 .solver-content-grid fieldset { min-width: 0; }
 .solver-disciplines { grid-column: 1 / -1; }
