@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. All UI text, error messages, tests and docs are in **Brazilian Portuguese**; keep new user-facing strings in pt-BR.
+"Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Test names, code comments and docs stay in pt-BR. Every new user-facing string goes into both catalogs (see *Internationalization* below).
 
 It was exported from ChatGPT Sites and is being moved to the owner's own Cloudflare account (free plan), with Google OAuth instead of ChatGPT sign-in. `VARIAVEIS-E-DADOS.md` lists every secret, binding and resource. `README.md` (generic vinext starter) and `GUIA-HOSPEDAGEM.md` (written for the ChatGPT Sites export) are historical and partly out of date.
 
@@ -85,6 +85,14 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
 - **Deploy order:** deploy the API Worker before a Site version that depends on it. The Site's Service Binding only resolves once `banco-questoes-api-v2` exists. The D1 Free plan allows 50 queries per invocation, which is why bulk endpoints cap batch sizes (for example, 2 import candidates per request) and the UI splits larger selections (`lib/import-batch.ts`).
 - **Data:** the schema is in `db/schema.ts` (Drizzle) and the migrations in `drizzle/` (order in `meta/_journal.json`; applied with `wrangler d1 migrations apply`). Nothing is seeded: a fresh database has no disciplines, and the user creates them (form "Criar disciplina" or Configurações); `db/defaults.ts` only normalizes legacy names. Media binaries live in R2, with their metadata in D1.
 - **Frontend:** `app/*/page.tsx` pages are thin and render feature components from `components/` (each with its own `.css`). `components/ui/` holds shadcn primitives. Pure logic lives in `lib/*.ts` and shared types in `lib/types.ts`. Navigation is defined in `components/app-navigation.ts`, and the "Sair" form lives in the sidebar footer of `components/app-shell.tsx`. The design system is "P3 Tinta Azul" (`docs/design-system-p3-etapa1.md`), and the `*-design.test.ts` / `design-contrast.test.ts` tests assert on CSS tokens and contrast.
+
+## Internationalization
+
+- **Catalogs:** `lib/i18n/sections/*.ts` each export `en` and `ptBR: Widen<typeof en>`, so TypeScript requires pt-BR to have exactly the same keys as English. `lib/i18n/en.ts` and `pt-BR.ts` only combine the sections. Components read text through `useI18n()` (`components/i18n-provider.tsx`): `{ locale, t, setLocale, formatDate, formatDateTime, formatNumber, formatPercent }`. Dates and numbers use `en-US` or `pt-BR`.
+- **Locale choice:** the `locale` cookie (read in SSR by `lib/i18n/server-locale.ts` for `<html lang>`, metadata and the login page) and `localStorage["banco-locale"]` (synced across tabs through `StorageEvent`). Without either, the app uses English (`lib/i18n/default-locale.ts`). Users switch in Settings → Appearance or with the `EN / PT` toggle in the sidebar.
+- **Canonical values never change:** statuses, confidence, results and other values stored in D1 or sent to the API stay in Portuguese (`Ativa`, `Anulada`, `Seguro`, `ACERTO`…). Only the label shown changes, through `enumLabel`, `topicLabel` and `difficultyLabel` (`lib/i18n/labels.ts`). User content (question text, options, passages, names) is never translated.
+- **Server messages:** the Worker still writes messages in Portuguese. The proxy forwards the active locale in `x-locale`, and `worker/index.ts` runs JSON responses through `localizePayload` (`lib/i18n/server-messages.ts`), which translates known messages in message fields only. A new server message needs an entry there; `tests/i18n-server-messages.test.ts` fails otherwise. The login page and `/auth/*` use `lib/i18n/login.ts`.
+- **Tests:** `createUiLoader` pins the default locale to `pt-BR`, so legacy tests keep matching Portuguese text. i18n tests pass `{ locale: "native" }` (the real English default), or mount with `locale: "en"` in the DOM helpers.
 
 ## Testing conventions
 

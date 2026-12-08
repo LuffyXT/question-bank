@@ -1,3 +1,6 @@
+import { localeCookie, localeFromCookieHeader, resolveLocale, type Locale } from "../lib/i18n/config.ts";
+import { DEFAULT_LOCALE } from "../lib/i18n/default-locale.ts";
+import { loginMessages } from "../lib/i18n/login.ts";
 // Google OAuth 2.0 (Authorization Code + PKCE) and signed session cookies for
 // the Site Worker. Pure Web Crypto: no Cloudflare or Next imports, so the
 // module runs unchanged in the Worker and in node:test.
@@ -231,8 +234,13 @@ function loginPath(returnTo: string, error?: string): string {
   return `/auth/login${query ? `?${query}` : ""}`;
 }
 
-async function startGoogle(url: URL, env: AuthEnv, nowMs: number): Promise<Response> {
-  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503);
+/** Idioma salvo no cookie (inglês por padrão), para o login e as respostas de /auth/*. */
+export function requestLocale(request: Request): Locale {
+  return localeFromCookieHeader(request.headers.get("cookie")) ?? DEFAULT_LOCALE;
+}
+
+async function startGoogle(url: URL, env: AuthEnv, nowMs: number, locale: Locale = DEFAULT_LOCALE): Promise<Response> {
+  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [], locale);
   const returnTo = safeReturnTo(url.searchParams.get("return_to"));
   const state = randomToken();
   const verifier = randomToken(48);
@@ -256,7 +264,7 @@ async function startGoogle(url: URL, env: AuthEnv, nowMs: number): Promise<Respo
 async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Required<AuthDeps>): Promise<Response> {
   const names = cookieNames(url);
   const clearOauth = serializeCookie(names.oauth, "", 0, names.secure);
-  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [clearOauth]);
+  if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [clearOauth], requestLocale(request));
 
   const nowMs = deps.now();
   const stored = readCookie(request, names.oauth);
@@ -307,14 +315,15 @@ function sameOrigin(request: Request, url: URL): boolean {
 }
 
 async function logout(request: Request, url: URL): Promise<Response> {
-  if (request.method !== "POST") return new Response("Método não permitido.", { status: 405, headers: { allow: "POST" } });
-  if (!sameOrigin(request, url)) return new Response("Origem não permitida.", { status: 403 });
+  const text = loginMessages[requestLocale(request)];
+  if (request.method !== "POST") return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "POST" } });
+  if (!sameOrigin(request, url)) return new Response(text.originNotAllowed, { status: 403 });
   const names = cookieNames(url);
   return redirect("/auth/login?saiu=1", [serializeCookie(names.session, "", 0, names.secure)], 303);
 }
 
-async function devLogin(url: URL, env: AuthEnv, nowMs: number): Promise<Response> {
-  if (!mockAuthAllowed(url, env) || !sessionSecret(env)) return new Response("Não encontrado.", { status: 404 });
+async function devLogin(url: URL, env: AuthEnv, nowMs: number, locale: Locale = DEFAULT_LOCALE): Promise<Response> {
+  if (!mockAuthAllowed(url, env) || !sessionSecret(env)) return new Response(loginMessages[locale].notFound, { status: 404 });
   return redirect(safeReturnTo(url.searchParams.get("return_to")), [await createSessionCookie(url, env, LOCAL_DEV_EMAIL, nowMs)]);
 }
 
@@ -325,23 +334,29 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
   // Never store the global fetch as an object method: workerd throws
   // "TypeError: Illegal invocation" when fetch runs with a foreign `this`.
   const resolved = { fetch: deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)), now: deps.now ?? Date.now };
-  if (!transportAllowed(url)) return new Response("HTTPS obrigatório.", { status: 400 });
+  const locale = requestLocale(request);
+  const text = loginMessages[locale];
+  if (!transportAllowed(url)) return new Response(text.httpsRequired, { status: 400 });
   const isGet = request.method === "GET" || request.method === "HEAD";
   switch (url.pathname) {
-    case "/auth/login":
+    case "/auth/login": {
       if (!isGet) break;
       if (await sessionEmail(request, env, resolved.now())) return redirect(safeReturnTo(url.searchParams.get("return_to")));
-      return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined));
+      // ?lang=en|pt-BR troca o idioma do login e grava a preferência (mesmo cookie da aplicação).
+      const chosen = resolveLocale(url.searchParams.get("lang"));
+      const pageLocale = chosen ?? locale;
+      return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined), 200, chosen ? [localeCookie(chosen, url.protocol === "https:")] : [], pageLocale);
+    }
     case "/auth/google/start":
-      return isGet ? startGoogle(url, env, resolved.now()) : new Response("Método não permitido.", { status: 405, headers: { allow: "GET" } });
+      return isGet ? startGoogle(url, env, resolved.now(), locale) : new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
     case "/auth/google/callback":
-      return isGet ? finishGoogle(request, url, env, resolved) : new Response("Método não permitido.", { status: 405, headers: { allow: "GET" } });
+      return isGet ? finishGoogle(request, url, env, resolved) : new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
     case "/auth/logout":
       return logout(request, url);
     case "/auth/dev-login":
-      return isGet ? devLogin(url, env, resolved.now()) : new Response("Não encontrado.", { status: 404 });
+      return isGet ? devLogin(url, env, resolved.now(), locale) : new Response(text.notFound, { status: 404 });
   }
-  return new Response("Não encontrado.", { status: 404 });
+  return new Response(text.notFound, { status: 404 });
 }
 
 /** Removes identity headers a browser might send, so only the gate can set them. */
@@ -365,7 +380,7 @@ export async function gateRequest(request: Request, env: AuthEnv, next: (request
   const email = await sessionEmail(request, env, (deps.now ?? Date.now)());
   if (!email) {
     if (url.pathname.startsWith("/api/") || (request.method !== "GET" && request.method !== "HEAD")) {
-      return Response.json({ error: "Sessão expirada. Entre novamente." }, { status: 401, headers: { "cache-control": "private, no-store" } });
+      return Response.json({ error: loginMessages[requestLocale(request)].sessionExpired }, { status: 401, headers: { "cache-control": "private, no-store" } });
     }
     return redirect(loginPath(safeReturnTo(`${url.pathname}${url.search}`)));
   }
@@ -376,34 +391,30 @@ export async function gateRequest(request: Request, env: AuthEnv, next: (request
 
 // -------------------------------------------------------------- login page
 
-const MESSAGES: Record<string, string> = {
-  negado: "Esta conta Google não tem acesso a este banco de questões.",
-  falhou: "Não foi possível concluir o login com o Google. Tente novamente.",
-  expirou: "O pedido de login expirou ou é inválido. Tente novamente.",
-  cancelado: "O login com o Google foi cancelado.",
-  config: "O login ainda não está configurado neste ambiente.",
-  saiu: "Você saiu da sua conta.",
-};
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 }
 
-export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, cookies: string[] = []): Response {
+export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, cookies: string[] = [], locale: Locale = DEFAULT_LOCALE): Response {
+  const text = loginMessages[locale];
   const returnTo = safeReturnTo(url.searchParams.get("return_to"));
   const query = returnTo === "/" ? "" : `?return_to=${encodeURIComponent(returnTo)}`;
-  const message = error ? MESSAGES[error] : undefined;
+  const message = error && Object.hasOwn(text.errors, error) ? text.errors[error as keyof typeof text.errors] : undefined;
+  const other: Locale = locale === "en" ? "pt-BR" : "en";
+  const switchParams = new URLSearchParams({ lang: other });
+  if (returnTo !== "/") switchParams.set("return_to", returnTo);
   const isNotice = error === "saiu";
   const devLink = mockAuthAllowed(url, env)
-    ? `<a class="secondary" href="/auth/dev-login${query}">Entrar com conta local de teste</a><p class="hint">Disponível só em localhost.</p>`
+    ? `<a class="secondary" href="/auth/dev-login${query}">${escapeHtml(text.localAccount)}</a><p class="hint">${escapeHtml(text.localOnly)}</p>`
     : "";
   const html = `<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Entrar · Banco de Questões</title>
+<title>${escapeHtml(text.title)} · ${escapeHtml(text.appName)}</title>
 <link rel="icon" href="/favicon.svg">
 <style>
 :root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--text:#1d2633;--muted:#5a6578;--brand:#345b88;--brand-text:#fff;--line:#d5dbe5;--error-bg:#fbeaec;--error:#8f2433;--notice-bg:#e8eef7}
@@ -415,16 +426,18 @@ a{display:flex;align-items:center;justify-content:center;min-height:44px;border-
 a.primary{background:var(--brand);color:var(--brand-text)}a.secondary{margin-top:12px;border:1px solid var(--line);color:var(--text)}
 a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
 .alert.error{background:var(--error-bg);color:var(--error)}.alert.notice{background:var(--notice-bg);color:var(--text)}.hint{margin:6px 0 0;font-size:13px;text-align:center}
+a.language{margin:16px auto 0;min-height:44px;width:max-content;font-weight:500;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
 <main>
 <div class="mark" aria-hidden="true">bq</div>
-<h1>Banco de Questões</h1>
-<p>Entre com a sua conta Google para continuar.</p>
+<h1>${escapeHtml(text.appName)}</h1>
+<p>${escapeHtml(text.intro)}</p>
 ${message ? `<div class="alert ${isNotice ? "notice" : "error"}" role="${isNotice ? "status" : "alert"}">${escapeHtml(message)}</div>` : ""}
-<a class="primary" href="/auth/google/start${query}">Entrar com Google</a>
+<a class="primary" href="/auth/google/start${query}">${escapeHtml(text.google)}</a>
 ${devLink}
+<a class="language" href="/auth/login?${escapeHtml(switchParams.toString())}" lang="${other}" hreflang="${other}" aria-label="${escapeHtml(text.switchLanguageLabel)}">${escapeHtml(text.switchLanguage)}</a>
 </main>
 </body>
 </html>`;

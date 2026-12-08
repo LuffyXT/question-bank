@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { keepEscapeForSearch } from "@/components/filter-search-input";
 import { SearchableSelect } from "@/components/searchable-select";
+import { useI18n } from "@/components/i18n-provider";
 import type { ManagedEntity } from "@/lib/types";
 
 export type EntityEditPayload = { kind: string; id: number; action: "update"; name: string; active: boolean; sortOrder: number; parentId?: number };
@@ -29,6 +30,8 @@ type Props = {
  * para Assuntos e Subassuntos, o pai. O componente é remontado a cada abertura (key no pai).
  */
 export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSave }: Props) {
+  const { t } = useI18n();
+  const E = t.entityEdit;
   const hierarchical = entity.kind === "topic" || entity.kind === "subtopic";
   const topicOf = (topicId: number | null | undefined) => entities.find((entry) => entry.kind === "topic" && entry.id === topicId);
   const initialDiscipline = entity.kind === "topic" ? String(entity.parentId ?? "") : entity.kind === "subtopic" ? String(topicOf(entity.parentId)?.parentId ?? "") : "";
@@ -49,7 +52,7 @@ export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSa
   const validName = name.trim().length >= 2;
   const changed = name.trim() !== entity.name || active !== Boolean(entity.active) || order !== Number(entity.sortOrder ?? 0) || parentChanged;
   const canSave = !busy && validName && validOrder && (!hierarchical || !!parentId) && changed;
-  const kindLabel = entity.kind === "topic" ? "assunto" : entity.kind === "subtopic" ? "subassunto" : "cadastro";
+  const kindLabel = entity.kind === "topic" ? E.kindTopic : entity.kind === "subtopic" ? E.kindSubtopic : E.kindEntry;
 
   function submit() {
     if (!canSave) return;
@@ -59,20 +62,20 @@ export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSa
   return <AlertDialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
     <AlertDialogContent data-settings-dialog="" onEscapeKeyDown={keepEscapeForSearch}>
       <AlertDialogHeader>
-        <AlertDialogTitle>Editar “{entity.name}”</AlertDialogTitle>
-        <AlertDialogDescription>As alterações são aplicadas ao acervo de uma só vez, após a confirmação do servidor.</AlertDialogDescription>
+        <AlertDialogTitle>{E.title(entity.name)}</AlertDialogTitle>
+        <AlertDialogDescription>{E.description}</AlertDialogDescription>
       </AlertDialogHeader>
       <form className="settings-edit-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <div><Label htmlFor="settings-edit-name">Nome</Label><Input id="settings-edit-name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy} autoFocus aria-invalid={!validName} />{!validName ? <p className="settings-edit-hint">Use pelo menos 2 caracteres.</p> : null}</div>
-        {entity.kind === "topic" || entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-discipline">Disciplina</Label><SearchableSelect id="settings-edit-discipline" label="disciplina" value={disciplineId} items={disciplines} placeholder="Selecione a disciplina" disabled={busy} itemLabel={(entry) => `${entry.name}${entry.active ? "" : " (inativa)"}`} triggerProps={{ "aria-label": `Disciplina do ${kindLabel}` }} contentProps={{ "data-settings-select": "" }} onChange={(value) => { setDisciplineId(value); setTopicId(""); }} /></div> : null}
-        {entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-topic">Assunto</Label><SearchableSelect key={`topic-${disciplineId}`} id="settings-edit-topic" label="assunto" value={topicId} items={topics} placeholder="Selecione o assunto" disabled={busy || !disciplineId} itemLabel={(entry) => `${entry.name}${entry.active ? "" : " (inativo)"}`} triggerProps={{ "aria-label": "Assunto do subassunto" }} contentProps={{ "data-settings-select": "" }} onChange={setTopicId} />{disciplineId && !topics.length ? <p className="settings-edit-hint">Esta disciplina não tem assuntos ativos.</p> : null}</div> : null}
-        <div><Label htmlFor="settings-edit-status">Status</Label><Select value={active ? "active" : "inactive"} onValueChange={(value) => setActive(value === "active")} disabled={busy}><SelectTrigger id="settings-edit-status" aria-label="Status do cadastro"><SelectValue /></SelectTrigger><SelectContent data-settings-select=""><SelectItem value="active">Ativa</SelectItem><SelectItem value="inactive">Inativa</SelectItem></SelectContent></Select></div>
-        <div><Label htmlFor="settings-edit-order">Ordem de exibição</Label><Input id="settings-edit-order" type="number" inputMode="numeric" min={0} max={MAX_SORT_ORDER} step={1} value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} disabled={busy} aria-invalid={!validOrder} /><p className="settings-edit-hint">{validOrder ? "Menores aparecem primeiro; empates seguem a ordem alfabética." : `Informe um número inteiro entre 0 e ${MAX_SORT_ORDER}.`}</p></div>
+        <div><Label htmlFor="settings-edit-name">{E.name}</Label><Input id="settings-edit-name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy} autoFocus aria-invalid={!validName} />{!validName ? <p className="settings-edit-hint">{E.nameHint}</p> : null}</div>
+        {entity.kind === "topic" || entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-discipline">{E.subject}</Label><SearchableSelect id="settings-edit-discipline" label={t.catalog.subjectNoun} value={disciplineId} items={disciplines} placeholder={E.selectSubject} disabled={busy} itemLabel={(entry) => `${entry.name}${entry.active ? "" : E.inactiveSubject}`} triggerProps={{ "aria-label": E.subjectOf(kindLabel) }} contentProps={{ "data-settings-select": "" }} onChange={(value) => { setDisciplineId(value); setTopicId(""); }} /></div> : null}
+        {entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-topic">{E.topic}</Label><SearchableSelect key={`topic-${disciplineId}`} id="settings-edit-topic" label={t.catalog.topicNoun} value={topicId} items={topics} placeholder={E.selectTopic} disabled={busy || !disciplineId} itemLabel={(entry) => `${entry.name}${entry.active ? "" : E.inactiveTopic}`} triggerProps={{ "aria-label": E.subtopicTopic }} contentProps={{ "data-settings-select": "" }} onChange={setTopicId} />{disciplineId && !topics.length ? <p className="settings-edit-hint">{E.noActiveTopics}</p> : null}</div> : null}
+        <div><Label htmlFor="settings-edit-status">{E.status}</Label><Select value={active ? "active" : "inactive"} onValueChange={(value) => setActive(value === "active")} disabled={busy}><SelectTrigger id="settings-edit-status" aria-label={E.statusLabel}><SelectValue /></SelectTrigger><SelectContent data-settings-select=""><SelectItem value="active">{E.active}</SelectItem><SelectItem value="inactive">{E.inactive}</SelectItem></SelectContent></Select></div>
+        <div><Label htmlFor="settings-edit-order">{E.order}</Label><Input id="settings-edit-order" type="number" inputMode="numeric" min={0} max={MAX_SORT_ORDER} step={1} value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} disabled={busy} aria-invalid={!validOrder} /><p className="settings-edit-hint">{validOrder ? E.orderHint : E.orderInvalid(MAX_SORT_ORDER)}</p></div>
         {parentChanged && parentId ? <p className="settings-delete-warning" role="note">{entity.kind === "topic"
-          ? `Ao mover este assunto para outra disciplina, as questões dele, seus subassuntos e as candidatas de importação vinculadas passam para a nova disciplina, juntos e de uma só vez (${entity.relatedCount} vínculo(s)). Nenhuma questão será apagada.`
-          : `Ao mover este subassunto para outro assunto, as questões e candidatas dele passam a usar o novo assunto e a disciplina correspondente, juntos e de uma só vez (${entity.relatedCount} vínculo(s)). Nenhuma questão será apagada.`}</p> : null}
+          ? E.moveTopic(entity.relatedCount)
+          : E.moveSubtopic(entity.relatedCount)}</p> : null}
         {error ? <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert> : null}
-        <AlertDialogFooter className="flex-wrap"><AlertDialogCancel type="button" disabled={busy}>Cancelar</AlertDialogCancel><Button type="submit" disabled={!canSave}>{busy ? "Salvando…" : "Salvar alterações"}</Button></AlertDialogFooter>
+        <AlertDialogFooter className="flex-wrap"><AlertDialogCancel type="button" disabled={busy}>{E.cancel}</AlertDialogCancel><Button type="submit" disabled={!canSave}>{busy ? E.saving : E.save}</Button></AlertDialogFooter>
       </form>
     </AlertDialogContent>
   </AlertDialog>;

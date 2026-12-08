@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { ShieldCheck, Target } from "lucide-react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { PageHeading } from "@/components/page-heading";
+import { enumLabel, topicLabel } from "@/lib/i18n/labels";
+import { useI18n } from "@/components/i18n-provider";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +21,8 @@ import type { StatisticsData, TopicPerformance } from "@/lib/types";
 const sourceTypes = ["Todas", "Oficial", "Material externo", "Manual", "Gerada por IA"];
 
 export function StatisticsDashboard() {
+  const { t, formatPercent } = useI18n();
+  const S = t.stats;
   const [period, setPeriod] = useState("30d");
   const [sourceType, setSourceType] = useState("Todas");
   const [from, setFrom] = useState("");
@@ -41,63 +45,63 @@ export function StatisticsDashboard() {
         if (!response.ok) throw new Error(payload.error);
         setData(payload);
       } catch (reason) {
-        if ((reason as Error).name !== "AbortError") setError(reason instanceof Error ? reason.message : "Estatísticas indisponíveis.");
+        if ((reason as Error).name !== "AbortError") setError(reason instanceof Error ? reason.message : S.unavailable);
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
     void load();
     return () => controller.abort();
-  }, [period, sourceType, from, to]);
+  }, [period, sourceType, from, to, S]);
 
   return (
     <div data-statistics="">
-      <PageHeading eyebrow="Desempenho" title="Estatísticas" description="Consulte os resultados das tentativas corrigíveis no período e na origem selecionados." />
+      <PageHeading eyebrow={S.eyebrow} title={S.title} description={S.description} />
       <section className="statistics-filters" aria-labelledby="statistics-filters-title">
-        <header className="statistics-heading"><h2 id="statistics-filters-title">Recorte de análise</h2><p>Questões anuladas ou sem gabarito e tentativas sem correção não entram nos indicadores.</p></header>
+        <header className="statistics-heading"><h2 id="statistics-filters-title">{S.filters}</h2><p>{S.filtersHint}</p></header>
         <div className="statistics-filter-controls">
-          <div><Label htmlFor="statistics-period">Período</Label><Select value={period} onValueChange={setPeriod}><SelectTrigger id="statistics-period" aria-label="Período"><SelectValue /></SelectTrigger><SelectContent data-statistics-select=""><SelectItem value="today">Hoje</SelectItem><SelectItem value="7d">7 dias</SelectItem><SelectItem value="30d">30 dias</SelectItem><SelectItem value="all">Geral</SelectItem><SelectItem value="custom">Personalizado</SelectItem></SelectContent></Select></div>
-          <div><Label htmlFor="statistics-source">Origem atual da questão</Label><Select value={sourceType} onValueChange={setSourceType}><SelectTrigger id="statistics-source" aria-label="Origem"><SelectValue /></SelectTrigger><SelectContent data-statistics-select="">{sourceTypes.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>
-          {period === "custom" ? <><div><Label htmlFor="statistics-from">De</Label><Input id="statistics-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></div><div><Label htmlFor="statistics-to">Até</Label><Input id="statistics-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></div></> : null}
+          <div><Label htmlFor="statistics-period">{S.period}</Label><Select value={period} onValueChange={setPeriod}><SelectTrigger id="statistics-period" aria-label={S.period}><SelectValue /></SelectTrigger><SelectContent data-statistics-select=""><SelectItem value="today">{S.today}</SelectItem><SelectItem value="7d">{S.days7}</SelectItem><SelectItem value="30d">{S.days30}</SelectItem><SelectItem value="all">{S.all}</SelectItem><SelectItem value="custom">{S.custom}</SelectItem></SelectContent></Select></div>
+          <div><Label htmlFor="statistics-source">{S.source}</Label><Select value={sourceType} onValueChange={setSourceType}><SelectTrigger id="statistics-source" aria-label={S.sourceLabel}><SelectValue /></SelectTrigger><SelectContent data-statistics-select="">{sourceTypes.map((item) => <SelectItem key={item} value={item}>{item === "Todas" ? S.allSources : enumLabel(t, "sourceType", item)}</SelectItem>)}</SelectContent></Select></div>
+          {period === "custom" ? <><div><Label htmlFor="statistics-from">{S.from}</Label><Input id="statistics-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></div><div><Label htmlFor="statistics-to">{S.to}</Label><Input id="statistics-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></div></> : null}
         </div>
       </section>
 
       <div className="statistics-content" aria-busy={loading}>
-      {error ? <div className="statistics-error" role="alert"><h2>Cálculo indisponível</h2><p>{error}</p></div> : loading || !data ? <div className="statistics-loading"><p role="status">Calculando estatísticas…</p><div>{[0,1,2,3].map((item) => <Skeleton key={item} className="statistics-skeleton" aria-hidden="true" />)}</div></div> : (
+      {error ? <div className="statistics-error" role="alert"><h2>{S.errorTitle}</h2><p>{error}</p></div> : loading || !data ? <div className="statistics-loading"><p role="status">{S.loading}</p><div>{[0,1,2,3].map((item) => <Skeleton key={item} className="statistics-skeleton" aria-hidden="true" />)}</div></div> : (
         <>
           <section className="statistics-overview" aria-labelledby="statistics-overview-title">
-            <header className="statistics-heading"><h2 id="statistics-overview-title">Visão geral</h2><p>Cada tentativa elegível é considerada, inclusive respostas em branco. Repetições da mesma questão contam separadamente.</p></header>
+            <header className="statistics-heading"><h2 id="statistics-overview-title">{S.overview}</h2><p>{S.overviewHint}</p></header>
             <dl className="statistics-metrics">
-              <Metric label="Respostas consideradas" value={data.summary.considered} detail={`${data.summary.correct} acertos · ${data.summary.errors} erros · ${data.summary.blanks} brancos`} />
-              <Metric label="Percentual bruto" value={`${data.summary.grossPercent}%`} detail="Acertos / respostas válidas, incluindo brancos no denominador" />
-              <Metric label="Domínio" value={`${data.summary.masteryPercent}%`} detail="Seguro 1,00 · dúvida 0,60 · chute 0,25" accent />
-              <Metric label="Acertos seguros" value={data.summary.safeCorrect} detail={`${data.summary.doubts} dúvidas · ${data.summary.guesses} chutes`} />
+              <Metric label={S.considered} value={data.summary.considered} detail={S.consideredDetail(data.summary.correct, data.summary.errors, data.summary.blanks)} />
+              <Metric label={S.gross} value={formatPercent(data.summary.grossPercent)} detail={S.grossDetail} />
+              <Metric label={S.mastery} value={formatPercent(data.summary.masteryPercent)} detail={S.masteryDetail} accent />
+              <Metric label={S.confident} value={data.summary.safeCorrect} detail={S.confidentDetail(data.summary.doubts, data.summary.guesses)} />
             </dl>
-            <p className="statistics-note">Dúvidas e chutes incluem tentativas certas e erradas. No domínio, os pesos se aplicam aos acertos; erros e brancos têm peso zero. Ambos os percentuais usam o total de respostas consideradas.</p>
-            {data.summary.considered===0?<p className="statistics-no-basis" role="status">Nenhuma tentativa considerada neste recorte. Os percentuais 0% são a convenção da API quando não há base de cálculo; não representam uma taxa observada.</p>:null}
+            <p className="statistics-note">{S.note}</p>
+            {data.summary.considered===0?<p className="statistics-no-basis" role="status">{S.noBasis}</p>:null}
           </section>
 
           <div className="statistics-analysis">
             <section className="statistics-timeline" aria-labelledby="statistics-timeline-title">
-              <header className="statistics-heading"><h2 id="statistics-timeline-title">Evolução temporal</h2><p id="statistics-timeline-description">Percentuais de 0 a 100% por dia, no horário de Brasília. Somente dias com tentativas válidas são exibidos; as linhas ligam observações e não representam valores nos dias ausentes.</p></header>
+              <header className="statistics-heading"><h2 id="statistics-timeline-title">{S.timeline}</h2><p id="statistics-timeline-description">{S.timelineHint}</p></header>
               {data.timeline.length ? <>
-                <div className="statistics-chart-description"><span>Bruto · linha contínua</span><span>Domínio · linha tracejada</span></div>
-                <ChartContainer aria-label="Evolução de percentual bruto e domínio" aria-describedby="statistics-timeline-description" className="statistics-chart h-[300px] w-full aspect-auto" config={{ grossPercent: { label: "Bruto", color: "var(--chart-1)" }, masteryPercent: { label: "Domínio", color: "var(--chart-2)" } }}>
+                <div className="statistics-chart-description"><span>{S.grossLine}</span><span>{S.masteryLine}</span></div>
+                <ChartContainer aria-label={S.chartLabel} aria-describedby="statistics-timeline-description" className="statistics-chart h-[300px] w-full aspect-auto" config={{ grossPercent: { label: S.grossShort, color: "var(--chart-1)" }, masteryPercent: { label: S.masteryShort, color: "var(--chart-2)" } }}>
                   <LineChart accessibilityLayer data={data.timeline} margin={{ left: 0, right: 18, top: 8, bottom: 0 }}><CartesianGrid vertical={false} /><XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} /><YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={34} /><ChartTooltip content={<ChartTooltipContent />} /><ChartLegend content={<ChartLegendContent />} /><Line isAnimationActive={false} type="monotone" dataKey="grossPercent" stroke="var(--color-grossPercent)" strokeWidth={2.5} dot={false} /><Line isAnimationActive={false} type="monotone" dataKey="masteryPercent" strokeDasharray="5 4" stroke="var(--color-masteryPercent)" strokeWidth={2.5} dot={false} /></LineChart>
                 </ChartContainer>
-                <details className="statistics-timeline-values"><summary>Consultar valores por dia</summary><table><caption>Valores exatos das observações, sem preenchimento de dias ausentes</caption><thead><tr><th scope="col">Dia</th><th scope="col">Consideradas</th><th scope="col">Bruto</th><th scope="col">Domínio</th></tr></thead><tbody>{data.timeline.map((day)=><tr key={day.date}><th scope="row">{day.date}</th><td data-label="Consideradas">{day.considered}</td><td data-label="Bruto">{day.grossPercent}%</td><td data-label="Domínio">{day.masteryPercent}%</td></tr>)}</tbody></table></details>
+                <details className="statistics-timeline-values"><summary>{S.perDay}</summary><table><caption>{S.perDayCaption}</caption><thead><tr><th scope="col">{S.day}</th><th scope="col">{S.countedShort}</th><th scope="col">{S.grossShort}</th><th scope="col">{S.masteryShort}</th></tr></thead><tbody>{data.timeline.map((day)=><tr key={day.date}><th scope="row">{day.date}</th><td data-label={S.countedShort}>{day.considered}</td><td data-label={S.grossShort}>{formatPercent(day.grossPercent)}</td><td data-label={S.masteryShort}>{formatPercent(day.masteryPercent)}</td></tr>)}</tbody></table></details>
               </> : <EmptyStats />}
             </section>
             <section className="statistics-insights" aria-labelledby="statistics-insights-title">
-              <header className="statistics-heading"><h2 id="statistics-insights-title">Assuntos em foco</h2><p>Seleções fornecidas pelo sistema, conforme a classificação atual das questões.</p></header>
-              <div><InsightCard icon={ShieldCheck} title="Assunto mais forte" item={data.strongestTopic} empty="É preciso ter ao menos 5 respostas no mesmo assunto." />
-              <InsightCard icon={Target} title="Assunto para revisar" item={data.reviewTopic} empty="Nenhum assunto com respostas consideradas neste recorte." review /></div>
+              <header className="statistics-heading"><h2 id="statistics-insights-title">{S.insights}</h2><p>{S.insightsHint}</p></header>
+              <div><InsightCard icon={ShieldCheck} title={S.strongest} item={data.strongestTopic} empty={S.strongestEmpty} />
+              <InsightCard icon={Target} title={S.review} item={data.reviewTopic} empty={S.reviewEmpty} review /></div>
             </section>
           </div>
 
           <section className="statistics-detail" aria-labelledby="statistics-detail-title">
-            <header className="statistics-heading"><h2 id="statistics-detail-title">Desempenho detalhado</h2><p id="statistics-current-classification">Disciplina, assunto e subassunto correspondem à classificação atual da questão, sem snapshot da data da tentativa. A origem também é a atual.</p><p>Bruto e domínio usam as respostas consideradas de cada linha. Brancos entram no denominador; dúvidas e chutes incluem acertos e erros.</p></header>
-            <Tabs defaultValue="discipline"><TabsList aria-label="Agrupar desempenho por classificação atual"><TabsTrigger value="discipline">Disciplina</TabsTrigger><TabsTrigger value="topic">Assunto</TabsTrigger><TabsTrigger value="subtopic">Subassunto</TabsTrigger></TabsList><TabsContent value="discipline"><PerformanceTable rows={data.byDiscipline} /></TabsContent><TabsContent value="topic"><PerformanceTable rows={data.byTopic} /></TabsContent><TabsContent value="subtopic"><PerformanceTable rows={data.bySubtopic} /></TabsContent></Tabs>
+            <header className="statistics-heading"><h2 id="statistics-detail-title">{S.detail}</h2><p id="statistics-current-classification">{S.detailHint}</p><p>{S.detailHint2}</p></header>
+            <Tabs defaultValue="discipline"><TabsList aria-label={S.groupBy}><TabsTrigger value="discipline">{S.subject}</TabsTrigger><TabsTrigger value="topic">{S.topic}</TabsTrigger><TabsTrigger value="subtopic">{S.subtopic}</TabsTrigger></TabsList><TabsContent value="discipline"><PerformanceTable rows={data.byDiscipline} /></TabsContent><TabsContent value="topic"><PerformanceTable rows={data.byTopic} /></TabsContent><TabsContent value="subtopic"><PerformanceTable rows={data.bySubtopic} /></TabsContent></Tabs>
           </section>
         </>
       )}
@@ -111,12 +115,15 @@ function Metric({ label, value, detail, accent = false }: { label: string; value
 }
 
 function InsightCard({ icon: Icon, title, item, empty, review = false }: { icon: typeof ShieldCheck; title: string; item?: TopicPerformance | null; empty: string; review?: boolean }) {
-  return <article className="statistics-insight"><h3><Icon aria-hidden="true" />{title}</h3>{item ? <><p className="statistics-insight-name">{item.topicName}</p><p className="statistics-insight-discipline">{item.disciplineName}</p><div className="statistics-insight-values"><strong className={review ? "text-[var(--warning)]" : "text-[var(--success)]"}>{item.masteryPercent}% domínio</strong><span>{item.considered} respostas</span></div></> : <p className="statistics-insight-empty">{empty}</p>}</article>;
+  const { t, formatPercent } = useI18n();
+  return <article className="statistics-insight"><h3><Icon aria-hidden="true" />{title}</h3>{item ? <><p className="statistics-insight-name">{topicLabel(t, item.topicName)}</p><p className="statistics-insight-discipline">{item.disciplineName}</p><div className="statistics-insight-values"><strong className={review ? "text-[var(--warning)]" : "text-[var(--success)]"}>{t.stats.masteryValue(formatPercent(item.masteryPercent))}</strong><span>{t.stats.answers(item.considered)}</span></div></> : <p className="statistics-insight-empty">{empty}</p>}</article>;
 }
 
 function PerformanceTable({ rows }: { rows: TopicPerformance[] }) {
+  const { t, formatPercent } = useI18n();
+  const S = t.stats;
   if (!rows.length) return <EmptyStats />;
-  return <div className="statistics-performance overflow-x-auto"><Table className="responsive-table [--table-min-width:62rem]" aria-describedby="statistics-current-classification"><caption>Resultados por classificação atual — percentuais e contagens do recorte</caption><TableHeader><TableRow><TableHead scope="col">Recorte</TableHead><TableHead scope="col">Respondidas</TableHead><TableHead scope="col">Acertos</TableHead><TableHead scope="col">Erros</TableHead><TableHead scope="col">Dúvidas</TableHead><TableHead scope="col">Chutes</TableHead><TableHead scope="col">Bruto</TableHead><TableHead scope="col">Domínio</TableHead></TableRow></TableHeader><TableBody>{rows.map((row, index) => <TableRow key={`${row.disciplineId}-${row.topicId}-${row.subtopic}-${index}`}><TableCell data-label="Recorte"><p className="statistics-group-name">{row.subtopic || row.topicName}</p><p className="statistics-group-context">{row.disciplineName}{row.subtopic ? ` · ${row.topicName}` : ""}</p></TableCell><TableCell data-label="Respondidas">{row.considered}</TableCell><TableCell data-label="Acertos">{row.correct}</TableCell><TableCell data-label="Erros">{row.errors}</TableCell><TableCell data-label="Dúvidas">{row.doubts}</TableCell><TableCell data-label="Chutes">{row.guesses}</TableCell><TableCell data-label="Bruto">{row.grossPercent}%</TableCell><TableCell data-label="Domínio"><div className="statistics-mastery"><Progress value={row.masteryPercent} aria-label="Domínio do recorte" /><strong>{row.masteryPercent}%</strong></div></TableCell></TableRow>)}</TableBody></Table></div>;
+  return <div className="statistics-performance overflow-x-auto"><Table className="responsive-table [--table-min-width:62rem]" aria-describedby="statistics-current-classification"><caption>{S.tableCaption}</caption><TableHeader><TableRow><TableHead scope="col">{S.group}</TableHead><TableHead scope="col">{S.answered}</TableHead><TableHead scope="col">{S.correct}</TableHead><TableHead scope="col">{S.errors}</TableHead><TableHead scope="col">{S.doubts}</TableHead><TableHead scope="col">{S.guesses}</TableHead><TableHead scope="col">{S.grossShort}</TableHead><TableHead scope="col">{S.masteryShort}</TableHead></TableRow></TableHeader><TableBody>{rows.map((row, index) => <TableRow key={`${row.disciplineId}-${row.topicId}-${row.subtopic}-${index}`}><TableCell data-label={S.group}><p className="statistics-group-name">{row.subtopic || topicLabel(t, row.topicName)}</p><p className="statistics-group-context">{row.disciplineName}{row.subtopic ? ` · ${topicLabel(t, row.topicName)}` : ""}</p></TableCell><TableCell data-label={S.answered}>{row.considered}</TableCell><TableCell data-label={S.correct}>{row.correct}</TableCell><TableCell data-label={S.errors}>{row.errors}</TableCell><TableCell data-label={S.doubts}>{row.doubts}</TableCell><TableCell data-label={S.guesses}>{row.guesses}</TableCell><TableCell data-label={S.grossShort}>{formatPercent(row.grossPercent)}</TableCell><TableCell data-label={S.masteryShort}><div className="statistics-mastery"><Progress value={row.masteryPercent} aria-label={S.rowMastery} /><strong>{formatPercent(row.masteryPercent)}</strong></div></TableCell></TableRow>)}</TableBody></Table></div>;
 }
 
-function EmptyStats() { return <p className="statistics-empty">Nenhuma tentativa válida neste recorte.</p>; }
+function EmptyStats() { const { t } = useI18n(); return <p className="statistics-empty">{t.stats.empty}</p>; }

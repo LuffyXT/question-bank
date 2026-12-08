@@ -12,6 +12,8 @@ import { PageHeading } from "@/components/page-heading";
 import { MediaEditor, uploadPendingImages, type PendingImage } from "@/components/media-editor";
 import { QuestionDeleteDialog } from "@/components/question-delete-dialog";
 import { SearchableSelect } from "@/components/searchable-select";
+import { enumLabel } from "@/lib/i18n/labels";
+import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -107,6 +109,9 @@ const emptyForm: FormState = {
 };
 
 export function QuestionForm({ editId }: { editId?: number }) {
+  const { t } = useI18n();
+  const Q = t.form;
+  const C = t.catalog;
   const [form, setForm] = useState<FormState>(emptyForm);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [meta, setMeta] = useState<MetaCatalog | null>(null);
@@ -162,11 +167,12 @@ export function QuestionForm({ editId }: { editId?: number }) {
           }));
         }
       })
-      .catch((reason) => setError(reason.message || "Não foi possível preparar o formulário."))
+      .catch((reason) => setError(reason.message || Q.prepareFailed))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
   }, [editId]);
 
   const availableLabels = useMemo(() => form.options.map((option) => option.label), [form.options]);
@@ -188,8 +194,8 @@ export function QuestionForm({ editId }: { editId?: number }) {
   }
 
   function openCreate(kind:NonNullable<typeof creating>) {
-    if(kind==="topic"&&!form.disciplineId){toast.error("Selecione primeiro uma Disciplina.");return;}
-    if(kind==="subtopic"&&!form.topicId){toast.error("Selecione primeiro um Assunto.");return;}
+    if(kind==="topic"&&!form.disciplineId){toast.error(Q.pickSubjectFirst);return;}
+    if(kind==="subtopic"&&!form.topicId){toast.error(Q.pickTopicFirst);return;}
     setEntityName("");setEntityError("");setCreating(kind);
   }
 
@@ -200,15 +206,15 @@ export function QuestionForm({ editId }: { editId?: number }) {
       const parentId=creating==="topic"?Number(form.disciplineId):creating==="subtopic"?Number(form.topicId):undefined;
       const response=await fetch("/api/settings/entities",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:creating,name:entityName,parentId})});
       const payload=await response.json() as {entity?:{id:number;name:string};error?:string};
-      if(!response.ok||!payload.entity)throw new Error(payload.error||"Não foi possível criar a entidade.");
+      if(!response.ok||!payload.entity)throw new Error(payload.error||Q.createEntityFailed);
       invalidateMeta();const catalog=await getMeta(true);
       setMeta(catalog);setDisciplines(catalog.disciplines);
       const {id,name}=payload.entity;
       const fields={discipline:{disciplineId:String(id),topicId:"",topicName:"",subtopicId:"",subtopic:""},topic:{topicId:String(id),topicName:name,subtopicId:"",subtopic:""},subtopic:{subtopicId:String(id),subtopic:name},board:{boardId:String(id),board:name},organization:{organizationId:String(id),organization:name},contest:{contestId:String(id),contest:name},role:{roleId:String(id),role:name}};
       setForm((current)=>({...current,...fields[creating]}));
       window.dispatchEvent(new Event("bank-meta-changed"));
-      toast.success(`${name} criado(a) e selecionado(a).`);setCreating(null);
-    }catch(reason){setEntityError(reason instanceof Error?reason.message:"Não foi possível criar.");}
+      toast.success(Q.created(name));setCreating(null);
+    }catch(reason){setEntityError(reason instanceof Error?reason.message:Q.createFailed);}
     finally{setEntityBusy(false);}
   }
 
@@ -266,25 +272,25 @@ export function QuestionForm({ editId }: { editId?: number }) {
         response = await fetch(`/api/questions/${savedId}`, { method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({...requestBody,transcriptionCorrectionConfirmed:true}) });
         payload = await response.json() as {error?:string;message?:string;confirmationRequired?:boolean;question?:Question;recalculatedAttempts?:number};
       }
-      if (!response.ok) throw new Error(payload.error || "Não foi possível salvar.");
+      if (!response.ok) throw new Error(payload.error || Q.saveFailed);
       const questionId=Number(payload.question?.id);
-      if(!questionId)throw new Error("A questão foi gravada, mas o identificador não foi confirmado. Reabra o Banco antes de tentar novamente.");
+      if(!questionId)throw new Error(Q.idMissing);
       setSavedId(questionId);
       const baseId=Number(payload.question?.baseTextId||0);
       if(baseId && String(baseId)!==form.baseTextId)setForm((current)=>({...current,baseTextId:String(baseId)}));
       try{
-        if(pendingQuestionImages.length){await uploadPendingImages("question",questionId,pendingQuestionImages,(uploaded)=>setPendingQuestionImages((current)=>current.filter((item)=>item!==uploaded)));}
+        if(pendingQuestionImages.length){await uploadPendingImages("question",questionId,pendingQuestionImages,(uploaded)=>setPendingQuestionImages((current)=>current.filter((item)=>item!==uploaded)),t);}
         if(pendingBaseImages.length){
-          if(!baseId)throw new Error("O texto-base precisa ter conteúdo antes de receber imagens.");
-          await uploadPendingImages("baseText",baseId,pendingBaseImages,(uploaded)=>setPendingBaseImages((current)=>current.filter((item)=>item!==uploaded)));
+          if(!baseId)throw new Error(Q.passageNeedsContent);
+          await uploadPendingImages("baseText",baseId,pendingBaseImages,(uploaded)=>setPendingBaseImages((current)=>current.filter((item)=>item!==uploaded)),t);
         }
-      }catch(reason){throw new Error(`Questão salva. ${reason instanceof Error?reason.message:"Falha ao anexar imagem."} As imagens pendentes permanecem no formulário para nova tentativa.`);}
+      }catch(reason){throw new Error(Q.savedImageError(reason instanceof Error?reason.message:Q.imageFailed));}
       const recalculated=Number(payload.recalculatedAttempts||0);
-      toast.success(editId ? (recalculated ? `Questão atualizada; ${recalculated} tentativa(s) recalculada(s) com o novo gabarito.` : "Questão atualizada.") : "Questão adicionada ao banco.");
+      toast.success(editId ? (recalculated ? Q.updatedRegraded(recalculated) : Q.updated) : Q.added);
       invalidateMeta();
       window.location.assign("/banco");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível salvar.");
+      setError(reason instanceof Error ? reason.message : Q.saveFailed);
     } finally {
       savingGate.current = false;
       setSaving(false);
@@ -292,19 +298,19 @@ export function QuestionForm({ editId }: { editId?: number }) {
   }
 
   if (loading) {
-    return <p role="status" className="qf-loading">Preparando formulário…</p>;
+    return <p role="status" className="qf-loading">{Q.preparing}</p>;
   }
 
   return (
     <form data-question-form="" aria-busy={saving} aria-describedby={error ? "qf-save-error" : undefined} onSubmit={submit}>
       <PageHeading
-        title={editId ? "Editar questão" : "Nova questão"}
-        description="Campos com * são obrigatórios. Preserve o conteúdo original e confira a classificação antes de salvar."
+        title={editId ? Q.editTitle : Q.newTitle}
+        description={Q.description}
         actions={
           <>
-            {editId ? <Button type="button" variant="outline" className="qf-delete" disabled={saving} onClick={()=>setDeleting(editId)}><Trash2 /> Excluir questão</Button> : null}
+            {editId ? <Button type="button" variant="outline" className="qf-delete" disabled={saving} onClick={()=>setDeleting(editId)}><Trash2 /> {Q.deleteQuestion}</Button> : null}
             <Button type="submit" disabled={saving}>
-              <Save /> {saving ? "Salvando..." : editId ? "Salvar alterações" : "Salvar questão"}
+              <Save /> {saving ? Q.saving : editId ? Q.saveChanges : Q.saveQuestion}
             </Button>
           </>
         }
@@ -313,72 +319,72 @@ export function QuestionForm({ editId }: { editId?: number }) {
       {error ? (
         <Alert id="qf-save-error" variant="destructive" className="qf-error">
           <AlertTriangle />
-          <AlertTitle>Não foi possível concluir a operação</AlertTitle>
-          <AlertDescription>{error} Os dados continuam no formulário.</AlertDescription>
+          <AlertTitle>{Q.errorTitle}</AlertTitle>
+          <AlertDescription>{error} {Q.errorKept}</AlertDescription>
         </Alert>
       ) : null}
 
       <div className="qf-metadata">
       <section className="qf-section" aria-labelledby="qf-origin-title">
-        <header className="qf-section-heading"><h2 id="qf-origin-title">Identificação e origem</h2></header>
+        <header className="qf-section-heading"><h2 id="qf-origin-title">{Q.origin}</h2></header>
         <div className="qf-field-grid">
-              <Field label="Tipo de origem" htmlFor="source-type">
+              <Field label={Q.sourceType} htmlFor="source-type">
                 <Select value={form.sourceType} onValueChange={(value) => update("sourceType", value)}>
                   <SelectTrigger id="source-type" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    {['Oficial', 'Material externo', 'Manual', 'Gerada por IA'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                    {['Oficial', 'Material externo', 'Manual', 'Gerada por IA'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "sourceType", item)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
               {form.sourceType === "Oficial" ? (
                 <Alert className="qf-full">
                   <AlertTriangle />
-                  <AlertTitle>Questão oficial</AlertTitle>
-                  <AlertDescription>Preserve a redação original. Marque abaixo qualquer correção de transcrição.</AlertDescription>
+                  <AlertTitle>{Q.officialTitle}</AlertTitle>
+                  <AlertDescription>{Q.officialHint}</AlertDescription>
                 </Alert>
               ) : null}
-              <EntitySelect label="Banca" id="board" value={form.boardId} items={selectable(meta?.boards||[],form.boardId)} onChange={(value)=>selectManaged("boardId","board",value,meta?.boards||[])} onCreate={()=>openCreate("board")}/>
-              <EntitySelect label="Órgão" id="organization" value={form.organizationId} items={selectable(meta?.organizations||[],form.organizationId)} onChange={(value)=>selectManaged("organizationId","organization",value,meta?.organizations||[])} onCreate={()=>openCreate("organization")}/>
-              <EntitySelect label="Concurso" id="contest" value={form.contestId} items={selectable(meta?.contests||[],form.contestId)} onChange={(value)=>selectManaged("contestId","contest",value,meta?.contests||[])} onCreate={()=>openCreate("contest")}/>
-              <EntitySelect label="Cargo" id="role" value={form.roleId} items={selectable(meta?.roles||[],form.roleId)} onChange={(value)=>selectManaged("roleId","role",value,meta?.roles||[])} onCreate={()=>openCreate("role")}/>
+              <EntitySelect label={C.board} noun={C.boardNoun} id="board" value={form.boardId} items={selectable(meta?.boards||[],form.boardId)} onChange={(value)=>selectManaged("boardId","board",value,meta?.boards||[])} onCreate={()=>openCreate("board")}/>
+              <EntitySelect label={C.organization} noun={C.organizationNoun} id="organization" value={form.organizationId} items={selectable(meta?.organizations||[],form.organizationId)} onChange={(value)=>selectManaged("organizationId","organization",value,meta?.organizations||[])} onCreate={()=>openCreate("organization")}/>
+              <EntitySelect label={C.contest} noun={C.contestNoun} id="contest" value={form.contestId} items={selectable(meta?.contests||[],form.contestId)} onChange={(value)=>selectManaged("contestId","contest",value,meta?.contests||[])} onCreate={()=>openCreate("contest")}/>
+              <EntitySelect label={C.role} noun={C.roleNoun} id="role" value={form.roleId} items={selectable(meta?.roles||[],form.roleId)} onChange={(value)=>selectManaged("roleId","role",value,meta?.roles||[])} onCreate={()=>openCreate("role")}/>
               <div className="qf-year-fields">
-                <Field label="Ano" htmlFor="year"><Input id="year" aria-describedby="qf-year-help" inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} placeholder="AAAA" value={form.year} onChange={(event) => update("year", event.target.value)} /><span id="qf-year-help" className="mt-1 block text-xs text-muted-foreground">Digite um ano novo; ele aparecerá nos filtros ao salvar a questão.</span></Field>
-                <Field label="Nº original" htmlFor="original-number"><Input id="original-number" value={form.originalNumber} onChange={(event) => update("originalNumber", event.target.value)} /></Field>
+                <Field label={Q.year} htmlFor="year"><Input id="year" aria-describedby="qf-year-help" inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} placeholder={Q.yearPlaceholder} value={form.year} onChange={(event) => update("year", event.target.value)} /><span id="qf-year-help" className="mt-1 block text-xs text-muted-foreground">{Q.yearHint}</span></Field>
+                <Field label={Q.originalNumber} htmlFor="original-number"><Input id="original-number" value={form.originalNumber} onChange={(event) => update("originalNumber", event.target.value)} /></Field>
               </div>
-              <Field label="Fonte / arquivo" htmlFor="source-name"><Input id="source-name" value={form.sourceName} onChange={(event) => update("sourceName", event.target.value)} /></Field>
+              <Field label={Q.sourceName} htmlFor="source-name"><Input id="source-name" value={form.sourceName} onChange={(event) => update("sourceName", event.target.value)} /></Field>
 </div>
       </section>
       <section className="qf-section" aria-labelledby="qf-classification-title">
-        <header className="qf-section-heading"><h2 id="qf-classification-title">Classificação</h2></header>
+        <header className="qf-section-heading"><h2 id="qf-classification-title">{Q.classification}</h2></header>
         <div className="qf-field-grid">
-              <Field label="Disciplina" htmlFor="discipline" required>
-                <SearchableSelect id="discipline" label="disciplina" value={form.disciplineId} items={selectable(disciplines,form.disciplineId)} triggerProps={{"aria-required":"true"}} contentProps={{"data-question-form-select":""}}
+              <Field label={C.subject} htmlFor="discipline" required>
+                <SearchableSelect id="discipline" label={C.subjectNoun} value={form.disciplineId} items={selectable(disciplines,form.disciplineId)} triggerProps={{"aria-required":"true"}} contentProps={{"data-question-form-select":""}}
                   onChange={(value) => setForm((current)=>({...current,disciplineId:value,topicId:"",topicName:"",subtopicId:"",subtopic:""}))} />
-                <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("discipline")}><Plus/> Criar disciplina</Button>
+                <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("discipline")}><Plus/> {Q.createSubject}</Button>
               </Field>
-              <Field label="Assunto" htmlFor="topic">
-                <SearchableSelect key={`topic-${form.disciplineId}`} id="topic" label="assunto" value={form.topicId} items={topics} noneLabel="Não informado" contentProps={{"data-question-form-select":""}} onChange={(value)=>selectManaged("topicId","topicName",value,topics)} />
-                <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("topic")}><Plus/> Criar assunto</Button>
+              <Field label={C.topic} htmlFor="topic">
+                <SearchableSelect key={`topic-${form.disciplineId}`} id="topic" label={C.topicNoun} value={form.topicId} items={topics} noneLabel={Q.notProvided} contentProps={{"data-question-form-select":""}} onChange={(value)=>selectManaged("topicId","topicName",value,topics)} />
+                <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("topic")}><Plus/> {Q.createTopic}</Button>
               </Field>
-              <Field label="Subassunto" htmlFor="subtopic">
-                <SearchableSelect key={`subtopic-${form.topicId}`} id="subtopic" label="subassunto" value={form.subtopicId} items={subtopics} noneLabel="Não informado" contentProps={{"data-question-form-select":""}} onChange={(value)=>selectManaged("subtopicId","subtopic",value,subtopics)} />
-                <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("subtopic")}><Plus/> Criar subassunto</Button>
+              <Field label={C.subtopic} htmlFor="subtopic">
+                <SearchableSelect key={`subtopic-${form.topicId}`} id="subtopic" label={C.subtopicNoun} value={form.subtopicId} items={subtopics} noneLabel={Q.notProvided} contentProps={{"data-question-form-select":""}} onChange={(value)=>selectManaged("subtopicId","subtopic",value,subtopics)} />
+                <Button type="button" size="sm" variant="ghost" className="mt-1" onClick={()=>openCreate("subtopic")}><Plus/> {Q.createSubtopic}</Button>
               </Field>
-              <Field label="Método da classificação" htmlFor="classification-method">
+              <Field label={Q.classificationMethod} htmlFor="classification-method">
                 <Select value={form.classificationMethod} onValueChange={(value) => update("classificationMethod", value)}>
                   <SelectTrigger id="classification-method" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    <SelectItem value="Automática">Classificação automática por regras</SelectItem>
-                    <SelectItem value="Confirmada manualmente">Confirmada manualmente</SelectItem>
-                    <SelectItem value="Manual">Manual</SelectItem>
+                    <SelectItem value="Automática">{Q.automaticRules}</SelectItem>
+                    <SelectItem value="Confirmada manualmente">{Q.manuallyConfirmed}</SelectItem>
+                    <SelectItem value="Manual">{Q.manual}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Confiança da classificação" htmlFor="classification-confidence">
+              <Field label={Q.classificationConfidence} htmlFor="classification-confidence">
                 <Select value={form.classificationConfidence} onValueChange={(value) => update("classificationConfidence", value)}>
                   <SelectTrigger id="classification-confidence" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    {['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                    {['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -388,15 +394,15 @@ export function QuestionForm({ editId }: { editId?: number }) {
                   onCheckedChange={(checked) => update("classificationReviewRequired", checked === true)}
                 />
                 <span>
-                  <strong className="block font-medium">Classificação pendente de revisão</strong>
-                  <span className="text-muted-foreground">Este status é independente da revisão do comentário.</span>
+                  <strong className="block font-medium">{Q.reviewPending}</strong>
+                  <span className="text-muted-foreground">{Q.reviewPendingHint}</span>
                 </span>
               </label>
-              <Field label="Status" htmlFor="status">
+              <Field label={Q.status} htmlFor="status">
                 <Select value={form.status} onValueChange={(value) => update("status", value)}>
                   <SelectTrigger id="status" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    {['Ativa', 'Anulada', 'Desatualizada', 'Sem gabarito', 'Em revisão'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                    {['Ativa', 'Anulada', 'Desatualizada', 'Sem gabarito', 'Em revisão'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "questionStatus", item)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -404,18 +410,18 @@ export function QuestionForm({ editId }: { editId?: number }) {
       </section>
       </div>
 <section className="qf-section qf-content" aria-labelledby="qf-content-title">
-        <header className="qf-section-heading"><h2 id="qf-content-title">Conteúdo da questão</h2></header>
+        <header className="qf-section-heading"><h2 id="qf-content-title">{Q.content}</h2></header>
         <div className="qf-content-fields">
-              <Field label="Texto-base (opcional)" htmlFor="base-text">
-                <SearchableSelect label="texto-base" value={form.baseTextId} items={baseTextOptions} noneLabel="Criar novo / sem vínculo" placeholder="Novo texto-base ou existente"
-                  searchId="base-text-search" searchPlaceholder="Buscar texto-base existente (título, conteúdo ou #ID)"
-                  fields={(item)=>[item.title,item.content,String(item.id),`#${item.id}`]} itemLabel={(item)=>`${item.title||`Texto ${item.id}`} · ${item.questionCount} questão(ões)`}
-                  triggerProps={{"aria-label":"Vínculo do texto-base",className:"mb-2 w-full"}} contentProps={{"data-question-form-select":""}}
+              <Field label={Q.passageOptional} htmlFor="base-text">
+                <SearchableSelect label={C.passageNoun} value={form.baseTextId} items={baseTextOptions} noneLabel={Q.passageNone} placeholder={Q.passagePlaceholder}
+                  searchId="base-text-search" searchPlaceholder={Q.passageSearch}
+                  fields={(item)=>[item.title,item.content,String(item.id),`#${item.id}`]} itemLabel={(item)=>Q.passageItem(item.title||Q.passageFallback(item.id), item.questionCount)}
+                  triggerProps={{"aria-label":Q.passageLink,className:"mb-2 w-full"}} contentProps={{"data-question-form-select":""}}
                   onChange={(value)=>{const selected=baseTexts.find((item)=>String(item.id)===value);setForm((current)=>({...current,baseTextId:value,baseTextTitle:selected?.title||"",baseTextContent:selected?.content||""}));}} />
                 <Input
                   id="base-title"
-                  aria-label="Título do texto-base"
-                  placeholder="Título, por exemplo: Texto 1"
+                  aria-label={Q.passageTitle}
+                  placeholder={Q.passageTitlePlaceholder}
                   className="mb-2"
                   value={form.baseTextTitle}
                   onChange={(event) => update("baseTextTitle", event.target.value)}
@@ -423,20 +429,20 @@ export function QuestionForm({ editId }: { editId?: number }) {
                 <Textarea
                   id="base-text"
                   rows={7}
-                  placeholder="Cole aqui o texto compartilhado por uma ou mais questões."
+                  placeholder={Q.passageContentPlaceholder}
                   value={form.baseTextContent}
                   onChange={(event) => update("baseTextContent", event.target.value)}
                 />
               </Field>
-              <p className="qf-hint">{form.baseTextId ? "Texto-base existente selecionado. Para editar o texto compartilhado para todas as questões, use Configurações." : "O texto-base é opcional. Deixe o conteúdo vazio se a questão não utilizar um texto compartilhado."}</p>
-              {form.baseTextId ? <div className="qf-base-unlink"><Button type="button" variant="outline" size="sm" onClick={unlinkBaseText}><Unlink /> Desvincular texto-base</Button><span className="qf-hint">A questão fica sem texto-base ao salvar; o texto continua disponível para as outras questões e em Configurações.</span></div> : null}
+              <p className="qf-hint">{form.baseTextId ? Q.passageSelected : Q.passageOptionalHint}</p>
+              {form.baseTextId ? <div className="qf-base-unlink"><Button type="button" variant="outline" size="sm" onClick={unlinkBaseText}><Unlink /> {Q.unlink}</Button><span className="qf-hint">{Q.unlinkHint}</span></div> : null}
               <MediaEditor owner="baseText" id={form.baseTextId?Number(form.baseTextId):null} initialImages={Number(form.baseTextId)===loadedBaseId?existingBaseImages:undefined} pending={pendingBaseImages} onPendingChange={setPendingBaseImages}/>
-              <Field label="Enunciado" htmlFor="statement" required>
+              <Field label={Q.statement} htmlFor="statement" required>
                 <Textarea
                   id="statement"
                   rows={6}
                   required
-                  placeholder="Digite o enunciado exatamente como ele deve aparecer."
+                  placeholder={Q.statementPlaceholder}
                   value={form.statement}
                   onChange={(event) => update("statement", event.target.value)}
                 />
@@ -445,10 +451,10 @@ export function QuestionForm({ editId }: { editId?: number }) {
 </div>
       </section>
 <section className="qf-section qf-response" aria-labelledby="qf-response-title">
-        <header className="qf-section-heading"><h2 id="qf-response-title">Alternativas e gabarito</h2></header>              <div>
+        <header className="qf-section-heading"><h2 id="qf-response-title">{Q.response}</h2></header>              <div>
                 <div className="qf-options-heading">
-                  <p>Conteúdo de cada alternativa <span aria-hidden="true">*</span></p>
-                  <span className="qf-hint">{form.options.length} alternativas · mínimo 2, máximo 26</span>
+                  <p>{Q.optionsContent} <span aria-hidden="true">*</span></p>
+                  <span className="qf-hint">{Q.optionsCount(form.options.length)}</span>
                 </div>
                 <div className="space-y-3">
                   {form.options.map((option, index) => (
@@ -457,10 +463,10 @@ export function QuestionForm({ editId }: { editId?: number }) {
                         {option.label}
                       </span>
                       <Textarea
-                        aria-label={`Alternativa ${option.label}`}
+                        aria-label={Q.option(option.label)}
                         rows={2}
                         required
-                        placeholder={`Conteúdo da alternativa ${option.label}`}
+                        placeholder={Q.optionPlaceholder(option.label)}
                         value={option.content}
                         onChange={(event) => updateOption(index, event.target.value)}
                       />
@@ -468,7 +474,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={`Excluir alternativa ${option.label}`}
+                        aria-label={Q.removeOption(option.label)}
                         disabled={form.options.length <= 2}
                         onClick={() => removeOption(index)}
                       >
@@ -484,11 +490,11 @@ export function QuestionForm({ editId }: { editId?: number }) {
                   onClick={addOption}
                   disabled={form.options.length >= 26}
                 >
-                  <Plus /> Adicionar alternativa
+                  <Plus /> {Q.addOption}
                 </Button>
               </div>
 <div className="qf-field-grid qf-response-meta">
-              <Field label="Gabarito" htmlFor="answer-key">
+              <Field label={Q.answerKey} htmlFor="answer-key">
                 <Select
                   value={form.answerKey || "none"}
                   onValueChange={(value) => update("answerKey", value === "none" ? "" : value)}
@@ -497,7 +503,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    <SelectItem value="none">Não identificado</SelectItem>
+                    <SelectItem value="none">{Q.notIdentified}</SelectItem>
                     {availableLabels.map((label) => (
                       <SelectItem key={label} value={label}>{label}</SelectItem>
                     ))}
@@ -507,40 +513,40 @@ export function QuestionForm({ editId }: { editId?: number }) {
               {answerKeyChanged ? (
                 <Alert className="qf-full qf-answer-warning">
                   <AlertTriangle />
-                  <AlertTitle>Gabarito alterado em questão com histórico</AlertTitle>
-                  <AlertDescription>Esta questão tem {original!.attemptCount} tentativa(s) registrada(s). Ao salvar, o acerto/erro dessas tentativas e o resultado dos simulados finalizados serão recalculados com o novo gabarito. Nenhuma tentativa será apagada.</AlertDescription>
+                  <AlertTitle>{Q.keyChangedTitle}</AlertTitle>
+                  <AlertDescription>{Q.keyChangedBody(original!.attemptCount)}</AlertDescription>
                 </Alert>
               ) : null}
-              <Field label="Dificuldade" htmlFor="difficulty">
-                <SearchableSelect id="difficulty" label="dificuldade" value={form.difficultyId} items={meta?.difficulties||[]} noneLabel="Não informada" contentProps={{"data-question-form-select":""}} onChange={(value) => selectManaged("difficultyId","difficulty",value,meta?.difficulties||[])} />
+              <Field label={C.difficulty} htmlFor="difficulty">
+                <SearchableSelect id="difficulty" label={C.difficultyNoun} value={form.difficultyId} items={meta?.difficulties||[]} noneLabel={Q.notProvidedFemale} contentProps={{"data-question-form-select":""}} onChange={(value) => selectManaged("difficultyId","difficulty",value,meta?.difficulties||[])} />
               </Field>
 </div>
       </section>
 <section className="qf-section qf-comment" aria-labelledby="qf-comment-title">
-        <header className="qf-section-heading"><h2 id="qf-comment-title">Comentário e revisão</h2></header>
+        <header className="qf-section-heading"><h2 id="qf-comment-title">{Q.commentSection}</h2></header>
         <div className="qf-field-grid">
-              <Field label="Comentário da questão (opcional)" htmlFor="comment" className="qf-full">
+              <Field label={Q.commentOptional} htmlFor="comment" className="qf-full">
                 <Textarea
                   id="comment"
                   rows={6}
-                  placeholder="Cole ou escreva a resolução comentada. O campo fica separado do enunciado."
+                  placeholder={Q.commentPlaceholder}
                   value={form.comment}
                   onChange={(event) => update("comment", event.target.value)}
                 />
               </Field>
-              <Field label="Origem do comentário" htmlFor="comment-origin">
+              <Field label={Q.commentOrigin} htmlFor="comment-origin">
                 <Select value={form.commentOrigin} onValueChange={(value) => update("commentOrigin", value)}>
                   <SelectTrigger id="comment-origin" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    {['Material original', 'Elaborado pelo professor', 'ChatGPT', 'Manual', 'Não informada'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                    {['Material original', 'Elaborado pelo professor', 'ChatGPT', 'Manual', 'Não informada'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "commentOrigin", item)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Status do comentário" htmlFor="comment-review-status">
+              <Field label={Q.commentStatus} htmlFor="comment-review-status">
                 <Select value={form.commentReviewStatus} onValueChange={(value) => update("commentReviewStatus", value)}>
                   <SelectTrigger id="comment-review-status" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    {['Não revisado', 'Revisado'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                    {['Não revisado', 'Revisado'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "commentReviewStatus", item)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -550,24 +556,24 @@ export function QuestionForm({ editId }: { editId?: number }) {
                   onCheckedChange={(checked) => update("transcriptionCorrected", checked === true)}
                 />
                 <span>
-                  <strong className="block font-medium">Correção de transcrição registrada</strong>
-                  <span className="text-muted-foreground">Use somente quando corrigir um erro de extração.</span>
+                  <strong className="block font-medium">{Q.transcription}</strong>
+                  <span className="text-muted-foreground">{Q.transcriptionHint}</span>
                 </span>
               </label>
-              <Field label="Observações" htmlFor="notes"><Textarea id="notes" rows={4} value={form.notes} onChange={(event) => update("notes", event.target.value)} /></Field>
+              <Field label={Q.notes} htmlFor="notes"><Textarea id="notes" rows={4} value={form.notes} onChange={(event) => update("notes", event.target.value)} /></Field>
 </div>
       </section>
       <div className="qf-save-bar">
         <Button type="submit" size="lg" disabled={saving}>
-          <Save /> {saving ? "Salvando..." : editId ? "Salvar alterações" : "Salvar questão"}
+          <Save /> {saving ? Q.saving : editId ? Q.saveChanges : Q.saveQuestion}
         </Button>
       </div>
       {editId ? <QuestionDeleteDialog questionId={deleting} onClose={()=>setDeleting(null)} onDeleted={questionDeleted} /> : null}
       <AlertDialog open={!!creating} onOpenChange={(open)=>{if(!open&&!entityBusy)setCreating(null);}}>
-        <AlertDialogContent data-question-form-dialog="" className="min-w-0 max-w-lg"><AlertDialogHeader><AlertDialogTitle>Criar {creating==="topic"?"Assunto":creating==="subtopic"?"Subassunto":creating==="board"?"Banca":creating==="organization"?"Órgão":creating==="contest"?"Concurso":creating==="role"?"Cargo":"Disciplina"}</AlertDialogTitle><AlertDialogDescription>{creating==="topic"?`Em ${disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||"Disciplina não selecionada"}`:creating==="subtopic"?`${disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||""} → ${topics.find((entry)=>String(entry.id)===form.topicId)?.name||""}`:"O novo cadastro ficará disponível no Banco de Questões."}</AlertDialogDescription></AlertDialogHeader>
-          <Label htmlFor="new-entity-name">Nome</Label><Input id="new-entity-name" value={entityName} onChange={(event)=>setEntityName(event.target.value)} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();void createEntity();}}}/>
+        <AlertDialogContent data-question-form-dialog="" className="min-w-0 max-w-lg"><AlertDialogHeader><AlertDialogTitle>{Q.createTitle(creating==="topic"?C.topic:creating==="subtopic"?C.subtopic:creating==="board"?C.board:creating==="organization"?C.organization:creating==="contest"?C.contest:creating==="role"?C.role:C.subject)}</AlertDialogTitle><AlertDialogDescription>{creating==="topic"?Q.inSubject(disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||Q.noSubject):creating==="subtopic"?`${disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||""} → ${topics.find((entry)=>String(entry.id)===form.topicId)?.name||""}`:Q.newEntryHint}</AlertDialogDescription></AlertDialogHeader>
+          <Label htmlFor="new-entity-name">{Q.name}</Label><Input id="new-entity-name" value={entityName} onChange={(event)=>setEntityName(event.target.value)} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();void createEntity();}}}/>
           {entityError?<p role="alert" className="text-sm text-destructive">{entityError}</p>:null}
-          <AlertDialogFooter><AlertDialogCancel disabled={entityBusy}>Cancelar</AlertDialogCancel><Button type="button" disabled={entityBusy||entityName.trim().length<2} onClick={()=>void createEntity()}>{entityBusy?"Criando...":"Criar e selecionar"}</Button></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel disabled={entityBusy}>{Q.cancel}</AlertDialogCancel><Button type="button" disabled={entityBusy||entityName.trim().length<2} onClick={()=>void createEntity()}>{entityBusy?Q.creating:Q.createAndSelect}</Button></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </form>
@@ -587,18 +593,21 @@ function Field({
   className?: string;
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className={`qf-field ${className}`}>
       <Label htmlFor={htmlFor} className="mb-2">
-        {label}{required ? <><span aria-hidden="true" className="qf-required">*</span><span className="sr-only"> (obrigatório)</span></> : null}
+        {label}{required ? <><span aria-hidden="true" className="qf-required">*</span><span className="sr-only">{t.form.required}</span></> : null}
       </Label>
       {children}
     </div>
   );
 }
 
-function EntitySelect({label,id,value,items,onChange,onCreate}:{label:string;id:string;value:string;items:Array<{id:number;name:string}>;onChange:(value:string)=>void;onCreate:()=>void}) {
-  return <Field label={label} htmlFor={id}><div className="qf-entity-controls"><SearchableSelect id={id} label={label.toLowerCase()} value={value} items={items} noneLabel="Não informado" contentProps={{"data-question-form-select":""}} onChange={onChange} /><Button type="button" size="sm" variant="ghost" className="qf-entity-create" aria-label={`Criar ${label.toLowerCase()}`} title={`Criar ${label.toLowerCase()}`} onClick={onCreate}><Plus/><span className="sr-only">Criar {label.toLowerCase()}</span></Button></div></Field>;
+function EntitySelect({label,noun,id,value,items,onChange,onCreate}:{label:string;noun:string;id:string;value:string;items:Array<{id:number;name:string}>;onChange:(value:string)=>void;onCreate:()=>void}) {
+  const { t } = useI18n();
+  const create = t.form.createLabel(noun);
+  return <Field label={label} htmlFor={id}><div className="qf-entity-controls"><SearchableSelect id={id} label={noun} value={value} items={items} noneLabel={t.form.notProvided} contentProps={{"data-question-form-select":""}} onChange={onChange} /><Button type="button" size="sm" variant="ghost" className="qf-entity-create" aria-label={create} title={create} onClick={onCreate}><Plus/><span className="sr-only">{create}</span></Button></div></Field>;
 }
 
 /** Gabarito que classifica as tentativas (mesma regra do servidor): anulada não tem gabarito. */

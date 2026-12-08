@@ -33,6 +33,9 @@ import type {
   ImportSummary,
 } from "@/lib/types";
 import { PageHeading } from "@/components/page-heading";
+import { localizeMessage } from "@/lib/i18n/server-messages";
+import { difficultyLabel, enumLabel, topicLabel } from "@/lib/i18n/labels";
+import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -69,14 +72,9 @@ function statusClass(status: string) {
   return "tone-warning";
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(`${value.replace(" ", "T")}Z`));
-}
-
 export function QuestionImporter() {
+  const { t, locale, formatDateTime: formatDate } = useI18n();
+  const I = t.importer;
   const [imports, setImports] = useState<ImportSummary[]>([]);
   const [selectedImport, setSelectedImport] = useState<ImportDetail | null>(null);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
@@ -102,7 +100,7 @@ export function QuestionImporter() {
   async function loadImports(selectId?: number) {
     const response = await fetch("/api/imports", { cache: "no-store" });
     const payload = await readJson<ImportsPayload>(response);
-    if (!response.ok) throw new Error(payload.error || "Não foi possível carregar as importações.");
+    if (!response.ok) throw new Error(payload.error || I.loadFailed);
     setImports(payload.imports);
     if (selectId) await loadImport(selectId);
   }
@@ -111,8 +109,8 @@ export function QuestionImporter() {
     const version = ++requestVersion.current;
     const response = await fetch(`/api/imports/${id}`, { cache: "no-store" });
     const payload = await readJson<ImportPayload>(response);
-    if (!response.ok) throw new Error(payload.error || "Não foi possível abrir a revisão.");
-    if (!payload.import) throw new Error("A importação não está mais disponível.");
+    if (!response.ok) throw new Error(payload.error || I.openFailed);
+    if (!payload.import) throw new Error(I.unavailable);
     if (version === requestVersion.current) acceptImport(payload.import);
     return payload.import;
   }
@@ -144,7 +142,7 @@ export function QuestionImporter() {
 
   function openImport(id: number) {
     setError("");
-    void loadImport(id).catch((reason) => setError(reason.message || "Não foi possível abrir a revisão."));
+    void loadImport(id).catch((reason) => setError(reason.message || I.openFailed));
   }
 
   useEffect(() => {
@@ -159,7 +157,7 @@ export function QuestionImporter() {
         setDisciplines(meta.disciplines);
         setImports(importPayload.imports);
       })
-      .catch((reason) => setError(reason.message || "Não foi possível preparar a importação."))
+      .catch((reason) => setError(reason.message || I.prepareFailed))
       .finally(() => active && setLoading(false));
     const refreshMeta = () => {
       invalidateMeta();getMeta().then((payload) => {if (active) setDisciplines(payload.disciplines);}).catch((reason) => active && setError(reason.message));
@@ -169,12 +167,13 @@ export function QuestionImporter() {
       window.removeEventListener("bank-meta-changed", refreshMeta);
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
   }, []);
 
   async function startImport(event: FormEvent) {
     event.preventDefault();
     if (!files.length && !pastedText.trim()) {
-      setError("Selecione um arquivo ou cole o conteúdo das questões.");
+      setError(I.needInput);
       return;
     }
     setProcessing(true);
@@ -194,7 +193,7 @@ export function QuestionImporter() {
               notes:
                 result.reason instanceof Error
                   ? result.reason.message
-                  : "O conteúdo não pôde ser extraído.",
+                  : I.extractFailed,
             },
       );
       if (pastedText.trim()) items.push({ text: pastedText.trim(), type: "text/plain", size: pastedText.length });
@@ -204,7 +203,7 @@ export function QuestionImporter() {
         body: JSON.stringify({ items }),
       });
       const payload = await readJson<CreatedImportsPayload>(response);
-      if (!response.ok) throw new Error(payload.error || "Não foi possível analisar os documentos.");
+      if (!response.ok) throw new Error(payload.error || I.analyzeFailed);
       const imageWarnings:string[]=[];
       const imageUploads=new Map<string,Array<()=>Promise<void>>>();
       for(const [index,entry] of results.entries()){
@@ -215,15 +214,15 @@ export function QuestionImporter() {
           const target=visual.kind==="question"
             ? prepared.candidates.find((item)=>item.detectedNumber===visual.number)
             : prepared.baseTexts.find((item)=>item.title?.match(/\d{1,6}/)?.[0]===visual.number);
-          if(!target){imageWarnings.push(`Não foi possível associar a figura do bloco ${visual.number}.`);continue;}
+          if(!target){imageWarnings.push(I.figureUnlinked(String(visual.number)));continue;}
           const key=`${visual.kind}:${target.id}`;
           const group=imageUploads.get(key)??[];
           group.push(async()=>{try{
             const blob=await (await fetch(visual.dataUrl)).blob();
             const extension=blob.type==="image/jpeg"?"jpg":blob.type.split("/")[1];
             const file=new File([blob],`figura-${visual.number}.${extension}`,{type:blob.type});
-            await uploadPendingImages(visual.kind==="question"?"candidate":"importBaseText",target.id,[{file,altText:""}]);
-          }catch{imageWarnings.push(`A figura do bloco ${visual.number} precisa ser anexada manualmente na revisão.`);}});
+            await uploadPendingImages(visual.kind==="question"?"candidate":"importBaseText",target.id,[{file,altText:""}],undefined,t);
+          }catch{imageWarnings.push(I.figureManual(String(visual.number)));}});
           imageUploads.set(key,group);
         }
       }
@@ -235,10 +234,10 @@ export function QuestionImporter() {
       const input = document.getElementById("import-files") as HTMLInputElement | null;
       if (input) input.value = "";
       await loadImports(first?.id);
-      if(imageWarnings.length)setError(`${imageWarnings.length} figura(s) exigem associação manual. ${imageWarnings.slice(0,2).join(" ")}`);
-      else toast.success(`${payload.imports.length} documento(s) preparado(s) para revisão.`);
+      if(imageWarnings.length)setError(I.figuresManual(imageWarnings.length, imageWarnings.slice(0,2).join(" ")));
+      else toast.success(I.prepared(payload.imports.length));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível analisar os documentos.");
+      setError(reason instanceof Error ? reason.message : I.analyzeFailed);
     } finally {
       setProcessing(false);
     }
@@ -260,19 +259,19 @@ export function QuestionImporter() {
         setCompletion({added: Math.max(0,(payload.import.confirmedCount ?? 0)-(selectedImport.confirmedCount ?? 0)),pending:(payload.import.pendingCount ?? 0)+(payload.import.reviewCount ?? 0),failed:!response.ok});
         setStage("conclusion");
       }
-      if (!response.ok) throw new Error(payload.error || "Não foi possível atualizar a importação.");
+      if (!response.ok) throw new Error(payload.error || I.updateFailed);
       await loadImports();
       if (action === "apply-answer-key") {
         setAnswerKeyText("");
-        toast.success("Gabarito relacionado às questões reconhecidas.");
+        toast.success(I.keyApplied);
       } else if (action === "confirm") {
-        toast.success("Finalização concluída. Confira o resultado da importação.");
+        toast.success(I.finalized);
       } else if (action === "cancel") {
         if (payload.removed) setSelectedImport(null);
-        toast.success(payload.removed ? "Importação cancelada e staging removido." : "Staging pendente removido; questões já efetivadas foram preservadas.");
+        toast.success(payload.removed ? I.cancelled : I.stagingRemoved);
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível atualizar a importação.");
+      setError(reason instanceof Error ? reason.message : I.updateFailed);
     } finally {
       setProcessing(false);
     }
@@ -283,19 +282,19 @@ export function QuestionImporter() {
     setProcessing(true);setError("");setBatchResults([]);
     try{
       const candidates=ids.map((id)=>({id,draft:drafts.current.get(id)?.()}));
-      if(candidates.some((item)=>!item.draft))throw new Error("Reabra a revisão para recuperar os rascunhos das candidatas.");
-      setBatchProgress(`Salvando revisões: 0 de ${ids.length}`);
+      if(candidates.some((item)=>!item.draft))throw new Error(I.reopenDrafts);
+      setBatchProgress(I.savingReviews(0, ids.length));
       let processed=0;
       const results=await runImportBatches(candidates,async(chunk)=>{
         const response=await fetch(`/api/imports/${selectedImport.id}/reviews`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({candidates:chunk})});
         return {status:response.status,payload:await readJson<ApiError & {results?:Array<{id:number;ok:boolean;state?:string;reason?:string}>}>(response)};
-      },(chunk)=>{processed+=chunk.length;setBatchProgress(`Salvando revisões: ${processed} de ${ids.length}`);});
+      },(chunk)=>{processed+=chunk.length;setBatchProgress(I.savingReviews(processed, ids.length));});
       setBatchResults(results);
       setDirtyIds((current)=>current.filter((id)=>!results.some((result)=>result.id===id&&result.ok)));
-      try { await loadImport(selectedImport.id); } catch { setError("As revisões foram processadas, mas a atualização da tela falhou. Atualize a importação para conferir o estado salvo."); }
-      toast.info(`${results.filter((item)=>item.ok).length} de ${ids.length} revisões salvas.`);
+      try { await loadImport(selectedImport.id); } catch { setError(I.refreshFailed); }
+      toast.info(I.reviewsSaved(results.filter((item)=>item.ok).length, ids.length));
       return results;
-    }catch(reason){setError(reason instanceof Error?reason.message:"Não foi possível salvar as revisões.");return [];}
+    }catch(reason){setError(reason instanceof Error?reason.message:I.saveReviewsFailed);return [];}
     finally{setProcessing(false);setBatchProgress("");}
   }
 
@@ -305,13 +304,13 @@ export function QuestionImporter() {
     if(saveDrafts){
       const saved=await saveSelected(ids);
       ready=saved.filter((item)=>item.ok&&item.state==="Revisada").map((item)=>item.id);
-      const pending=saved.filter((item)=>item.ok&&item.state!=="Revisada").map((item)=>({id:item.id,ok:false,reason:"Revisão salva, mas ainda há entidades ou disciplina pendentes. Resolva-as antes de importar."}));
+      const pending=saved.filter((item)=>item.ok&&item.state!=="Revisada").map((item)=>({id:item.id,ok:false,reason:I.pendingEntities}));
       if(pending.length)setBatchResults((current)=>[...current,...pending]);
       if(!ready.length)return;
-    } else if(ids.some((id)=>dirtyIds.includes(id))){setError("Salve as edições pendentes antes de importar.");return;}
+    } else if(ids.some((id)=>dirtyIds.includes(id))){setError(I.saveEditsFirst);return;}
     setProcessing(true);setError("");
     try{
-      setBatchProgress(`Confirmando questões: 0 de ${ready.length}`);
+      setBatchProgress(I.confirming(0, ready.length));
       let latest:ImportDetail|null=null;
       let processed=0;
       let results=await runImportBatches(ready.map((id)=>({id})),async(chunk)=>{
@@ -319,7 +318,7 @@ export function QuestionImporter() {
         const payload=await readJson<ImportPayload & {results?:Array<{id:number;state?:string;reason?:string}>}>(response);
         if(payload.import)latest=payload.import;
         return {status:response.status,payload};
-      },(chunk)=>{processed+=chunk.length;setBatchProgress(`Confirmando questões: ${processed} de ${ready.length}`);});
+      },(chunk)=>{processed+=chunk.length;setBatchProgress(I.confirming(processed, ready.length));});
       // A broken connection can hide a commit. Reconcile once by ID before
       // reporting a failed confirmation; never blindly resend it.
       try {
@@ -329,7 +328,7 @@ export function QuestionImporter() {
           return !row.ok && persisted?.reviewState==="Importada" && persisted.confirmedQuestionId
             ? {id:row.id,ok:true,state:"Importada"} : row;
         });
-      } catch { setError("A confirmação foi processada, mas não foi possível conferir o estado final. Atualize a importação antes de repetir a ação."); }
+      } catch { setError(I.confirmCheckFailed); }
       const failed=results.filter((item)=>!item.ok);
       setBatchResults((previous)=>[
         ...(saveDrafts?previous.filter((item)=>!item.ok):[]),
@@ -340,8 +339,8 @@ export function QuestionImporter() {
       setCompletion({added,pending:(latest?.pendingCount??0)+(latest?.reviewCount??0),failed:failed.length>0});
       if(!failed.length && (!saveDrafts||ready.length===ids.length))setStage("conclusion");
       void loadImports().catch(()=>{});
-      toast.info(`${added} de ${ids.length} questões importadas${failed.length?`; ${failed.length} pendente(s)`:""}.`);
-    }catch(reason){setError(reason instanceof Error?reason.message:"Não foi possível confirmar a seleção.");}
+      toast.info(I.imported(added, ids.length, failed.length));
+    }catch(reason){setError(reason instanceof Error?reason.message:I.confirmFailed);}
     finally{setProcessing(false);setBatchProgress("");}
   }
 
@@ -368,25 +367,25 @@ export function QuestionImporter() {
   const selectedReady = useMemo(()=>selectedImport?.candidates.filter((candidate)=>preparationIds.includes(candidate.id) && candidate.reviewState==="Revisada").map((candidate)=>candidate.id)??[],[selectedImport,preparationIds]);
 
   function continueToConference() {
-    if (dirtyIds.length) { setError(`Salve ${dirtyIds.length} questão(ões) com edições pendentes antes de conferir.`); return; }
-    if (!selectedReady.length) { setError("Selecione pelo menos uma questão revisada para a conferência."); return; }
+    if (dirtyIds.length) { setError(I.saveBeforeConference(dirtyIds.length)); return; }
+    if (!selectedReady.length) { setError(I.selectReviewed); return; }
     setError("");
     setSelectedCandidateIds((current)=>conferenceVisited ? current.filter((id)=>selectedReady.includes(id)) : selectedReady);
     setConferenceVisited(true);
     setStage("conference");
   }
 
-  if (loading) return <p role="status" className="import-loading">Carregando importações…</p>;
+  if (loading) return <p role="status" className="import-loading">{I.loading}</p>;
 
   return (
     <div data-question-importer="" aria-busy={processing}>
       <PageHeading
-        title="Importar questões"
-        description="Prepare os documentos, revise o conteúdo extraído e confirme as questões selecionadas para o Banco."
+        title={I.title}
+        description={I.description}
         actions={
           selectedImport ? (
             <Button variant="outline" onClick={() => { ++requestVersion.current; currentImport.current = null; setSelectedImport(null); setSelectedCandidateIds([]); setPreparationIds([]); setStage("review"); }}>
-              <Plus /> Nova importação
+              <Plus /> {I.newImport}
             </Button>
           ) : null
         }
@@ -395,24 +394,24 @@ export function QuestionImporter() {
       {error ? (
         <Alert variant="destructive" className="import-feedback" id="import-action-error">
           <AlertTriangle />
-          <AlertTitle>Ação não concluída</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>{I.actionFailed}</AlertTitle>
+          <AlertDescription>{localizeMessage(error, locale)}</AlertDescription>
         </Alert>
       ) : null}
       {batchProgress ? <p role="status" className="mb-4 text-sm text-muted-foreground">{batchProgress}</p> : null}
-      {batchResults.some((item)=>!item.ok) ? <Alert className="mb-6" variant="destructive"><AlertTriangle/><AlertTitle>Resultado da seleção: {batchResults.filter((item)=>item.ok).length} concluída(s), {batchResults.filter((item)=>!item.ok).length} pendente(s)</AlertTitle><AlertDescription><ul className="list-inside list-disc">{groupBatchFailures(batchResults).map(({reason,ids})=><li key={reason}>Questão(ões) {ids.map((id)=>selectedImport?.candidates.find((candidate)=>candidate.id===id)?.detectedNumber||id).join(", ")}: {reason}</li>)}</ul></AlertDescription></Alert> : null}
+      {batchResults.some((item)=>!item.ok) ? <Alert className="mb-6" variant="destructive"><AlertTriangle/><AlertTitle>{I.batchResult(batchResults.filter((item)=>item.ok).length, batchResults.filter((item)=>!item.ok).length)}</AlertTitle><AlertDescription><ul className="list-inside list-disc">{groupBatchFailures(batchResults).map(({reason,ids})=><li key={reason}>{I.batchFailure(ids.map((id)=>selectedImport?.candidates.find((candidate)=>candidate.id===id)?.detectedNumber||id).join(", "), localizeMessage(reason, locale))}</li>)}</ul></AlertDescription></Alert> : null}
 
       {!selectedImport ? (
         <div className="import-entry-grid">
           <section className="import-entry" aria-labelledby="import-entry-title">
-            <header className="import-section-heading"><h2 id="import-entry-title">Preparar documentos</h2><p>Esta ação prepara a revisão em staging. As questões só entram no Banco após a confirmação.</p></header>
+            <header className="import-section-heading"><h2 id="import-entry-title">{I.prepareTitle}</h2><p>{I.prepareHint}</p></header>
               <form onSubmit={startImport} className="import-entry-form" aria-describedby={error ? "import-action-error" : undefined}>
                 <div className="import-file-field">
                   <Label htmlFor="import-files" className="text-base font-semibold">
-                    Selecione um ou vários documentos
+                    {I.selectFiles}
                   </Label>
                   <p id="import-file-help" className="mt-1 text-sm text-muted-foreground">
-                    TXT, PDF com camada de texto ou DOCX · questão, gabarito e comentário podem estar no mesmo arquivo
+                    {I.filesHint}
                   </p>
                   <Input
                     id="import-files"
@@ -424,7 +423,7 @@ export function QuestionImporter() {
                     onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
                   />
                   {files.length ? (
-                    <ul className="import-file-list" aria-label="Arquivos selecionados">
+                    <ul className="import-file-list" aria-label={I.selectedFiles}>
                       {files.map((file) => (
                         <li key={`${file.name}-${file.size}`}><FileText aria-hidden="true"/><span>{file.name}</span></li>
                       ))}
@@ -433,12 +432,12 @@ export function QuestionImporter() {
                 </div>
 
                 <div>
-                  <Label htmlFor="pasted-text">Ou cole o conteúdo</Label>
+                  <Label htmlFor="pasted-text">{I.pasteLabel}</Label>
                   <Textarea
                     id="pasted-text"
                     rows={12}
                     className="mt-2 import-source-text"
-                    placeholder={"# QUESTÃO 1\nEnunciado...\nA) Alternativa...\nB) Alternativa...\n\n**Gabarito: B**\n\n**Comentário:**\nExplicação completa..."}
+                    placeholder={I.pastePlaceholder}
                     value={pastedText}
                     onChange={(event) => setPastedText(event.target.value)}
                   />
@@ -446,15 +445,15 @@ export function QuestionImporter() {
 
                 <Alert>
                   <ShieldCheck />
-                  <AlertTitle>Antes de importar</AlertTitle>
+                  <AlertTitle>{I.beforeTitle}</AlertTitle>
                   <AlertDescription>
-                    Confira as questões na revisão antes de adicioná-las ao banco. PDFs escaneados precisam de texto reconhecível para serem importados.
+                    {I.beforeHint}
                   </AlertDescription>
                 </Alert>
 
                 <Button type="submit" size="lg" disabled={processing}>
                   {processing ? <Loader2 className="animate-spin" /> : <FileCheck2 />}
-                  {processing ? "Analisando documentos..." : "Preparar para revisão"}
+                  {processing ? I.analyzing : I.prepare}
                 </Button>
               </form>
           </section>
@@ -463,72 +462,72 @@ export function QuestionImporter() {
         </div>
       ) : (
         <div className="import-workspace" data-import-stage={stage}>
-          <nav aria-label="Etapas da importação" className="import-stages">
-            {[["review","1. Revisão"],["conference","2. Conferência"],["conclusion","3. Conclusão"]].map(([step,label])=><span key={step} aria-current={stage===step?"step":undefined}>{label}</span>)}
+          <nav aria-label={I.stages} className="import-stages">
+            {[["review",I.stageReview],["conference",I.stageConference],["conclusion",I.stageConclusion]].map(([step,label])=><span key={step} aria-current={stage===step?"step":undefined}>{label}</span>)}
           </nav>
           <header className="import-document">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="import-document-name">{selectedImport.originalName}</h2>
                   <Badge className={statusClass(selectedImport.status)} variant="outline">
-                    {selectedImport.status}
+                    {enumLabel(t, "importStatus", selectedImport.status)}
                   </Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {selectedImport.detectedQuestionCount} questão(ões) detectada(s) · {formatDate(selectedImport.importedAt)}
+                  {I.detected(selectedImport.detectedQuestionCount, formatDate(selectedImport.importedAt))}
                 </p>
               </div>
               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Button className="w-full sm:w-auto" variant="outline" onClick={() => openImport(selectedImport.id)} disabled={processing}>
-                  <RefreshCw /> Atualizar
+                  <RefreshCw /> {I.refresh}
                 </Button>
                 {stage === "review" ? <Button
                   className="h-auto w-full max-w-full whitespace-normal py-2 text-center sm:w-auto"
                   onClick={continueToConference}
                   disabled={processing || !selectedReady.length || ["Cancelada", "Importado"].includes(selectedImport.status)}
                 >
-                  <ChevronRight /> Continuar para conferência ({selectedReady.length})
+                  <ChevronRight /> {I.continueConference(selectedReady.length)}
                 </Button> : stage === "conference" ? <Button
                   className="h-auto w-full max-w-full whitespace-normal py-2 text-center sm:w-auto"
                   onClick={() => void confirmSelected(selectedCandidateIds)}
                   disabled={processing || !selectedCandidateIds.length || ["Cancelada", "Importado"].includes(selectedImport.status)}
-                ><Check /> Finalizar importação ({selectedCandidateIds.length})</Button> : null}
+                ><Check /> {I.finalize(selectedCandidateIds.length)}</Button> : null}
               </div>
           </header>
 
           {selectedImport.errorMessage ? (
             <Alert variant="destructive">
               <AlertTriangle />
-              <AlertTitle>Revisão necessária</AlertTitle>
-              <AlertDescription>{selectedImport.errorMessage}</AlertDescription>
+              <AlertTitle>{I.reviewNeeded}</AlertTitle>
+              <AlertDescription>{localizeMessage(selectedImport.errorMessage, locale)}</AlertDescription>
             </Alert>
           ) : null}
 
           {stage !== "conclusion" ? <div className="metric-strip">
-            <Stat label="Prontas após revisão" value={reviewStats.ready} />
-            <Stat label="Com avisos" value={reviewStats.warnings} tone="warning" />
-            <Stat label="Possíveis duplicatas" value={reviewStats.duplicates} tone="warning" />
-            <Stat label="Já importadas" value={reviewStats.imported} tone="success" />
+            <Stat label={I.statReady} value={reviewStats.ready} />
+            <Stat label={I.statWarnings} value={reviewStats.warnings} tone="warning" />
+            <Stat label={I.statDuplicates} value={reviewStats.duplicates} tone="warning" />
+            <Stat label={I.statImported} value={reviewStats.imported} tone="success" />
           </div> : null}
 
-          {stage === "conclusion" ? <section className="import-result" aria-labelledby="import-result-title"><h2 id="import-result-title">Resultado da importação</h2><div className="space-y-4">
-            <p>{completion?.failed ? "A finalização encontrou uma falha; as questões ainda pendentes permanecem na revisão." : completion?.pending || selectedImport.pendingCount ? "As questões confirmadas entraram no Banco. As pendentes permanecem no staging." : "As questões selecionadas foram adicionadas ao Banco de Questões."}</p>
-            <p className="text-sm text-muted-foreground">{completion?.added ?? selectedImport.confirmedCount ?? 0} adicionada(s) nesta finalização · {selectedImport.confirmedCount ?? 0} importada(s) ao todo · {(selectedImport.pendingCount ?? 0) + (selectedImport.reviewCount ?? 0)} ainda pendente(s).</p>
-            <div className="flex flex-wrap gap-2"><Button asChild><a href="/banco">Ver no Banco de Questões</a></Button><Button variant="outline" onClick={()=>{currentImport.current=null;setSelectedImport(null);setStage("review");}}>Fazer nova importação</Button>{(selectedImport.pendingCount ?? 0)+(selectedImport.reviewCount ?? 0)>0?<Button variant="secondary" onClick={()=>setStage("review")}>Revisar pendentes</Button>:null}</div>
+          {stage === "conclusion" ? <section className="import-result" aria-labelledby="import-result-title"><h2 id="import-result-title">{I.resultTitle}</h2><div className="space-y-4">
+            <p>{completion?.failed ? I.resultFailed : completion?.pending || selectedImport.pendingCount ? I.resultPartial : I.resultDone}</p>
+            <p className="text-sm text-muted-foreground">{I.resultCounts(completion?.added ?? selectedImport.confirmedCount ?? 0, selectedImport.confirmedCount ?? 0, (selectedImport.pendingCount ?? 0) + (selectedImport.reviewCount ?? 0))}</p>
+            <div className="flex flex-wrap gap-2"><Button asChild><a href="/banco">{I.viewBank}</a></Button><Button variant="outline" onClick={()=>{currentImport.current=null;setSelectedImport(null);setStage("review");}}>{I.another}</Button>{(selectedImport.pendingCount ?? 0)+(selectedImport.reviewCount ?? 0)>0?<Button variant="secondary" onClick={()=>setStage("review")}>{I.reviewPending}</Button>:null}</div>
           </div></section> : null}
 
-          {stage !== "conclusion" ? <section className="import-selection" aria-label={stage==="review"?"Seleção para revisão":"Seleção para confirmação"}>
+          {stage !== "conclusion" ? <section className="import-selection" aria-label={stage==="review"?I.selectionReview:I.selectionConfirm}>
               <label className="flex min-w-0 items-center gap-3 text-sm font-medium">
                 <Checkbox
                   checked={selection.allSelected ? true : selection.someSelected ? "indeterminate" : false}
                   onCheckedChange={(checked) => stage==="review" ? setPreparationIds(checked === true ? selection.applicableIds : []) : setSelectedCandidateIds(checked === true ? selection.applicableIds : [])}
                   disabled={!selection.total}
-                  aria-label={stage==="review"?"Selecionar candidatas para preparar nesta importação":"Selecionar todas as questões revisadas para importar"}
+                  aria-label={stage==="review"?I.selectPrepare:I.selectAllReviewed}
                 />
-                <span className="min-w-0">{stage==="review"?"Para preparar nesta importação":"Serão importadas nesta finalização"}</span>
+                <span className="min-w-0">{stage==="review"?I.toPrepare:I.toImport}</span>
               </label>
               <span className="text-sm text-muted-foreground sm:ml-auto">
-                {selection.selectedCount} de {selection.total} selecionada(s)
+                {I.selectedOf(selection.selectedCount, selection.total)}
               </span>
               {!selection.allSelected && selection.total ? (
                 <Button
@@ -537,7 +536,7 @@ export function QuestionImporter() {
                   className="w-full sm:w-auto"
                   onClick={() => stage==="review"?setPreparationIds(selection.applicableIds):setSelectedCandidateIds(selection.applicableIds)}
                 >
-                  Selecionar todas
+                  {I.selectAll}
                 </Button>
               ) : null}
               {selection.selectedCount ? (
@@ -547,22 +546,22 @@ export function QuestionImporter() {
                   className="w-full sm:w-auto"
                   onClick={() => stage==="review"?setPreparationIds([]):setSelectedCandidateIds([])}
                 >
-                  Desmarcar todas
+                  {I.unselectAll}
                 </Button>
               ) : null}
-              {stage==="review"&&selection.selectedCount?<><Button type="button" variant="secondary" disabled={processing} onClick={()=>void saveSelected()}>Salvar revisão das selecionadas</Button><Button type="button" disabled={processing} onClick={()=>void confirmSelected(preparationIds,true)}>Confirmar/importar selecionadas</Button></>:null}
+              {stage==="review"&&selection.selectedCount?<><Button type="button" variant="secondary" disabled={processing} onClick={()=>void saveSelected()}>{I.saveSelected}</Button><Button type="button" disabled={processing} onClick={()=>void confirmSelected(preparationIds,true)}>{I.confirmSelected}</Button></>:null}
           </section> : null}
 
           {stage === "review" ? <><details className="import-answer-key">
-            <summary className="text-sm font-medium">Relacionar gabarito separado <span className="ml-2 font-normal text-muted-foreground">Opcional</span></summary>
+            <summary className="text-sm font-medium">{I.separateKey} <span className="ml-2 font-normal text-muted-foreground">{I.optional}</span></summary>
             <div className="import-answer-key-fields">
               <div>
-                <Label htmlFor="answer-key">Cole somente se o gabarito não estava no mesmo documento</Label>
+                <Label htmlFor="answer-key">{I.separateKeyLabel}</Label>
                 <Textarea
                   id="answer-key"
                   rows={4}
                   className="mt-2 font-mono text-sm"
-                  placeholder={"1 C\n2 D\n3 ANULADA"}
+                  placeholder={I.separateKeyPlaceholder}
                   value={answerKeyText}
                   onChange={(event) => setAnswerKeyText(event.target.value)}
                 />
@@ -572,12 +571,12 @@ export function QuestionImporter() {
                 onClick={() => updateImport("apply-answer-key", { text: answerKeyText })}
                 disabled={processing || !answerKeyText.trim()}
               >
-                Relacionar gabarito
+                {I.applyKey}
               </Button>
             </div>
           </details>
 
-          <div className="import-candidate-list" aria-label="Candidatas em revisão">
+          <div className="import-candidate-list" aria-label={I.candidates}>
             {selectedImport.candidates.map((candidate) => (
               <CandidateEditor
                 key={candidate.id}
@@ -603,38 +602,38 @@ export function QuestionImporter() {
           {!selectedImport.candidates.length ? (
             <Card className="border-dashed">
               <CardContent className="py-10 text-center text-muted-foreground">
-                Nenhuma questão foi detectada. Verifique o texto extraído ou use outro arquivo.
+                {I.noneDetected}
               </CardContent>
             </Card>
           ) : null}</> : null}
 
-          {stage === "conference" ? <section className="import-conference" aria-label="Conferência anterior à gravação">
-            <p className="text-sm text-muted-foreground">Confira as {selectedImport.candidates.filter((candidate)=>candidate.reviewState==="Revisada").length} questões aptas. Somente as marcadas nesta etapa entrarão no Banco; as demais continuam no staging.</p>
+          {stage === "conference" ? <section className="import-conference" aria-label={I.conference}>
+            <p className="text-sm text-muted-foreground">{I.conferenceHint(selectedImport.candidates.filter((candidate)=>candidate.reviewState==="Revisada").length)}</p>
             {selectedImport.candidates.filter((candidate)=>candidate.reviewState==="Revisada").map((candidate)=>{
               const base=selectedImport.baseTexts.find((item)=>item.id===candidate.baseTextCandidateId);
               return <article key={candidate.id} className="import-conference-question">
-                <label className="flex items-center gap-3 font-medium"><Checkbox checked={selectedCandidateIds.includes(candidate.id)} onCheckedChange={(value)=>toggleCandidate(candidate.id, value===true)} aria-label={`Importar questão ${candidate.detectedNumber||candidate.id}`}/><span>Questão {candidate.detectedNumber||candidate.id}</span></label>
-                <p className="break-words text-sm text-muted-foreground">{[candidate.disciplineName,candidate.topicName,candidate.subtopic,candidate.sourceType,candidate.status,candidate.difficulty].filter(Boolean).join(" → ")}</p>
+                <label className="flex items-center gap-3 font-medium"><Checkbox checked={selectedCandidateIds.includes(candidate.id)} onCheckedChange={(value)=>toggleCandidate(candidate.id, value===true)} aria-label={I.importQuestion(String(candidate.detectedNumber||candidate.id))}/><span>{I.question(String(candidate.detectedNumber||candidate.id))}</span></label>
+                <p className="break-words text-sm text-muted-foreground">{[candidate.disciplineName,topicLabel(t, candidate.topicName),candidate.subtopic,enumLabel(t, "sourceType", candidate.sourceType),enumLabel(t, "questionStatus", candidate.status),difficultyLabel(t, candidate.difficulty)].filter(Boolean).join(" → ")}</p>
                 <p className="import-conference-excerpt">{candidate.statement}</p>
-                <p className="text-sm">{candidate.options.length} alternativas · gabarito {candidate.answerKey||"não identificado"} · comentário {candidate.comment?`${candidate.commentOrigin} / ${candidate.commentReviewStatus}`:"indisponível"}{base?" · texto-base compartilhado":""}</p>
-                {candidate.visualReviewRequired?<p className="text-sm text-[var(--warning)]">Possui elemento visual — confira o arquivo antes da finalização.</p>:null}
-                <details><summary className="cursor-pointer text-sm font-medium">Ver questão completa</summary><div className="import-complete-content">{base?<section className="import-base"><h3>{base.title || "Texto-base"}</h3><p>{base.content}</p></section>:null}<MediaGallery images={base?.images} label="Imagens do texto-base"/><p>{candidate.statement}</p><MediaGallery images={candidate.images} label="Imagens da questão"/>{candidate.options.map((option)=><div className="read-only-option" key={option.label}><strong className="answer-marker">{option.label})</strong><span>{option.content}</span></div>)}{candidate.comment?<p>Comentário: {candidate.comment}</p>:null}</div></details>
+                <p className="text-sm">{I.summary(candidate.options.length, candidate.answerKey||I.keyMissing, candidate.comment?`${enumLabel(t, "commentOrigin", candidate.commentOrigin)} / ${enumLabel(t, "commentReviewStatus", candidate.commentReviewStatus)}`:I.commentMissing, Boolean(base))}</p>
+                {candidate.visualReviewRequired?<p className="text-sm text-[var(--warning)]">{I.visualCheck}</p>:null}
+                <details><summary className="cursor-pointer text-sm font-medium">{I.viewFull}</summary><div className="import-complete-content">{base?<section className="import-base"><h3>{base.title || I.passage}</h3><p>{base.content}</p></section>:null}<MediaGallery images={base?.images} label={I.passageImages}/><p>{candidate.statement}</p><MediaGallery images={candidate.images} label={I.questionImages}/>{candidate.options.map((option)=><div className="read-only-option" key={option.label}><strong className="answer-marker">{option.label})</strong><span>{option.content}</span></div>)}{candidate.comment?<p>{I.commentPrefix(candidate.comment)}</p>:null}</div></details>
               </article>;
             })}
-            <Button variant="outline" onClick={()=>setStage("review")}>Editar / voltar para revisão</Button>
+            <Button variant="outline" onClick={()=>setStage("review")}>{I.backToReview}</Button>
           </section> : null}
 
           {stage !== "conclusion" && selectedImport.status !== "Cancelada" && selectedImport.status !== "Importado" ? (
             <div className="flex justify-end">
               <Button variant="outline" onClick={() => setConfirmCancel(true)} disabled={processing}>
-                Cancelar esta importação
+                {I.cancelImport}
               </Button>
             </div>
           ) : null}
         </div>
       )}
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
-        <AlertDialogContent data-import-dialog=""><AlertDialogHeader><AlertDialogTitle>Descartar a importação pendente?</AlertDialogTitle><AlertDialogDescription>Os candidatos ainda não importados e suas revisões serão removidos. Questões já confirmadas no banco e seu histórico serão preservados.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Continuar revisando</AlertDialogCancel><AlertDialogAction onClick={() => updateImport("cancel")}>Descartar pendentes</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        <AlertDialogContent data-import-dialog=""><AlertDialogHeader><AlertDialogTitle>{I.discardTitle}</AlertDialogTitle><AlertDialogDescription>{I.discardBody}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{I.keepReviewing}</AlertDialogCancel><AlertDialogAction onClick={() => updateImport("cancel")}>{I.discard}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
     </div>
   );
@@ -647,9 +646,11 @@ function ImportHistory({
   imports: ImportSummary[];
   onOpen: (id: number) => void;
 }) {
+  const { t, formatDateTime: formatDate } = useI18n();
+  const I = t.importer;
   return (
     <aside className="import-history" aria-labelledby="import-history-title">
-      <header className="import-section-heading"><h2 id="import-history-title">Importações recentes</h2></header>
+      <header className="import-section-heading"><h2 id="import-history-title">{I.recent}</h2></header>
       <div>
         {imports.filter((item) => item.sourceKind !== "Gabarito").length ? (
           <div className="divide-y">
@@ -668,7 +669,7 @@ function ImportHistory({
                   <span className="min-w-0 flex-1">
                     <span className="import-history-name">{item.originalName}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      {item.detectedQuestionCount} questão(ões) · {formatDate(item.importedAt)}
+                      {I.recentItem(item.detectedQuestionCount, formatDate(item.importedAt))}
                     </span>
                   </span>
                   <ChevronRight className="size-4 text-muted-foreground" />
@@ -676,7 +677,7 @@ function ImportHistory({
               ))}
           </div>
         ) : (
-          <p className="p-6 text-sm text-muted-foreground">Nenhuma importação realizada ainda.</p>
+          <p className="p-6 text-sm text-muted-foreground">{I.noImports}</p>
         )}
       </div>
     </aside>
@@ -719,6 +720,9 @@ function CandidateEditor({
   onError: (message: string) => void;
   locked: boolean;
 }) {
+  const { t } = useI18n();
+  const I = t.importer;
+  const C = t.catalog;
   const [draft, setDraft] = useState(candidate);
   const [yearText, setYearText] = useState(candidate.year ? String(candidate.year) : "");
   useEffect(()=>{onDraft(()=>({...draft,year:yearText}));return ()=>onDraft(null);},[draft,yearText,onDraft]);
@@ -767,7 +771,7 @@ function CandidateEditor({
     onError("");
     const year = parseQuestionYear(yearText);
     if (!action && year === undefined) {
-      onError("Informe um ano válido com quatro dígitos (AAAA).");
+      onError(I.yearInvalid);
       return;
     }
     setSaving(true);
@@ -778,11 +782,11 @@ function CandidateEditor({
         body: JSON.stringify(action ? { action } : {...draft, action:"review", year}),
       });
       const payload = await readJson<ApiError & {state?:string}>(response);
-      if (!response.ok) throw new Error(payload.error || "Não foi possível salvar a revisão.");
-      toast.success(action === "remove" ? "Candidato removido da importação." : payload.state === "Pendente" ? "Edições salvas. Resolva as pendências e salve novamente para concluir a revisão." : "Revisão salva.");
+      if (!response.ok) throw new Error(payload.error || I.saveFailed);
+      toast.success(action === "remove" ? I.candidateRemoved : payload.state === "Pendente" ? I.editsSaved : I.reviewSaved);
       await onSaved();
     } catch (reason) {
-      onError(reason instanceof Error ? reason.message : "Não foi possível salvar a revisão.");
+      onError(reason instanceof Error ? reason.message : I.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -795,9 +799,9 @@ function CandidateEditor({
       const payload = await response.json() as {error?:string;linked?:number};
       if(!response.ok) throw new Error(payload.error);
       window.dispatchEvent(new Event("bank-meta-changed"));
-      toast.success(`${value} criada e vinculada a ${payload.linked ?? 0} questão(ões).`);
+      toast.success(I.linked(value, payload.linked ?? 0));
       onMediaChanged();
-    } catch(reason) { onError(reason instanceof Error?reason.message:"Não foi possível criar e vincular."); }
+    } catch(reason) { onError(reason instanceof Error?reason.message:I.linkFailed); }
     finally { setSaving(false); }
   }
 
@@ -810,20 +814,20 @@ function CandidateEditor({
             checked={selected}
             onCheckedChange={(value) => onSelect(Boolean(value))}
             disabled={inactive}
-            aria-label={`Selecionar questão ${candidate.detectedNumber || candidate.id}`}
+            aria-label={I.selectCandidate(String(candidate.detectedNumber || candidate.id))}
           />
-          <h3 id={`candidate-title-${candidate.id}`}><Label htmlFor={`select-candidate-${candidate.id}`}>Questão {candidate.detectedNumber || "sem número"}</Label></h3>
+          <h3 id={`candidate-title-${candidate.id}`}><Label htmlFor={`select-candidate-${candidate.id}`}>{I.question(String(candidate.detectedNumber || I.noNumber))}</Label></h3>
           <Badge variant={candidate.reviewState === "Importada" ? "default" : "secondary"}>
-            {candidate.reviewState}
+            {enumLabel(t, "importStatus", candidate.reviewState)}
           </Badge>
-          {candidate.answerKey === "ANULADA" ? <Badge variant="destructive">Anulada</Badge> : null}
-          {candidate.comment ? <Badge variant="outline">Comentada</Badge> : null}
+          {candidate.answerKey === "ANULADA" ? <Badge variant="destructive">{I.annulled}</Badge> : null}
+          {candidate.comment ? <Badge variant="outline">{I.commented}</Badge> : null}
           {candidate.duplicateQuestionIds.length ? (
             <Badge className="tone-warning" variant="outline">
-              Possível duplicata
+              {I.possibleDuplicate}
             </Badge>
           ) : null}
-          <Button type="button" variant="ghost" size="sm" className="ml-auto" aria-expanded={!collapsed} aria-controls={`editor-${candidate.id}`} onClick={()=>setCollapsed((value)=>!value)}>{collapsed ? "Abrir questão" : "Recolher"}</Button>
+          <Button type="button" variant="ghost" size="sm" className="ml-auto" aria-expanded={!collapsed} aria-controls={`editor-${candidate.id}`} onClick={()=>setCollapsed((value)=>!value)}>{collapsed ? I.openQuestion : I.collapse}</Button>
         </div>
         {collapsed ? <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{draft.statement}</p> : null}
       </header>
@@ -832,20 +836,20 @@ function CandidateEditor({
         {candidate.warnings.length && !inactive ? (
           <Alert>
             <AlertTriangle />
-            <AlertTitle>Verifique antes de confirmar</AlertTitle>
+            <AlertTitle>{I.checkFirst}</AlertTitle>
             <AlertDescription>{candidate.warnings.join(" ")}</AlertDescription>
           </Alert>
         ) : null}
 
-        {candidate.conflicts?.length ? <Alert variant="destructive"><AlertTriangle/><AlertTitle>CONFLITO DE METADADOS — REVISÃO NECESSÁRIA</AlertTitle><AlertDescription>{candidate.conflicts.map((item)=>`${item.field}: ${item.values.join(" × ")}`).join("; ")}</AlertDescription></Alert>:null}
+        {candidate.conflicts?.length ? <Alert variant="destructive"><AlertTriangle/><AlertTitle>{I.metadataConflict}</AlertTitle><AlertDescription>{candidate.conflicts.map((item)=>`${item.field}: ${item.values.join(" × ")}`).join("; ")}</AlertDescription></Alert>:null}
 
-        {candidate.visualReviewRequired ? <Alert><AlertTriangle/><AlertTitle>POSSUI ELEMENTO VISUAL — REVISÃO NECESSÁRIA</AlertTitle><AlertDescription>Confira a imagem, gráfico ou diagrama no arquivo original antes de efetivar a questão.</AlertDescription></Alert>:null}
-        {!inactive?<MediaEditor owner="candidate" id={candidate.id} initialImages={candidate.images} onChanged={onMediaChanged}/>:<MediaGallery images={candidate.images} label="Imagens da candidata"/>}
+        {candidate.visualReviewRequired ? <Alert><AlertTriangle/><AlertTitle>{I.visualTitle}</AlertTitle><AlertDescription>{I.visualBody}</AlertDescription></Alert>:null}
+        {!inactive?<MediaEditor owner="candidate" id={candidate.id} initialImages={candidate.images} onChanged={onMediaChanged}/>:<MediaGallery images={candidate.images} label={I.candidateImages}/>}
 
-        {candidate.missingEntities?.length ? <section className="tone-warning min-w-0 rounded-lg border p-4"><h3 className="font-medium">Entidades ainda não cadastradas</h3><p className="mt-1 text-sm">Confira o nome e a hierarquia. Após editar metadados, salve a revisão para atualizar as pendências antes de criar.</p><div className="mt-3">{candidate.missingEntities.map((entry)=><div className="entity-to-link" key={`${entry.kind}-${entry.normalized}`}><div><p className="text-xs font-semibold">{({discipline:"Disciplina",topic:"Assunto",subtopic:"Subassunto",board:"Banca",organization:"Órgão",contest:"Concurso",role:"Cargo",difficulty:"Dificuldade"} as Record<string,string>)[entry.kind] || entry.kind}</p><p className="mt-1 text-sm leading-6">{entry.value}</p></div><Button type="button" size="sm" variant="outline" aria-label={`Criar e vincular: ${entry.value}`} onClick={()=>{ setEntityToLink(entry); setLinkAll(true); }} disabled={saving || inactive || entityEdits}><Plus className="shrink-0"/>Criar e vincular</Button></div>)}</div></section>:null}
+        {candidate.missingEntities?.length ? <section className="tone-warning min-w-0 rounded-lg border p-4"><h3 className="font-medium">{I.missingTitle}</h3><p className="mt-1 text-sm">{I.missingHint}</p><div className="mt-3">{candidate.missingEntities.map((entry)=><div className="entity-to-link" key={`${entry.kind}-${entry.normalized}`}><div><p className="text-xs font-semibold">{({discipline:C.subject,topic:C.topic,subtopic:C.subtopic,board:C.board,organization:C.organization,contest:C.contest,role:C.role,difficulty:C.difficulty} as Record<string,string>)[entry.kind] || entry.kind}</p><p className="mt-1 text-sm leading-6">{entry.value}</p></div><Button type="button" size="sm" variant="outline" aria-label={I.createLinkLabel(entry.value)} onClick={()=>{ setEntityToLink(entry); setLinkAll(true); }} disabled={saving || inactive || entityEdits}><Plus className="shrink-0"/>{I.createLink}</Button></div>)}</div></section>:null}
 
         <div>
-          <Label htmlFor={`statement-${candidate.id}`}>Enunciado</Label>
+          <Label htmlFor={`statement-${candidate.id}`}>{I.statement}</Label>
           <Textarea
             id={`statement-${candidate.id}`}
             rows={5}
@@ -857,19 +861,19 @@ function CandidateEditor({
         </div>
 
         {selectedBaseText ? (
-          <section className="import-base" aria-label="Texto-base compartilhado">
-            <h4>{selectedBaseText.title || "Texto-base"}</h4>
-            <p className="import-base-context">Conteúdo compartilhado neste documento</p>
+          <section className="import-base" aria-label={I.sharedPassage}>
+            <h4>{selectedBaseText.title || I.passage}</h4>
+            <p className="import-base-context">{I.sharedContent}</p>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
               {selectedBaseText.content}
             </p>
-            {!inactive && !selectedBaseText.confirmedBaseTextId?<MediaEditor owner="importBaseText" id={selectedBaseText.id} initialImages={selectedBaseText.images} onChanged={onMediaChanged}/>:<MediaGallery images={selectedBaseText.images} label="Imagens do texto-base"/>}
+            {!inactive && !selectedBaseText.confirmedBaseTextId?<MediaEditor owner="importBaseText" id={selectedBaseText.id} initialImages={selectedBaseText.images} onChanged={onMediaChanged}/>:<MediaGallery images={selectedBaseText.images} label={I.passageImages}/>}
           </section>
         ) : null}
 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <Label>Alternativas</Label>
+            <Label>{I.options}</Label>
             {!inactive ? (
               <Button type="button" variant="outline" size="sm" onClick={addOption} disabled={draft.options.length >= 26}>
                 <Plus /> Alternativa
@@ -887,10 +891,10 @@ function CandidateEditor({
                 value={option.content}
                 onChange={(event) => updateOption(index, event.target.value)}
                 disabled={inactive}
-                aria-label={`Alternativa ${option.label}`}
+                aria-label={I.option(option.label)}
               />
               {!inactive && draft.options.length > 2 ? (
-                <Button type="button" variant="ghost" size="icon" onClick={() => removeOption(index)} aria-label={`Remover alternativa ${option.label}`}>
+                <Button type="button" variant="ghost" size="icon" onClick={() => removeOption(index)} aria-label={I.removeOption(option.label)}>
                   <Trash2 />
                 </Button>
               ) : null}
@@ -899,137 +903,137 @@ function CandidateEditor({
         </div>
 
         <div>
-          <Label htmlFor={`comment-${candidate.id}`}>Comentário</Label>
+          <Label htmlFor={`comment-${candidate.id}`}>{I.comment}</Label>
           <Textarea
             id={`comment-${candidate.id}`}
             rows={7}
             className="mt-2"
-            placeholder="Não disponível"
+            placeholder={I.notAvailable}
             value={draft.comment || ""}
             onChange={(event) => update("comment", event.target.value || null)}
             disabled={inactive}
           />
           <p className="mt-2 text-xs text-muted-foreground">
-            Opcional. A explicação será mostrada após a resposta.
+            {I.commentHint}
           </p>
         </div>
 
         <div className="import-fields">
-          <SelectField label="Origem do comentário">
+          <SelectField label={I.commentOrigin}>
             <Select value={draft.commentOrigin} onValueChange={(value) => update("commentOrigin", value)} disabled={inactive}>
-              <SelectTrigger aria-label="Origem do comentário"><SelectValue>{draft.commentOrigin}</SelectValue></SelectTrigger>
+              <SelectTrigger aria-label={I.commentOrigin}><SelectValue>{enumLabel(t, "commentOrigin", draft.commentOrigin)}</SelectValue></SelectTrigger>
               <SelectContent data-import-select="">
-                {['Material original', 'Elaborado pelo professor', 'ChatGPT', 'Manual', 'Não informada'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                {['Material original', 'Elaborado pelo professor', 'ChatGPT', 'Manual', 'Não informada'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "commentOrigin", item)}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>
-          <SelectField label="Status do comentário">
+          <SelectField label={I.commentStatus}>
             <Select value={draft.commentReviewStatus} onValueChange={(value) => update("commentReviewStatus", value)} disabled={inactive}>
-              <SelectTrigger aria-label="Status do comentário"><SelectValue>{draft.commentReviewStatus}</SelectValue></SelectTrigger>
+              <SelectTrigger aria-label={I.commentStatus}><SelectValue>{enumLabel(t, "commentReviewStatus", draft.commentReviewStatus)}</SelectValue></SelectTrigger>
               <SelectContent data-import-select="">
-                {['Não revisado', 'Revisado'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                {['Não revisado', 'Revisado'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "commentReviewStatus", item)}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>
         </div>
 
         <div className="import-fields import-fields-wide">
-          <SelectField label="Gabarito">
+          <SelectField label={I.answerKey}>
             <Select
               value={draft.answerKey || EMPTY_VALUE}
               onValueChange={(value) => update("answerKey", value === EMPTY_VALUE ? null : value)}
               disabled={inactive}
             >
-              <SelectTrigger aria-label="Gabarito"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={I.answerKey}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
-                <SelectItem value={EMPTY_VALUE}>Não identificado</SelectItem>
+                <SelectItem value={EMPTY_VALUE}>{I.notIdentified}</SelectItem>
                 {draft.options.map((option) => <SelectItem key={option.label} value={option.label}>{option.label}</SelectItem>)}
-                <SelectItem value="ANULADA">Anulada</SelectItem>
+                <SelectItem value="ANULADA">{I.annulled}</SelectItem>
               </SelectContent>
             </Select>
           </SelectField>
-          <SelectField label="Disciplina">
+          <SelectField label={I.subject}>
             <Select
               value={draft.disciplineId ? String(draft.disciplineId) : EMPTY_VALUE}
               onValueChange={(value) => {onDirty();setDraft((current) => ({...current, disciplineId: value === EMPTY_VALUE ? null : Number(value), topicId:null, topicName:null, subtopicId:null, subtopic:null}));}}
               disabled={inactive}
             >
-              <SelectTrigger aria-label="Disciplina"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={I.subject}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
-                <SelectItem value={EMPTY_VALUE}>Não classificada</SelectItem>
+                <SelectItem value={EMPTY_VALUE}>{I.unclassified}</SelectItem>
                 {disciplines.map((discipline) => <SelectItem key={discipline.id} value={String(discipline.id)}>{discipline.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>
-          <SelectField label="Texto-base">
+          <SelectField label={I.passage}>
             <Select
               value={draft.baseTextCandidateId ? String(draft.baseTextCandidateId) : EMPTY_VALUE}
               onValueChange={(value) => update("baseTextCandidateId", value === EMPTY_VALUE ? null : Number(value))}
               disabled={inactive}
             >
-              <SelectTrigger aria-label="Texto-base"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={I.passage}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
-                <SelectItem value={EMPTY_VALUE}>Sem texto-base</SelectItem>
+                <SelectItem value={EMPTY_VALUE}>{I.noPassage}</SelectItem>
                 {baseTexts.map((baseText) => <SelectItem key={baseText.id} value={String(baseText.id)}>{baseText.title || `Texto ${baseText.id}`}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>
-          <SelectField label="Origem da questão">
+          <SelectField label={I.questionSource}>
             <Select value={draft.sourceType} onValueChange={(value) => update("sourceType", value)} disabled={inactive}>
-              <SelectTrigger aria-label="Origem da questão"><SelectValue>{draft.sourceType}</SelectValue></SelectTrigger>
+              <SelectTrigger aria-label={I.questionSource}><SelectValue>{enumLabel(t, "sourceType", draft.sourceType)}</SelectValue></SelectTrigger>
               <SelectContent data-import-select="">
-                <SelectItem value="Oficial">Oficial</SelectItem>
-                <SelectItem value="Material externo">Material externo</SelectItem>
-                <SelectItem value="Manual">Manual</SelectItem>
-                <SelectItem value="Gerada por IA">Gerada por IA</SelectItem>
+                <SelectItem value="Oficial">{enumLabel(t, "sourceType", "Oficial")}</SelectItem>
+                <SelectItem value="Material externo">{enumLabel(t, "sourceType", "Material externo")}</SelectItem>
+                <SelectItem value="Manual">{enumLabel(t, "sourceType", "Manual")}</SelectItem>
+                <SelectItem value="Gerada por IA">{enumLabel(t, "sourceType", "Gerada por IA")}</SelectItem>
               </SelectContent>
             </Select>
           </SelectField>
         </div>
 
         <div className="import-fields">
-          <SelectField label="Confiança da classificação">
+          <SelectField label={I.classificationConfidence}>
             <Select
               value={draft.classificationConfidence}
               onValueChange={(value) => update("classificationConfidence", value)}
               disabled={inactive}
             >
-              <SelectTrigger aria-label="Confiança da classificação"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={I.classificationConfidence}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
-                {['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                {['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>
           <div className="rounded-xl border bg-muted/25 p-3 text-sm">
             <p className="font-medium">
               {draft.classificationMethod === "Automática"
-                ? "Classificação automática por regras"
-                : draft.classificationMethod}
+                ? I.automaticRules
+                : enumLabel(t, "classificationMethod", draft.classificationMethod)}
             </p>
             <p className="mt-1 text-muted-foreground">
               {draft.classificationReviewRequired
-                ? "Revisão da classificação necessária. Ao salvar, a sugestão será confirmada manualmente."
+                ? I.reviewRequired
                 : draft.classificationMethod === "Automática"
-                  ? "Sugestão automática com confiança alta. Ao salvar, ela será confirmada manualmente."
-                  : "Classificação já confirmada."}
+                  ? I.autoHigh
+                  : I.alreadyConfirmed}
             </p>
           </div>
         </div>
 
-        <SelectField label="Status da questão"><Select value={draft.status || "Ativa"} onValueChange={(value)=>update("status",value)} disabled={inactive}><SelectTrigger aria-label="Status da questão"><SelectValue>{draft.status}</SelectValue></SelectTrigger><SelectContent data-import-select="">{['Ativa','Anulada','Desatualizada','Sem gabarito','Em revisão'].map((value)=><SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></SelectField>
+        <SelectField label={I.questionStatus}><Select value={draft.status || "Ativa"} onValueChange={(value)=>update("status",value)} disabled={inactive}><SelectTrigger aria-label={I.questionStatus}><SelectValue>{enumLabel(t, "questionStatus", draft.status)}</SelectValue></SelectTrigger><SelectContent data-import-select="">{['Ativa','Anulada','Desatualizada','Sem gabarito','Em revisão'].map((value)=><SelectItem key={value} value={value}>{enumLabel(t, "questionStatus", value)}</SelectItem>)}</SelectContent></Select></SelectField>
         <details className="import-metadata">
-          <summary className="cursor-pointer text-sm font-medium">Metadados e identificação</summary>
-          <p className="mt-3 text-xs text-muted-foreground">Estrutura: {candidate.confidence}% de confiança · {candidate.classificationMethod} · Classificação: {candidate.classificationConfidence}</p>
+          <summary className="cursor-pointer text-sm font-medium">{I.metadata}</summary>
+          <p className="mt-3 text-xs text-muted-foreground">{I.structure(`${candidate.confidence}%`, enumLabel(t, "classificationMethod", candidate.classificationMethod), enumLabel(t, "level", candidate.classificationConfidence))}</p>
           <div className="import-fields import-fields-wide mt-4">
-            <InputField label="Número" value={draft.detectedNumber || ""} onChange={(value) => update("detectedNumber", value)} disabled={inactive} />
-            <InputField label="Banca" value={draft.board || ""} onChange={(value) => update("board", value)} disabled={inactive} />
-            <InputField label="Órgão" value={draft.organization || ""} onChange={(value) => update("organization", value)} disabled={inactive} />
-            <div><Label htmlFor={`import-year-${candidate.id}`}>Ano</Label><Input id={`import-year-${candidate.id}`} inputMode="numeric" maxLength={4} placeholder="AAAA" className="mt-2 bg-background" value={yearText} onChange={(event)=>{onDirty();setYearText(event.target.value);}} disabled={inactive} /></div>
-            <InputField label="Concurso / prova" value={draft.contest || ""} onChange={(value) => update("contest", value)} disabled={inactive} />
-            <InputField label="Dificuldade" value={draft.difficulty || ""} onChange={(value) => update("difficulty", value)} disabled={inactive} />
-            <InputField label="Cargo" value={draft.role || ""} onChange={(value) => update("role", value)} disabled={inactive} />
-            <InputField label="Assunto" value={draft.topicName || ""} onChange={(value) => {onDirty();setDraft((current)=>({...current,topicName:value,topicId:null,subtopicId:null,subtopic:null}));}} disabled={inactive} />
-            <InputField label="Subassunto" value={draft.subtopic || ""} onChange={(value) => {onDirty();setDraft((current)=>({...current,subtopic:value,subtopicId:null}));}} disabled={inactive} />
+            <InputField label={I.number} value={draft.detectedNumber || ""} onChange={(value) => update("detectedNumber", value)} disabled={inactive} />
+            <InputField label={C.board} value={draft.board || ""} onChange={(value) => update("board", value)} disabled={inactive} />
+            <InputField label={C.organization} value={draft.organization || ""} onChange={(value) => update("organization", value)} disabled={inactive} />
+            <div><Label htmlFor={`import-year-${candidate.id}`}>{I.year}</Label><Input id={`import-year-${candidate.id}`} inputMode="numeric" maxLength={4} placeholder={I.yearPlaceholder} className="mt-2 bg-background" value={yearText} onChange={(event)=>{onDirty();setYearText(event.target.value);}} disabled={inactive} /></div>
+            <InputField label={I.contestExam} value={draft.contest || ""} onChange={(value) => update("contest", value)} disabled={inactive} />
+            <InputField label={C.difficulty} value={draft.difficulty || ""} onChange={(value) => update("difficulty", value)} disabled={inactive} />
+            <InputField label={C.role} value={draft.role || ""} onChange={(value) => update("role", value)} disabled={inactive} />
+            <InputField label={C.topic} value={draft.topicName || ""} onChange={(value) => {onDirty();setDraft((current)=>({...current,topicName:value,topicId:null,subtopicId:null,subtopic:null}));}} disabled={inactive} />
+            <InputField label={C.subtopic} value={draft.subtopic || ""} onChange={(value) => {onDirty();setDraft((current)=>({...current,subtopic:value,subtopicId:null}));}} disabled={inactive} />
           </div>
           <label className="mt-4 flex items-center gap-2 text-sm">
             <Checkbox
@@ -1037,46 +1041,46 @@ function CandidateEditor({
               onCheckedChange={(value) => update("transcriptionCorrected", Boolean(value))}
               disabled={inactive}
             />
-            Correção de transcrição/OCR realizada
+            {I.transcription}
           </label>
         </details>
 
         {candidate.duplicateQuestionIds.length && !inactive ? (
           <div className="import-duplicate tone-warning">
-            <Label>Decisão sobre duplicata</Label>
+            <Label>{I.duplicateDecision}</Label>
             <Select
               value={draft.duplicateDecision || EMPTY_VALUE}
               onValueChange={(value) => update("duplicateDecision", value === EMPTY_VALUE ? null : value)}
             >
-              <SelectTrigger className="mt-2 max-w-md bg-background" aria-label="Decisão sobre duplicata"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="mt-2 max-w-md bg-background" aria-label={I.duplicateDecision}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
-                <SelectItem value={EMPTY_VALUE}>Escolha antes de confirmar</SelectItem>
-                <SelectItem value="manter">Manter ambas</SelectItem>
-                <SelectItem value="descartar">Descartar a nova</SelectItem>
-                <SelectItem value="substituir">Substituir a existente</SelectItem>
+                <SelectItem value={EMPTY_VALUE}>{I.chooseFirst}</SelectItem>
+                <SelectItem value="manter">{I.keepBoth}</SelectItem>
+                <SelectItem value="descartar">{I.discardNew}</SelectItem>
+                <SelectItem value="substituir">{I.replaceExisting}</SelectItem>
               </SelectContent>
             </Select>
-            <p className="mt-2 text-xs text-muted-foreground">Questão(ões) semelhante(s) no banco: {candidate.duplicateQuestionIds.join(", ")}. Nenhuma será apagada automaticamente.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{I.similar(candidate.duplicateQuestionIds.join(", "))}</p>
           </div>
         ) : null}
 
         {!inactive ? (
           <div className="flex flex-wrap justify-end gap-2 border-t pt-5">
             <Button type="button" variant="ghost" onClick={() => save("remove")} disabled={saving}>
-              <Trash2 /> Remover candidato
+              <Trash2 /> {I.removeCandidate}
             </Button>
             <Button type="button" onClick={() => save()} disabled={saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Save />}
-              {saving ? "Salvando..." : "Salvar revisão"}
+              {saving ? I.saving : I.saveReview}
             </Button>
           </div>
         ) : null}
       </div>
       </div>
       <AlertDialog open={Boolean(entityToLink)} onOpenChange={(open) => !open && setEntityToLink(null)}>
-        <AlertDialogContent data-import-dialog="" className="min-w-0"><AlertDialogHeader><AlertDialogTitle>Criar e vincular entidade?</AlertDialogTitle><AlertDialogDescription className="break-words">{entityToLink?.value}. O cadastro será vinculado à questão atual. Assuntos e subassuntos respeitam a mesma entidade superior.</AlertDialogDescription></AlertDialogHeader>
-          <label className="flex items-start gap-3 text-sm"><Checkbox checked={linkAll} onCheckedChange={(checked) => setLinkAll(checked === true)} /><span>Vincular também aos candidatos equivalentes desta importação</span></label>
-          <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={() => { if (entityToLink) void createAndLink(entityToLink.kind, entityToLink.value, linkAll); }}>Criar e vincular</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogContent data-import-dialog="" className="min-w-0"><AlertDialogHeader><AlertDialogTitle>{I.linkTitle}</AlertDialogTitle><AlertDialogDescription className="break-words">{I.linkBody(entityToLink?.value ?? "")}</AlertDialogDescription></AlertDialogHeader>
+          <label className="flex items-start gap-3 text-sm"><Checkbox checked={linkAll} onCheckedChange={(checked) => setLinkAll(checked === true)} /><span>{I.linkAll}</span></label>
+          <AlertDialogFooter><AlertDialogCancel>{I.cancel}</AlertDialogCancel><AlertDialogAction onClick={() => { if (entityToLink) void createAndLink(entityToLink.kind, entityToLink.value, linkAll); }}>{I.createLink}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </article>

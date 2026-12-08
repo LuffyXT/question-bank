@@ -1,5 +1,23 @@
 import { env } from "cloudflare:workers";
 import { getSessionUser } from "@/lib/server/session-user";
+import { LOCALE_HEADER, localeFromCookieHeader, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
+
+// Mensagens do próprio proxy, no idioma do cookie (inglês por padrão).
+const PROXY_MESSAGES: Record<Locale, { unauthorized: string; upstreamAuth: string; timeout: string; transport: string }> = {
+  en: {
+    unauthorized: "Unauthorized access.",
+    upstreamAuth: "Authentication between the Site and the API Worker failed.",
+    timeout: "The API Worker took too long to respond. Check the saved state before trying again.",
+    transport: "Communication between the Site and the API Worker failed. Check the saved state before trying again.",
+  },
+  "pt-BR": {
+    unauthorized: "Acesso não autorizado.",
+    upstreamAuth: "A autenticação entre Site e Worker falhou.",
+    timeout: "O Worker demorou além do limite para responder. Confira o estado salvo antes de tentar novamente.",
+    transport: "A comunicação entre Site e Worker falhou. Confira o estado salvo antes de tentar novamente.",
+  },
+};
 
 // This module is imported only by Next API handlers, never by client components.
 // Production: the API Worker has no public URL and is reached through the
@@ -34,12 +52,14 @@ function upstreamFor(request: Request): Upstream {
 }
 
 export async function proxyDomainRequest(request: Request): Promise<Response> {
-  if (!await getSessionUser()) return Response.json({ error: "Acesso não autorizado." }, { status: 401 });
+  const locale = localeFromCookieHeader(request.headers.get("cookie")) ?? DEFAULT_LOCALE;
+  const text = PROXY_MESSAGES[locale];
+  if (!await getSessionUser()) return Response.json({ error: text.unauthorized }, { status: 401 });
   const requestId = crypto.randomUUID();
   const started = Date.now();
   try {
     const { url, secret, origin, send } = upstreamFor(request);
-    const headers = new Headers({ authorization: `Bearer ${secret}`, "x-banco-site-origin": origin, "x-banco-request-id": requestId });
+    const headers = new Headers({ authorization: `Bearer ${secret}`, "x-banco-site-origin": origin, "x-banco-request-id": requestId, [LOCALE_HEADER]: locale });
     for (const name of ["content-type", "origin", "sec-fetch-site"]) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
@@ -52,7 +72,7 @@ export async function proxyDomainRequest(request: Request): Promise<Response> {
     });
     if (upstream.status === 401) {
       console.error("banco_api_proxy",{requestId,path:url.pathname,category:"upstream_auth",elapsedMs:Date.now()-started});
-      return Response.json({error:"A autenticação entre Site e Worker falhou.",code:"UPSTREAM_AUTH",requestId},{status:502});
+      return Response.json({error:text.upstreamAuth,code:"UPSTREAM_AUTH",requestId},{status:502});
     }
     if (upstream.status >= 500) console.error("banco_api_proxy",{requestId,path:url.pathname,category:"upstream_error",status:upstream.status,elapsedMs:Date.now()-started});
     const safeHeaders = new Headers();
@@ -67,7 +87,7 @@ export async function proxyDomainRequest(request: Request): Promise<Response> {
     const category = reason instanceof Error && (reason.name === "TimeoutError" || reason.name === "AbortError") ? "timeout" : "transport_or_configuration";
     console.error("banco_api_proxy",{requestId,path:new URL(request.url).pathname,category,elapsedMs:Date.now()-started,errorName:reason instanceof Error?reason.name:"unknown"});
     return Response.json({
-      error:category==="timeout"?"O Worker demorou além do limite para responder. Confira o estado salvo antes de tentar novamente.":"A comunicação entre Site e Worker falhou. Confira o estado salvo antes de tentar novamente.",
+      error:category==="timeout"?text.timeout:text.transport,
       code:category==="timeout"?"UPSTREAM_TIMEOUT":"UPSTREAM_TRANSPORT",requestId,
     },{status:category==="timeout"?504:503});
   }

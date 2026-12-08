@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useI18n } from "@/components/i18n-provider"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
@@ -73,12 +74,17 @@ function DialogContent({
             className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground control-focus control-feedback disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
-            <span className="sr-only">Fechar</span>
+            <span className="sr-only"><CloseText /></span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
     </DialogPortal>
   )
+}
+
+// Texto "Fechar" no idioma ativo (componente, para não exigir hooks em quem usa o primitivo).
+function CloseText() {
+  return <>{useI18n().t.common.close}</>
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
@@ -111,7 +117,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Fechar</Button>
+          <Button variant="outline"><CloseText /></Button>
         </DialogPrimitive.Close>
       )}
     </div>

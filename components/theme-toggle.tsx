@@ -4,9 +4,11 @@ import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/i18n-provider";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
   const mounted = useSyncExternalStore(
     () => () => undefined,
     () => true,
@@ -28,12 +30,12 @@ export function ThemeToggle() {
       variant="ghost"
       className="shell-theme-toggle w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
       onClick={toggleTheme}
-      aria-label={mounted ? (isDark ? "Usar tema claro" : "Usar tema escuro") : "Alterar tema"}
-      title={mounted ? (isDark ? "Usar tema claro" : "Usar tema escuro") : "Alterar tema"}
+      aria-label={mounted ? (isDark ? t.theme.toLight : t.theme.toDark) : t.theme.change}
+      title={mounted ? (isDark ? t.theme.toLight : t.theme.toDark) : t.theme.change}
     >
       {mounted && isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
       <span className="shell-theme-label">
-        {mounted && isDark ? "Tema claro" : "Tema escuro"}
+        {mounted && isDark ? t.theme.light : t.theme.dark}
       </span>
     </Button>
   );

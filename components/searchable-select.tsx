@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type ComponentProps } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { FilterSearchInput } from "@/components/filter-search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { filterBySearch, type SearchField } from "@/lib/settings-search";
@@ -35,7 +36,7 @@ type Props<T extends SearchableOption> = {
  * filtra as opções do Select do projeto, que mantém o comportamento de teclado e o visual.
  * O item selecionado continua sempre na lista, mesmo fora do filtro.
  */
-export function SearchableSelect<T extends SearchableOption>({ id, label, value, items, onChange, noneLabel, placeholder = "Selecione", disabled, fields, itemLabel, searchId, searchPlaceholder, triggerProps, contentProps }: Props<T>) {
+export function SearchableSelect<T extends SearchableOption>({ id, label, value, items, onChange, noneLabel, placeholder, disabled, fields, itemLabel, searchId, searchPlaceholder, triggerProps, contentProps }: Props<T>) {
   const [query, setQuery] = useState("");
   const generated = useId();
   const { visible, matches } = useMemo(() => {
@@ -44,11 +45,12 @@ export function SearchableSelect<T extends SearchableOption>({ id, label, value,
     return { visible: current && !found.includes(current) ? [current, ...found] : found, matches: found.length };
   }, [items, query, fields, value]);
   const text = itemLabel ?? ((item: T) => item.name);
+  const { t } = useI18n();
   return <div className="flex min-w-0 flex-col gap-1.5" data-searchable-select="">
-    {items.length ? <FilterSearchInput id={searchId ?? `${id ?? generated}-search`} label={label} value={query} onChange={setQuery} placeholder={searchPlaceholder ?? `Buscar ${label}`} /> : null}
-    {query.trim() ? <p role="status" className="text-xs text-muted-foreground">{matches ? `${matches} de ${items.length} na lista.` : `Nenhum resultado para “${query.trim()}”. A busca ignora acentos e maiúsculas.`}</p> : null}
+    {items.length ? <FilterSearchInput id={searchId ?? `${id ?? generated}-search`} label={label} value={query} onChange={setQuery} placeholder={searchPlaceholder ?? t.search.label(label)} /> : null}
+    {query.trim() ? <p role="status" className="text-xs text-muted-foreground">{matches ? t.search.matches(matches, items.length) : t.search.noResults(query.trim())}</p> : null}
     <Select value={value || (noneLabel ? "none" : "")} onValueChange={(next) => onChange(next === "none" ? "" : next)} disabled={disabled}>
-      <SelectTrigger id={id} className="w-full" {...triggerProps}><SelectValue placeholder={placeholder} /></SelectTrigger>
+      <SelectTrigger id={id} className="w-full" {...triggerProps}><SelectValue placeholder={placeholder ?? t.common.select} /></SelectTrigger>
       <SelectContent {...contentProps}>
         {noneLabel ? <SelectItem value="none">{noneLabel}</SelectItem> : null}
         {visible.map((item) => <SelectItem key={item.id} value={String(item.id)}>{text(item)}</SelectItem>)}

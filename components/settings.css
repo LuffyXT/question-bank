@@ -7,6 +7,9 @@
 [data-settings] > section { padding-block: 1.5rem; border-top: 1px solid var(--border); }
 [data-settings] .settings-appearance { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
 [data-settings] .settings-theme-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-content: start; }
+[data-settings] .settings-language { grid-column: 1 / -1; display: grid; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+[data-settings] .settings-language h3 { font-size: .9375rem; font-weight: 600; }
+[data-settings] .settings-language p { color: var(--muted-foreground); font-size: .8125rem; line-height: 1.65; }
 [data-settings] [data-slot=button], [data-settings-dialog] [data-slot=button] { min-height: var(--control-touch-height); height: auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 [data-settings] :is(input,textarea,[data-slot=select-trigger]) { min-width: 0; max-width: 100%; min-height: var(--control-touch-height); height: auto; font-size: 1rem; }
 [data-settings] [data-slot=select-trigger] { width: 100%; white-space: normal; text-align: left; }

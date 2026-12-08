@@ -23,6 +23,9 @@ import { GET as simulationGet, PATCH as simulationPatch, DELETE as simulationDel
 import { GET as simulationsGet, POST as simulationsPost } from "./domain/api/simulations/route";
 import { GET as statisticsGet } from "./domain/api/statistics/route";
 import type { NextRequest } from "next/server";
+import { LOCALE_HEADER, resolveLocale, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
+import { localizePayload } from "@/lib/i18n/server-messages";
 
 type Context = { params: Promise<{ id: string }> };
 type Handler = (request: NextRequest, context: Context) => Promise<Response>;
@@ -72,6 +75,26 @@ function authorized(request: Request, secret: string): boolean {
   return timingSafeMatch(supplied, secret);
 }
 
+/**
+ * Idioma da resposta: cabeçalho x-locale enviado pelo proxy do Site (inglês por padrão).
+ * As mensagens são escritas em português no código e traduzidas aqui, na saída, só nos
+ * campos de mensagem (lib/i18n/server-messages.ts). Valores canônicos não mudam.
+ */
+function responseLocale(request: Request): Locale {
+  return resolveLocale(request.headers.get(LOCALE_HEADER)) ?? DEFAULT_LOCALE;
+}
+
+async function localizeResponse(response: Response, locale: Locale): Promise<Response> {
+  if (locale !== "en" || !(response.headers.get("content-type") ?? "").includes("application/json")) return response;
+  const text = await response.text();
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { return new Response(text, response); }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.append("vary", "x-locale");
+  return new Response(JSON.stringify(localizePayload(body, locale)), { status: response.status, statusText: response.statusText, headers });
+}
+
 function timingSafeMatch(supplied: string, expected: string): boolean {
   const encoder = new TextEncoder();
   const a = encoder.encode(supplied), b = encoder.encode(expected);
@@ -88,7 +111,8 @@ const worker = {
     const method = request.method as keyof Operations;
     const match = route?.path.exec(url.pathname);
     const handler = route?.operations[method];
-    if (!match || !handler) return Response.json({ error: "Operação não encontrada." }, { status: 404 });
+    const locale = responseLocale(request);
+    if (!match || !handler) return localizeResponse(Response.json({ error: "Operação não encontrada." }, { status: 404 }), locale);
 
     // Origin is used only to preserve same-origin checks in the media handlers.
     // It does not affect routing, authentication, D1 or R2 access.
@@ -98,9 +122,9 @@ const worker = {
     const domainRequest = new Request(originalUrl, request);
     Object.defineProperty(domainRequest, "nextUrl", { value: originalUrl });
     try {
-      return await handler(domainRequest as NextRequest, { params: Promise.resolve({ id: match[1] ?? "" }) });
+      return await localizeResponse(await handler(domainRequest as NextRequest, { params: Promise.resolve({ id: match[1] ?? "" }) }), locale);
     } catch {
-      return Response.json({ error: "A operação não pôde ser concluída. Tente novamente." }, { status: 503 });
+      return localizeResponse(Response.json({ error: "A operação não pôde ser concluída. Tente novamente." }, { status: 503 }), locale);
     }
   },
 };

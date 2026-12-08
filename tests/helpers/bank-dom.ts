@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url),{createRoot}=require('react-dom/cli
 const originalFetch=globalThis.fetch,originalConfirm=bankEnv.window.confirm;
 const notices:string[]=[],confirmations:string[]=[];
 const load=createUiLoader({'./question-bank.css':{},'next/navigation':{usePathname:()=>'/banco',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>bankEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
-const {QuestionBank}=load<typeof import('../../components/question-bank')>('components/question-bank.tsx');
+const {QuestionBank}=load<typeof import('../../components/question-bank')>('components/question-bank.tsx'),{I18nProvider}=load<typeof import('../../components/i18n-provider')>('components/i18n-provider.tsx');
 const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');
 const pause=()=>new Promise(resolve=>setTimeout(resolve,15));let root:Root|undefined;
@@ -29,7 +29,7 @@ export async function submit(){await act(async()=>{el('form').dispatchEvent(new 
 export async function check(text:string){const label=[...bankDocument.querySelectorAll('label')].find(n=>n.textContent?.trim()===text);assert.ok(label,text);let p=label.closest('details');while(p){p.open=true;p=p.parentElement?.closest('details')??null;}await click(label);}
 export async function rowSelect(id:number){await click(el(`[aria-label="Selecionar questão ${id}"]`));}
 export async function closeBank(){if(root)await act(async()=>{root!.unmount();root=undefined;await pause();});invalidateMeta();globalThis.fetch=originalFetch;bankEnv.window.confirm=originalConfirm;}
-export type BankOptions={componentPath?:string;shell?:boolean;questions?:Question[];count?:number;total?:number;catalog?:MetaCatalog;metaError?:boolean;listError?:boolean;detailError?:boolean;holdMeta?:boolean;holdList?:boolean;holdBulk?:boolean;holdImpact?:boolean;holdDelete?:boolean;dependencies?:boolean;impactError?:boolean;deleteError?:boolean;bulkFailures?:Array<{id:number;reason:string}>;bulkError?:boolean;duplicateError?:boolean;mediaError?:boolean;reviewError?:boolean;confirm?:boolean};
+export type BankOptions={locale?:'en'|'pt-BR';componentPath?:string;shell?:boolean;questions?:Question[];count?:number;total?:number;catalog?:MetaCatalog;metaError?:boolean;listError?:boolean;detailError?:boolean;holdMeta?:boolean;holdList?:boolean;holdBulk?:boolean;holdImpact?:boolean;holdDelete?:boolean;dependencies?:boolean;impactError?:boolean;deleteError?:boolean;bulkFailures?:Array<{id:number;reason:string}>;bulkError?:boolean;duplicateError?:boolean;mediaError?:boolean;reviewError?:boolean;confirm?:boolean};
 export async function mountBank(options:BankOptions={}){
  await closeBank();bankEnv.resize(1440);bankDocument.documentElement.classList.remove('dark');notices.length=0;confirmations.length=0;
  let records=structuredClone(options.questions??bankQuestions(options.count??52));const requests:Array<{url:string;init?:RequestInit;body?:Record<string,unknown>}>=[],releases=new Map<string,()=>void>(),pending:Array<(r:Response)=>void>=[];
@@ -61,6 +61,6 @@ export async function mountBank(options:BankOptions={}){
   throw new Error(`Unexpected offline request: ${url}`);
  }) as typeof fetch;
  const Component=options.componentPath?load<typeof import('../../components/question-bank')>(options.componentPath).QuestionBank:QuestionBank;
- root=createRoot(el('#test-root'));await act(async()=>{root!.render(options.shell?h(AppShell,null,h(Component)):h(Component));await pause();});
+ root=createRoot(el('#test-root'));await act(async()=>{const tree=options.shell?h(AppShell,null,h(Component)):h(Component);root!.render(options.locale?h(I18nProvider,{initialLocale:options.locale,children:tree}):tree);await pause();});
  return {requests,notices,confirmations,records:()=>records,lists:()=>requests.filter(r=>r.url.startsWith('/api/questions?')),async release(name:string){await act(async()=>{releases.get(name)?.();await pause();});},async releaseList(index:number,payload?:{questions:Question[];total:number},error?:string){await act(async()=>{pending[index](error?Response.json({error},{status:503}):Response.json(payload??list(requests.filter(r=>r.url.startsWith('/api/questions?'))[index].url)));await pause();});},setRecords(next:Question[]){records=structuredClone(next);}};
 }

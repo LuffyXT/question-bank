@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const source=(path:string)=>readFileSync(path,"utf8");
 
@@ -14,9 +14,11 @@ test("tabelas preservam largura mínima e permitem rolagem no espaço estreito",
     const component=source(`components/${path}.tsx`);
     if(path==="history-table"){assert.match(component,/data-history/);assert.match(component,/history-entry/);assert.match(source("components/history.css"),/grid-template-columns: minmax\(0,1fr\)/);}else{assert.match(component,/<Table className="responsive-table \[--table-min-width:/,path);assert.match(component,/overflow-x-auto/,path);}
   }
+  // Os textos vivem nos catálogos de i18n; o componente referencia as chaves.
+  const catalog=readdirSync("lib/i18n/sections").map((file)=>source(`lib/i18n/sections/${file}`)).join("\n");
   for(const path of ["question-bank","history-table"]){
     const component=source(`components/${path}.tsx`);
-    if(path==="history-table"){assert.match(component,/Classificação atual da questão/);assert.match(component,/Selecionar tentativa/);assert.match(component,/Excluir tentativa/);}else{assert.match(component,/min-w-36">Disciplina/,path);assert.match(component,/Selecionar/,path);assert.match(component,/data-label="Ações"/,path);}
+    if(path==="history-table"){assert.ok(component.includes("H.classification"));assert.ok(component.includes("H.selectAttempt("));assert.ok(component.includes("H.deleteAttempt("));for(const text of ["Classificação atual da questão","Selecionar tentativa","Excluir tentativa"])assert.ok(catalog.includes(text),text);}else{assert.ok(component.includes('min-w-36">{B.colSubject}'),path);assert.ok(component.includes("B.colSelect"),path);assert.ok(component.includes("data-label={B.colActions}"),path);assert.ok(catalog.includes('colActions: "Ações"'));}
   }
 });
 

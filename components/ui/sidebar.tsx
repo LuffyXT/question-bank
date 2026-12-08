@@ -7,6 +7,7 @@ import { Slot } from "radix-ui"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
@@ -213,8 +214,8 @@ function Sidebar({
           }}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Navegação principal</SheetTitle>
-            <SheetDescription>Escolha uma área do Banco de Questões. Use Escape ou Fechar para retornar.</SheetDescription>
+            <SheetTitle><NavText name="main" /></SheetTitle>
+            <SheetDescription><NavText name="mobileHint" /></SheetDescription>
           </SheetHeader>
           <div className="shell-mobile-body flex h-full min-h-0 w-full flex-col">{children}</div>
         </SheetContent>
@@ -271,6 +272,11 @@ function Sidebar({
   )
 }
 
+// Textos da navegação no idioma ativo (componente, para usar dentro de elementos condicionais).
+function NavText({ name }: { name: "main" | "mobileHint" }) {
+  return <>{useI18n().t.nav[name]}</>
+}
+
 function SidebarTrigger({
   className,
   onClick,
@@ -278,9 +284,10 @@ function SidebarTrigger({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { toggleSidebar, isMobile, open, openMobile, sidebarId, triggerRef } = useSidebar()
+  const { t } = useI18n()
   const expanded = isMobile ? openMobile : open
-  const label = isMobile ? (expanded ? "Fechar navegação" : "Abrir navegação")
-    : (expanded ? "Recolher navegação" : "Expandir navegação")
+  const label = isMobile ? (expanded ? t.nav.closeNav : t.nav.openNav)
+    : (expanded ? t.nav.collapseNav : t.nav.expandNav)
   const Icon = isMobile ? MenuIcon : expanded ? PanelLeftCloseIcon : PanelLeftOpenIcon
   const composedRef = React.useCallback((element: HTMLButtonElement | null) => {
     triggerRef.current = element

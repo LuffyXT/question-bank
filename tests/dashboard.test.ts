@@ -35,7 +35,8 @@ test("Dashboard exibe percentuais recebidos sem recomputar ou arredondar", () =>
   data.grossAccuracy = 81.625; data.masteryRate = 49.375;
   data.strongestTopic!.masteryPercent = 92.125; data.reviewTopic!.masteryPercent = 12.625;
   const d = render(data);
-  for (const value of ["67.125%", "34.875%", "81.625%", "49.375%", "92.125%", "12.625%"]) assert.ok(d.body.textContent?.includes(value), value);
+  // Formatação regional (pt-BR usa vírgula decimal), sem arredondar o valor recebido.
+  for (const value of ["67,125%", "34,875%", "81,625%", "49,375%", "92,125%", "12,625%"]) assert.ok(d.body.textContent?.includes(value), value);
 });
 
 test("descrição do banco e da revisão corresponde ao contrato existente", () => {

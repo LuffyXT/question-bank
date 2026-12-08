@@ -23,7 +23,7 @@ test("Histórico: Worker 9C, contratos, páginas e fundação P3 permanecem inta
  }
 });
 test("Histórico: DTO, ordenação e paginação são os existentes, sem nova métrica",()=>{
- const backend=readFileSync("worker/domain/api/attempts/route.ts","utf8");assert.match(backend,/ORDER BY a.answered_at DESC, a.id DESC/);assert.match(backend,/a.session_type AS sessionType, a.simulation_id AS simulationId/);assert.match(source,/limit: "100", offset: String\(page \* 100\)/);assert.doesNotMatch(source,/getTime\(|Date.now\(|isCorrect\s*\?|fetch\([^\n]*(?:statistics|dashboard)/);assert.match(source,/Classificação atual da questão/);
+ const backend=readFileSync("worker/domain/api/attempts/route.ts","utf8");assert.match(backend,/ORDER BY a.answered_at DESC, a.id DESC/);assert.match(backend,/a.session_type AS sessionType, a.simulation_id AS simulationId/);assert.match(source,/limit: "100", offset: String\(page \* 100\)/);assert.doesNotMatch(source,/getTime\(|Date.now\(|isCorrect\s*\?|fetch\([^\n]*(?:statistics|dashboard)/);assert.match(source+readFileSync('lib/i18n/sections/history.ts','utf8'),/Classificação atual da questão/);
 });
 test("Histórico: CSS estritamente local usa tokens e largura efetiva sem clipping global",async()=>{
  const result=await postcss([]).process(css,{from:"components/history.css"});assert.ok(result.css);const global=readFileSync("app/globals.css","utf8");for(const[,name]of css.matchAll(/var\(--([\w-]+)\)/g))assert.ok(global.includes(`--${name}:`),name);

@@ -6,9 +6,8 @@ import { ArrowRight } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import type { DashboardData, TopicPerformance } from "@/lib/types";
-
-const count = new Intl.NumberFormat("pt-BR");
-const quantity = (value: number, singular: string, plural: string) => `${count.format(value)} ${value === 1 ? singular : plural}`;
+import { useI18n } from "@/components/i18n-provider";
+import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 const resultTone: Record<string, string> = {
   ACERTO: "success",
   "ACERTO SEGURO": "success",
@@ -19,6 +18,7 @@ const resultTone: Record<string, string> = {
 };
 
 export function Dashboard() {
+  const loadFailed = useI18n().t.dashboard.loadFailed;
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
 
@@ -29,7 +29,8 @@ export function Dashboard() {
         if (!response.ok) throw new Error(payload.error);
         setData(payload);
       })
-      .catch((reason) => setError(reason.message || "Não foi possível carregar o painel."));
+      .catch((reason) => setError(reason.message || loadFailed));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
   }, []);
 
   return <DashboardView data={data} error={error} />;
@@ -38,74 +39,77 @@ export function Dashboard() {
 // The live page and isolated review fixtures use this same presentation.
 // Percentages, topic selection and review counts always come from the API.
 export function DashboardView({ data, error = "" }: { data: DashboardData | null; error?: string }) {
+  const { t, formatNumber, formatPercent } = useI18n();
+  const D = t.dashboard;
+  const num = (value: number) => formatNumber(value);
   const today = data?.today;
   return (
     <div className="dashboard">
       <PageHeading
-        title="Resumo do estudo"
-        description="Atividade, revisão e desempenho."
+        title={D.title}
+        description={D.description}
         actions={<>
-          <Button asChild><a href="/resolver">Resolver questões <ArrowRight aria-hidden="true" /></a></Button>
-          <Button asChild variant="outline"><a href="/simulados">Simulados</a></Button>
+          <Button asChild><a href="/resolver">{D.practice} <ArrowRight aria-hidden="true" /></a></Button>
+          <Button asChild variant="outline"><a href="/simulados">{D.mockExams}</a></Button>
         </>}
       />
       <div className="dashboard-session-link">
-        <DashboardLink href="/resolver?quantity=20">Configurar sessão de 20 questões</DashboardLink>
+        <DashboardLink href="/resolver?quantity=20">{D.session20}</DashboardLink>
       </div>
 
       {error ? (
         <section className="dashboard-error" role="alert">
-          <h2>Resumo indisponível</h2>
+          <h2>{D.unavailable}</h2>
           <p>{error}</p>
         </section>
       ) : !data ? (
-        <section aria-label="Resumo de estudo" aria-busy="true">
-          <p role="status" className="dashboard-note">Carregando resumo de estudo…</p>
+        <section aria-label={D.summaryLabel} aria-busy="true">
+          <p role="status" className="dashboard-note">{D.loading}</p>
           <div className="dashboard-metrics dashboard-loading" aria-hidden="true">
             {[0, 1, 2, 3].map((item) => <div key={item}><span /><strong /><span /></div>)}
           </div>
         </section>
       ) : (
         <>
-          <section aria-label="Resumo de hoje e do banco">
+          <section aria-label={D.todayLabel}>
             <dl className="dashboard-metrics">
-              <Metric label="Respondidas hoje" value={count.format(data.answeredToday)} detail={`${quantity(data.correctToday, "acerto", "acertos")} · ${quantity(data.wrongToday, "erro", "erros")}${today ? ` · ${quantity(today.blanks, "branco", "brancos")}` : ""}`} />
-              <Metric label="Acerto bruto hoje" value={today ? `${today.grossPercent}%` : "—"} detail={today ? quantity(today.considered, "resposta considerada", "respostas consideradas") : "Detalhamento de hoje indisponível"} />
-              <Metric label="Domínio ponderado hoje" value={today ? `${today.masteryPercent}%` : "—"} detail={today ? `${quantity(today.safeCorrect, "acerto seguro", "acertos seguros")} · ${quantity(today.doubts, "dúvida", "dúvidas")} · ${quantity(today.guesses, "chute", "chutes")}` : "Detalhamento de hoje indisponível"} />
-              <Metric label="Questões no banco" value={count.format(data.questionCount)} detail="Exclui questões anuladas" />
+              <Metric label={D.answeredToday} value={num(data.answeredToday)} detail={`${D.correct(num(data.correctToday), data.correctToday)} · ${D.wrong(num(data.wrongToday), data.wrongToday)}${today ? ` · ${D.blank(num(today.blanks), today.blanks)}` : ""}`} />
+              <Metric label={D.grossToday} value={today ? formatPercent(today.grossPercent) : "—"} detail={today ? D.considered(num(today.considered), today.considered) : D.todayUnavailable} />
+              <Metric label={D.masteryToday} value={today ? formatPercent(today.masteryPercent) : "—"} detail={today ? `${D.confident(num(today.safeCorrect), today.safeCorrect)} · ${D.doubts(num(today.doubts), today.doubts)} · ${D.guesses(num(today.guesses), today.guesses)}` : D.todayUnavailable} />
+              <Metric label={D.inBank} value={num(data.questionCount)} detail={D.excludesAnnulled} />
             </dl>
-            {data.answeredToday === 0 ? <p className="dashboard-period-note">Nenhuma tentativa considerada hoje.</p> : null}
-            {data.questionCount === 0 ? <p className="dashboard-period-note">Nenhuma questão não anulada no banco. <DashboardLink href="/nova">Cadastrar questão</DashboardLink> ou <DashboardLink href="/importar">importar prova</DashboardLink>.</p> : null}
+            {data.answeredToday === 0 ? <p className="dashboard-period-note">{D.noneToday}</p> : null}
+            {data.questionCount === 0 ? <p className="dashboard-period-note">{D.emptyBank} <DashboardLink href="/nova">{D.addQuestion}</DashboardLink> {D.or} <DashboardLink href="/importar">{D.importExam}</DashboardLink>.</p> : null}
           </section>
 
           <div className="dashboard-columns">
             <section className="dashboard-activity" aria-labelledby="dashboard-activity-title">
               <header className="dashboard-section-heading">
-                <h2 id="dashboard-activity-title">Atividade recente</h2>
-                <DashboardLink href="/historico">Ver histórico</DashboardLink>
+                <h2 id="dashboard-activity-title">{D.recent}</h2>
+                <DashboardLink href="/historico">{D.viewHistory}</DashboardLink>
               </header>
-              <p className="dashboard-note">Últimas respostas, da mais recente para a mais antiga.</p>
+              <p className="dashboard-note">{D.recentNote}</p>
               {data.recentAttempts.length ? (
                 <ol className="dashboard-activity-list">
                   {data.recentAttempts.map((attempt) => (
                     <li key={attempt.id}>
-                      <p className="dashboard-statement">{attempt.statement || `Questão #${attempt.questionId}`}</p>
+                      <p className="dashboard-statement">{attempt.statement || D.questionFallback(attempt.questionId)}</p>
                       <p className="dashboard-taxonomy">
                         {attempt.disciplineName}
-                        {attempt.topicName ? ` · ${attempt.topicName}` : ""}
+                        {attempt.topicName ? ` · ${topicLabel(t, attempt.topicName)}` : ""}
                       </p>
                       <div className="dashboard-attempt-detail">
-                        <span>Alternativa: {attempt.selectedOption || "—"}</span>
-                        {attempt.confidence ? <span>Certeza: {attempt.confidence}</span> : null}
-                        <span className={`dashboard-result dashboard-result-${resultTone[attempt.result] || "neutral"}`}>{attempt.result}</span>
+                        <span>{D.option} {attempt.selectedOption || "—"}</span>
+                        {attempt.confidence ? <span>{D.confidence} {enumLabel(t, "confidence", attempt.confidence)}</span> : null}
+                        <span className={`dashboard-result dashboard-result-${resultTone[attempt.result] || "neutral"}`}>{enumLabel(t, "result", attempt.result)}</span>
                       </div>
                     </li>
                   ))}
                 </ol>
               ) : (
                 <div className="dashboard-empty">
-                  <h3>Nenhuma tentativa registrada</h3>
-                  <p>As respostas aparecerão aqui após uma sessão de estudo.</p>
+                  <h3>{D.noAttempts}</h3>
+                  <p>{D.noAttemptsHint}</p>
                 </div>
               )}
             </section>
@@ -113,36 +117,36 @@ export function DashboardView({ data, error = "" }: { data: DashboardData | null
             <div className="dashboard-insights">
               <section aria-labelledby="dashboard-review-title">
                 <header className="dashboard-section-heading">
-                  <h2 id="dashboard-review-title">Revisão</h2>
-                  <DashboardLink href="/revisao">Abrir revisão</DashboardLink>
+                  <h2 id="dashboard-review-title">{D.review}</h2>
+                  <DashboardLink href="/revisao">{D.openReview}</DashboardLink>
                 </header>
-                <p className="dashboard-review-count"><strong>{count.format(data.needsReview)}</strong> {data.needsReview === 1 ? "questão na revisão" : "questões na revisão"}</p>
-                <p className="dashboard-note">Erros, dúvidas, chutes ou marcação manual.</p>
-                {data.needsReview === 0 ? <p className="dashboard-period-note">Nenhuma questão na revisão no momento.</p> : null}
-                <TopicSummary title="Assunto para revisar" topic={data.reviewTopic} empty="Ainda não há recomendação por assunto." tone="warning" />
-                <TopicSummary title="Assunto mais forte" topic={data.strongestTopic} empty="Disponível após 5 respostas no mesmo assunto." tone="success" />
+                <p className="dashboard-review-count"><strong>{num(data.needsReview)}</strong> {D.inReview(data.needsReview)}</p>
+                <p className="dashboard-note">{D.reviewNote}</p>
+                {data.needsReview === 0 ? <p className="dashboard-period-note">{D.noneInReview}</p> : null}
+                <TopicSummary title={D.reviewTopic} topic={data.reviewTopic} empty={D.reviewTopicEmpty} tone="warning" />
+                <TopicSummary title={D.strongTopic} topic={data.strongestTopic} empty={D.strongTopicEmpty} tone="success" />
               </section>
 
               <section className="dashboard-performance" aria-labelledby="dashboard-performance-title">
-                <header className="dashboard-section-heading"><h2 id="dashboard-performance-title">Desempenho geral</h2></header>
-                <p className="dashboard-note">Todo o histórico considerado.</p>
+                <header className="dashboard-section-heading"><h2 id="dashboard-performance-title">{D.overall}</h2></header>
+                <p className="dashboard-note">{D.allHistory}</p>
                 <dl className="dashboard-history-metrics">
-                  <div><dt>Respostas consideradas</dt><dd>{count.format(data.overallAttempts)}</dd></div>
-                  <div><dt>Acerto bruto</dt><dd>{data.grossAccuracy}%</dd></div>
-                  <div><dt>Domínio ponderado</dt><dd>{data.masteryRate}%</dd></div>
+                  <div><dt>{D.consideredLabel}</dt><dd>{num(data.overallAttempts)}</dd></div>
+                  <div><dt>{D.gross}</dt><dd>{formatPercent(data.grossAccuracy)}</dd></div>
+                  <div><dt>{D.mastery}</dt><dd>{formatPercent(data.masteryRate)}</dd></div>
                 </dl>
-                <p className="dashboard-note">Acerto bruto mede acertos nas respostas consideradas. Domínio ponderado também considera o grau de certeza.</p>
+                <p className="dashboard-note">{D.metricsNote}</p>
               </section>
             </div>
           </div>
 
           <section className="dashboard-complementary" aria-labelledby="dashboard-actions-title">
-            <h2 id="dashboard-actions-title">Acervo e acompanhamento</h2>
-            <nav aria-label="Ações complementares do estudo">
-              <DashboardLink href="/banco">Banco de questões</DashboardLink>
-              <DashboardLink href="/nova">Nova questão</DashboardLink>
-              <DashboardLink href="/importar">Importar prova</DashboardLink>
-              <DashboardLink href="/caderno">Caderno de erros</DashboardLink>
+            <h2 id="dashboard-actions-title">{D.library}</h2>
+            <nav aria-label={D.libraryNav}>
+              <DashboardLink href="/banco">{D.bank}</DashboardLink>
+              <DashboardLink href="/nova">{D.newQuestion}</DashboardLink>
+              <DashboardLink href="/importar">{D.importExamLink}</DashboardLink>
+              <DashboardLink href="/caderno">{D.notebook}</DashboardLink>
             </nav>
           </section>
         </>
@@ -156,13 +160,14 @@ function Metric({ label, value, detail }: { label: string; value: string; detail
 }
 
 function TopicSummary({ title, topic, empty, tone }: { title: string; topic?: TopicPerformance | null; empty: string; tone: "success" | "warning" }) {
+  const { t, formatNumber, formatPercent } = useI18n();
   return (
     <div className="dashboard-topic">
       <h3>{title}</h3>
       {topic ? <>
-        <p className="dashboard-topic-name">{topic.topicName}</p>
+        <p className="dashboard-topic-name">{topicLabel(t, topic.topicName)}</p>
         <p className="dashboard-taxonomy">{topic.disciplineName}</p>
-        <p className="dashboard-topic-metric"><span className={`dashboard-result-${tone}`}>{topic.masteryPercent}% de domínio</span> · {quantity(topic.considered, "resposta", "respostas")}</p>
+        <p className="dashboard-topic-metric"><span className={`dashboard-result-${tone}`}>{t.dashboard.masteryOf(formatPercent(topic.masteryPercent))}</span> · {t.dashboard.answers(formatNumber(topic.considered), topic.considered)}</p>
       </> : <p className="dashboard-note">{empty}</p>}
     </div>
   );

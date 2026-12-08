@@ -46,7 +46,9 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
   }
   await local.setOptions({ ...common, scriptPath: resolve(root, "worker/dist/index.js") });
 
-  const invoke = async (path: string, method = "GET", body?: object | FormData, authorized = true) => {
+  // As asserções legadas leem mensagens em português (x-locale: pt-BR). Sem o cabeçalho,
+  // o Worker responde em inglês, o idioma padrão; null omite o cabeçalho.
+  const invoke = async (path: string, method = "GET", body?: object | FormData, authorized = true, locale: "en" | "pt-BR" | null = "pt-BR") => {
     const serialized = body instanceof FormData
       ? new Request("https://qa.local/form", { method: "POST", body }) : null;
     return local.dispatchFetch(`https://qa.local/v1/${path}`, {
@@ -55,6 +57,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
       ...(authorized ? { authorization: `Bearer ${secret}` } : {}),
       ...(serialized ? { "content-type": serialized.headers.get("content-type")! } : body ? { "content-type": "application/json" } : {}),
       origin: "https://site.qa", "sec-fetch-site": "same-origin", "x-banco-site-origin": "https://site.qa",
+      ...(locale ? { "x-locale": locale } : {}),
       },
       ...(body ? { body: serialized ? await serialized.arrayBuffer() : JSON.stringify(body) } : {}),
     });
@@ -99,6 +102,23 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
   const simImpact = await (await invoke(`simulations/${disposableId}?impact=1`)).json() as {impact:{name:string;dependencies:Array<{label:string;count:number}>}};
   assert.equal(simImpact.impact.name,"QA_Excluir_simulado");
   assert.equal(simImpact.impact.dependencies.find((entry)=>entry.label==="Tentativas do simulado")?.count,1);
+
+  // Idioma: sem x-locale (ou com "en") as mensagens saem em inglês; nomes do usuário e
+  // valores canônicos não mudam.
+  const notFoundDefault = await invoke("query", "POST", { sql: "x" }, true, null);
+  assert.equal(notFoundDefault.status, 404);
+  assert.deepEqual(await notFoundDefault.json(), { error: "Operation not found." });
+  assert.deepEqual(await (await invoke("query", "POST", { sql: "x" })).json(), { error: "Operação não encontrada." });
+  const invalidEn = await (await invoke("questions", "POST", { statement: "" }, true, "en")).json() as { error: string };
+  assert.equal(invalidEn.error, "Enter 2 to 26 options (A to Z).");
+  const simImpactEn = await (await invoke(`simulations/${disposableId}?impact=1`, "GET", undefined, true, "en")).json() as {impact:{name:string;dependencies:Array<{label:string;count:number;consequence:string}>}};
+  assert.equal(simImpactEn.impact.name,"QA_Excluir_simulado");
+  const attemptsEn = simImpactEn.impact.dependencies.find((entry)=>entry.label==="Mock exam attempts");
+  assert.equal(attemptsEn?.count,1);
+  assert.equal(attemptsEn?.consequence,"They will be removed from History and Analytics.");
+  for (const entry of simImpactEn.impact.dependencies) assert.doesNotMatch(`${entry.label} ${entry.consequence}`, /[ãõçé]|Serão|Tentativas/, entry.label);
+  const metaEn = await (await invoke("meta", "GET", undefined, true, "en")).json() as { disciplines: Array<{name:string}> };
+  assert.ok(metaEn.disciplines.some((entry) => entry.name === "Língua Portuguesa"), "nomes cadastrados não são traduzidos");
   assert.equal((await invoke(`simulations/${disposableId}`, "DELETE")).status,400);
   assert.equal((await invoke(`simulations/${disposableId}?permanent=1`, "DELETE")).status,200);
   assert.equal((await invoke(`simulations/${disposableId}`)).status,404);

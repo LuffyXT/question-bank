@@ -3,10 +3,13 @@
 import "./settings.css";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Check, CirclePower, GitMerge, Loader2, Moon, Pencil, Plus, Sun, Trash2 } from "lucide-react";
+import { Check, CirclePower, GitMerge, Languages, Loader2, Moon, Pencil, Plus, Sun, Trash2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { PageHeading } from "@/components/page-heading";
+import { LOCALES, type Locale } from "@/lib/i18n/config";
+import { enumLabel } from "@/lib/i18n/labels";
+import { useI18n } from "@/components/i18n-provider";
 import { BaseTextSettings } from "@/components/base-text-settings";
 import { SettingsSearch, SettingsSearchEmpty } from "@/components/settings-search";
 import { EntityEditDialog, type EntityEditPayload } from "@/components/settings-entity-edit-dialog";
@@ -29,19 +32,23 @@ type SettingsPayload = {
   error?: string;
 };
 
+/** Tipo de cadastro e a chave do rótulo traduzido em t.catalog. */
 const kinds = [
-  ["discipline", "Disciplinas"], ["topic", "Assuntos"], ["subtopic", "Subassuntos"],
-  ["board", "Bancas"], ["organization", "Órgãos"], ["contest", "Concursos"],
-  ["role", "Cargos"], ["difficulty", "Dificuldades"],
+  ["discipline", "subjects"], ["topic", "topics"], ["subtopic", "subtopics"],
+  ["board", "boards"], ["organization", "organizations"], ["contest", "contests"],
+  ["role", "roles"], ["difficulty", "difficulties"],
 ] as const;
 
 /** Abas do menu lateral: os cadastros acima e, por último, os textos-base definitivos. */
 const BASE_TEXT_TAB = "base-text";
-const tabs = [...kinds, [BASE_TEXT_TAB, "Textos-base"]] as const;
+const tabs = [...kinds, [BASE_TEXT_TAB, "passages"]] as const;
 /** Cadastros por requisição de exclusão em lote: cada um consome várias consultas (limite de 50 por invocação no D1 Free). */
 const BULK_ENTITY_BATCH = 5;
 
 export function SettingsPanel() {
+  const { t, locale, setLocale, formatDateTime } = useI18n();
+  const S = t.settings;
+  const C = t.catalog;
   const { resolvedTheme, setTheme } = useTheme();
   const [data, setData] = useState<SettingsPayload | null>(null);
   const [kind, setKind] = useState<string>("discipline");
@@ -63,9 +70,9 @@ export function SettingsPanel() {
   const load = useCallback(async () => {
     const response = await fetch("/api/settings/entities", { cache: "no-store" });
     const payload = await response.json() as SettingsPayload;
-    if (!response.ok) throw new Error(payload.error || "Não foi possível carregar as configurações.");
+    if (!response.ok) throw new Error(payload.error || S.loadFailed);
     setData(payload);
-  }, []);
+  }, [S]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -76,9 +83,10 @@ export function SettingsPanel() {
   const visible = useMemo(() => filterBySearch(selected, query, (entry) => [entry.name, entry.parentName]), [selected, query]);
   const searching = searchTerms(query).length > 0;
   const isBaseTextTab = kind === BASE_TEXT_TAB;
-  const tabLabel = tabs.find(([value])=>value===kind)?.[1] ?? "";
+  const tabKey = tabs.find(([value])=>value===kind)?.[1];
+  const tabLabel = tabKey ? C[tabKey] : "";
   const bulkInUse = selected.filter((entry)=>selectedIds.includes(entry.id)&&entry.relatedCount>0);
-  const deleteQuestionCount = deleteImpact?.dependencies.find((entry)=>entry.label==="Questões")?.count ?? 0;
+  const deleteQuestionCount = deleteImpact?.dependencies.find((entry)=>entry.label==="Questões"||entry.label==="Questions")?.count ?? 0;
   const activeDisciplines = useMemo(() => (data?.entities ?? []).filter((entry) => entry.kind === "discipline" && entry.active), [data]);
   const parents = useMemo(() => {
     if (!data) return [];
@@ -96,12 +104,12 @@ export function SettingsPanel() {
         body: body ? JSON.stringify(body) : undefined,
       });
       const payload = await response.json() as { error?: string; message?: string };
-      if (!response.ok) throw new Error(payload.error || "Ação não concluída.");
+      if (!response.ok) throw new Error(payload.error || S.actionFailed);
       await load();
       window.dispatchEvent(new Event("bank-meta-changed"));
-      toast.success(payload.message || "Configuração atualizada.");
+      toast.success(payload.message || S.updated);
       return true;
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Ação não concluída."); return false; }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : S.actionFailed); return false; }
     finally { setBusy(false); }
   }
 
@@ -122,15 +130,15 @@ export function SettingsPanel() {
   async function merge(entity: ManagedEntity) {
     const targetId = Number(mergeTargets[entity.id] || 0);
     const target = selected.find((entry) => entry.id === targetId);
-    if (!target) return setError("Escolha a entidade de destino para mesclar.");
-    if (!window.confirm(`Mesclar “${entity.name}” em “${target.name}”? ${entity.relatedCount} relacionamento(s) serão reatribuídos e o histórico será preservado.`)) return;
+    if (!target) return setError(S.chooseMergeTarget);
+    if (!window.confirm(S.confirmMerge(entity.name, target.name, entity.relatedCount))) return;
     await request("PATCH", { kind: entity.kind, id: entity.id, action: "merge", targetId });
   }
 
   async function inspectDelete(entity:ManagedEntity){
     setDeleteEntity(entity);setDeleteImpact(null);setDeleteFinalStep(false);setBusy(true);
-    try{const response=await fetch(`/api/settings/entities?impact=1&kind=${entity.kind}&id=${entity.id}`,{cache:"no-store"});const payload=await response.json() as {impact?:DeletionImpact;error?:string};if(!response.ok||!payload.impact)throw new Error(payload.error||"Não foi possível consultar os relacionamentos.");setDeleteImpact(payload.impact);}
-    catch(reason){setError(reason instanceof Error?reason.message:"Não foi possível consultar os relacionamentos.");setDeleteEntity(null);}
+    try{const response=await fetch(`/api/settings/entities?impact=1&kind=${entity.kind}&id=${entity.id}`,{cache:"no-store"});const payload=await response.json() as {impact?:DeletionImpact;error?:string};if(!response.ok||!payload.impact)throw new Error(payload.error||S.impactFailed);setDeleteImpact(payload.impact);}
+    catch(reason){setError(reason instanceof Error?reason.message:S.impactFailed);setDeleteEntity(null);}
     finally{setBusy(false);}
   }
 
@@ -149,73 +157,79 @@ export function SettingsPanel() {
       for(let index=0;index<selectedIds.length;index+=BULK_ENTITY_BATCH){
         const response=await fetch("/api/settings/entities/bulk",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind,ids:selectedIds.slice(index,index+BULK_ENTITY_BATCH)})});
         const payload=await response.json() as {error?:string;affected?:number;unlinkedQuestions?:number;results?:Array<{id:number;ok:boolean;reason?:string}>};
-        if(!response.ok){failed.push(...selectedIds.slice(index).map((id)=>({id,reason:payload.error||"Exclusão não concluída."})));break;}
+        if(!response.ok){failed.push(...selectedIds.slice(index).map((id)=>({id,reason:payload.error||S.bulkFailed})));break;}
         affected+=payload.affected??0;unlinked+=payload.unlinkedQuestions??0;
-        failed.push(...(payload.results??[]).filter((item)=>!item.ok).map((item)=>({id:item.id,reason:item.reason||"Bloqueado."})));
+        failed.push(...(payload.results??[]).filter((item)=>!item.ok).map((item)=>({id:item.id,reason:item.reason||S.blocked})));
       }
       setBulkFailures(failed);setSelectedIds(failed.map((item)=>item.id));
       if(affected){await load();window.dispatchEvent(new Event("bank-meta-changed"));}
-      toast.info(`${affected} cadastro(s) excluído(s); ${failed.length} bloqueado(s)${unlinked?`; ${unlinked} questão(ões) desvinculada(s), nenhuma apagada`:""}.`);
-    }catch(reason){setError(reason instanceof Error?reason.message:"Exclusão não concluída.");}
+      toast.info(S.bulkSummary(affected, failed.length, unlinked));
+    }catch(reason){setError(reason instanceof Error?reason.message:S.bulkFailed);}
     finally{setBusy(false);setBulkOpen(false);}
   }
 
   async function cleanupImport(id: number) {
-    if (!window.confirm("Remover somente esta importação pendente e seus candidatos? Questões efetivadas não serão apagadas.")) return;
+    if (!window.confirm(S.confirmCleanup)) return;
     setBusy(true);
     try {
       const response = await fetch("/api/maintenance", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:"cleanup-import", importId:id}) });
       const payload = await response.json() as {error?:string;message?:string};
       if (!response.ok) throw new Error(payload.error);
       await load(); toast.success(payload.message);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Limpeza não concluída."); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : S.cleanupFailed); }
     finally { setBusy(false); }
   }
 
-  if (!data && error) return <div data-settings=""><SettingsPageHeading /><Alert variant="destructive" role="alert"><AlertTitle>Configurações indisponíveis</AlertTitle><AlertDescription>{error}</AlertDescription><Button className="mt-3" variant="outline" onClick={()=>void load().catch((reason)=>setError(reason.message))}>Tentar novamente</Button></Alert></div>;
-  if (!data) return <div data-settings=""><SettingsPageHeading /><div className="settings-loading"><p role="status">Carregando configurações…</p><Skeleton className="settings-skeleton" aria-hidden="true" /></div></div>;
+  if (!data && error) return <div data-settings=""><SettingsPageHeading /><Alert variant="destructive" role="alert"><AlertTitle>{S.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription><Button className="mt-3" variant="outline" onClick={()=>void load().catch((reason)=>setError(reason.message))}>{S.retry}</Button></Alert></div>;
+  if (!data) return <div data-settings=""><SettingsPageHeading /><div className="settings-loading"><p role="status">{S.loading}</p><Skeleton className="settings-skeleton" aria-hidden="true" /></div></div>;
 
   return <div data-settings="">
     <SettingsPageHeading />
-    {error ? <Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>Ação não concluída</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
-    {busy ? <div className="settings-status" role="status"><Loader2 aria-hidden="true" className="size-4 animate-spin"/> Processando solicitação…</div>:null}
+    {error ? <Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{S.actionFailed.replace(/\.$/, "")}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
+    {busy ? <div className="settings-status" role="status"><Loader2 aria-hidden="true" className="size-4 animate-spin"/> {S.processing}</div>:null}
 
     <section className="settings-appearance" aria-labelledby="settings-appearance-title">
-      <header className="settings-heading"><h2 id="settings-appearance-title">Aparência</h2><p id="settings-theme-description">O tema muda imediatamente. Quando o armazenamento local está disponível, a escolha é mantida neste navegador.</p></header>
-      <div className="settings-theme-controls" role="group" aria-label="Tema da interface" aria-describedby="settings-theme-description">
-        <Button type="button" aria-pressed={resolvedTheme === "light"} variant={resolvedTheme === "light" ? "secondary" : "outline"} onClick={() => setTheme("light")}><Sun aria-hidden="true" /> Tema claro</Button>
-        <Button type="button" aria-pressed={resolvedTheme === "dark"} variant={resolvedTheme === "dark" ? "secondary" : "outline"} onClick={() => setTheme("dark")}><Moon aria-hidden="true" /> Tema escuro</Button>
+      <header className="settings-heading"><h2 id="settings-appearance-title">{S.appearance}</h2><p id="settings-theme-description">{S.themeHint}</p></header>
+      <div className="settings-theme-controls" role="group" aria-label={S.themeGroup} aria-describedby="settings-theme-description">
+        <Button type="button" aria-pressed={resolvedTheme === "light"} variant={resolvedTheme === "light" ? "secondary" : "outline"} onClick={() => setTheme("light")}><Sun aria-hidden="true" /> {S.light}</Button>
+        <Button type="button" aria-pressed={resolvedTheme === "dark"} variant={resolvedTheme === "dark" ? "secondary" : "outline"} onClick={() => setTheme("dark")}><Moon aria-hidden="true" /> {S.dark}</Button>
+      </div>
+      <div className="settings-language">
+        <h3 id="settings-language-title">{S.languageTitle}</h3><p id="settings-language-description">{S.languageHint}</p>
+        <div className="settings-theme-controls" role="group" aria-labelledby="settings-language-title" aria-describedby="settings-language-description" data-settings-language="">
+          {LOCALES.map((option: Locale) => <Button key={option} type="button" lang={option} aria-label={S.languageGroup + ": " + (option === "en" ? t.language.english : t.language.portuguese)} aria-pressed={locale === option} variant={locale === option ? "secondary" : "outline"} onClick={() => { if (locale !== option && !setLocale(option)) toast.warning(t.language.notSaved); }}><Languages aria-hidden="true" /> {option === "en" ? t.language.english : t.language.portuguese}</Button>)}
+        </div>
       </div>
     </section>
 
     <section className="settings-organization" aria-labelledby="settings-organization-title">
-      <header className="settings-heading"><h2 id="settings-organization-title">Organização do banco</h2><p>Gerencie os cadastros e os textos-base usados pelas questões. Use a busca de cada aba para filtrar a listagem. As ações de criar, renomear, ativar, mesclar e excluir são aplicadas ao acervo após a confirmação do servidor.</p></header>
+      <header className="settings-heading"><h2 id="settings-organization-title">{S.organization}</h2><p>{S.organizationHint}</p></header>
       <div className="settings-workspace">
-        <nav className="settings-kinds" aria-label="Tipos de cadastro">
-          {tabs.map(([value,label]) => <Button key={value} aria-pressed={kind===value} variant={kind===value?"secondary":"ghost"} onClick={()=>{setKind(value);setQuery("");setParentId("");setParentDisciplineId("");setSelectedIds([]);setBulkFailures([]);}}>{label}</Button>)}
+        <nav className="settings-kinds" aria-label={S.kindsNav}>
+          {tabs.map(([value,label]) => <Button key={value} aria-pressed={kind===value} variant={kind===value?"secondary":"ghost"} onClick={()=>{setKind(value);setQuery("");setParentId("");setParentDisciplineId("");setSelectedIds([]);setBulkFailures([]);}}>{C[label]}</Button>)}
         </nav>
         <div className="settings-catalog">
           <h3>{tabLabel}</h3>
-          {isBaseTextTab ? <SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder="Buscar por título, conteúdo ou ID" /> : <>
+          {isBaseTextTab ? <SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={S.searchPassages} /> : <>
           <form onSubmit={create} className="settings-create" aria-describedby="settings-create-description">
-            <p id="settings-create-description">Crie um cadastro pelo nome. Assuntos exigem uma disciplina; subassuntos exigem uma disciplina e um assunto ativo dela.</p>
-            <div><Label htmlFor="entity-name">Nome</Label><Input id="entity-name" value={name} onChange={(e)=>setName(e.target.value)} placeholder="Nova entidade" /></div>
-            {kind==="subtopic"?<div><Label htmlFor="settings-parent-discipline">Disciplina</Label><SearchableSelect id="settings-parent-discipline" label="disciplina" value={parentDisciplineId} items={activeDisciplines} placeholder="Selecione a disciplina" triggerProps={{"aria-label":"Disciplina do subassunto"}} contentProps={{"data-settings-select":""}} onChange={(value)=>{setParentDisciplineId(value);setParentId("");}}/></div>:null}
-            {(kind==="topic"||kind==="subtopic") ? <div><Label htmlFor="settings-parent">{kind==="topic"?"Disciplina":"Assunto"}</Label><SearchableSelect key={`${kind}-${parentDisciplineId}`} id="settings-parent" label={kind==="topic"?"disciplina":"assunto"} value={parentId} items={parents} disabled={kind==="subtopic"&&!parentDisciplineId} triggerProps={{"aria-label":kind==="topic"?"Disciplina do assunto":"Assunto do subassunto"}} contentProps={{"data-settings-select":""}} onChange={setParentId}/></div> : <div className="settings-parent-placeholder" />}
-            <Button type="submit" disabled={busy || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> Criar</Button>
+            <p id="settings-create-description">{S.createHint}</p>
+            <div><Label htmlFor="entity-name">{S.name}</Label><Input id="entity-name" value={name} onChange={(e)=>setName(e.target.value)} placeholder={S.namePlaceholder} /></div>
+            {kind==="subtopic"?<div><Label htmlFor="settings-parent-discipline">{S.subject}</Label><SearchableSelect id="settings-parent-discipline" label={C.subjectNoun} value={parentDisciplineId} items={activeDisciplines} placeholder={S.selectSubject} triggerProps={{"aria-label":S.subtopicSubject}} contentProps={{"data-settings-select":""}} onChange={(value)=>{setParentDisciplineId(value);setParentId("");}}/></div>:null}
+            {(kind==="topic"||kind==="subtopic") ? <div><Label htmlFor="settings-parent">{kind==="topic"?S.subject:S.topic}</Label><SearchableSelect key={`${kind}-${parentDisciplineId}`} id="settings-parent" label={kind==="topic"?C.subjectNoun:C.topicNoun} value={parentId} items={parents} disabled={kind==="subtopic"&&!parentDisciplineId} triggerProps={{"aria-label":kind==="topic"?S.topicSubject:S.subtopicTopic}} contentProps={{"data-settings-select":""}} onChange={setParentId}/></div> : <div className="settings-parent-placeholder" />}
+            <Button type="submit" disabled={busy || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> {S.create}</Button>
           </form>
-          {<SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={kind==="topic"?"Buscar por assunto ou disciplina":kind==="subtopic"?"Buscar por subassunto, assunto ou disciplina":"Buscar pelo nome"} summary={searching&&selected.length?`${visible.length} de ${selected.length} cadastro(s)`:undefined} />}
-          {visible.length?<div className="settings-selection"><label className="settings-checkbox-target" htmlFor="settings-select-all"><Checkbox id="settings-select-all" aria-label="Selecionar todos os cadastros visíveis" checked={visible.every((item)=>selectedIds.includes(item.id))?true:visible.some((item)=>selectedIds.includes(item.id))?"indeterminate":false} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...visible.map((item)=>item.id)])]:ids.filter((id)=>!visible.some((item)=>item.id===id)))}/>Selecionar todos os visíveis</label>{selectedIds.length?<><strong>{selectedIds.length} selecionado(s)</strong><Button size="sm" variant="outline" disabled={busy} onClick={()=>setBulkOpen(true)}><Trash2 aria-hidden="true"/> Excluir selecionados</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedIds([])}>Desselecionar</Button></>:null}</div>:null}
-          {bulkFailures.length?<Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{bulkFailures.length} cadastro(s) preservado(s)</AlertTitle><AlertDescription><ul>{bulkFailures.map((item)=><li key={item.id}>{selected.find((entry)=>entry.id===item.id)?.name||`#${item.id}`}: {item.reason}</li>)}</ul></AlertDescription></Alert>:null}
-          {!selected.length?<p className="settings-empty">Nenhum cadastro nesta categoria.</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={()=>setQuery("")} />:null}
+          {<SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={kind==="topic"?S.searchTopics:kind==="subtopic"?S.searchSubtopics:S.searchName} summary={searching&&selected.length?S.searchSummary(visible.length, selected.length):undefined} />}
+          {visible.length?<div className="settings-selection"><label className="settings-checkbox-target" htmlFor="settings-select-all"><Checkbox id="settings-select-all" aria-label={S.selectAllVisibleLabel} checked={visible.every((item)=>selectedIds.includes(item.id))?true:visible.some((item)=>selectedIds.includes(item.id))?"indeterminate":false} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...visible.map((item)=>item.id)])]:ids.filter((id)=>!visible.some((item)=>item.id===id)))}/>{S.selectAllVisible}</label>{selectedIds.length?<><strong>{S.selectedCount(selectedIds.length)}</strong><Button size="sm" variant="outline" disabled={busy} onClick={()=>setBulkOpen(true)}><Trash2 aria-hidden="true"/> {S.deleteSelected}</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedIds([])}>{S.deselect}</Button></>:null}</div>:null}
+          {bulkFailures.length?<Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{S.preserved(bulkFailures.length)}</AlertTitle><AlertDescription><ul>{bulkFailures.map((item)=><li key={item.id}>{selected.find((entry)=>entry.id===item.id)?.name||`#${item.id}`}: {item.reason}</li>)}</ul></AlertDescription></Alert>:null}
+          {!selected.length?<p className="settings-empty">{S.emptyCategory}</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={()=>setQuery("")} />:null}
           <div className="settings-entities">{visible.map((entity)=><article key={entity.id} className="settings-entity" data-entity-id={entity.id} data-entity-kind={entity.kind} aria-labelledby={`settings-entity-${kind}-${entity.id}`}>
-            <div className="settings-entity-heading"><label className="settings-checkbox-target" htmlFor={`settings-check-${kind}-${entity.id}`}><Checkbox id={`settings-check-${kind}-${entity.id}`} aria-label={`Selecionar ${entity.name}`} checked={selectedIds.includes(entity.id)} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,entity.id])]:ids.filter((id)=>id!==entity.id))}/><span className="sr-only">{entity.name}</span></label><div className="settings-entity-identity"><h4 id={`settings-entity-${kind}-${entity.id}`}>{entity.name}</h4><span className="settings-entity-state">{entity.active?"Ativa":"Inativa"}</span>{entity.parentName?<p>{entity.parentName}</p>:null}</div></div>
+            <div className="settings-entity-heading"><label className="settings-checkbox-target" htmlFor={`settings-check-${kind}-${entity.id}`}><Checkbox id={`settings-check-${kind}-${entity.id}`} aria-label={S.selectEntry(entity.name)} checked={selectedIds.includes(entity.id)} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,entity.id])]:ids.filter((id)=>id!==entity.id))}/><span className="sr-only">{entity.name}</span></label><div className="settings-entity-identity"><h4 id={`settings-entity-${kind}-${entity.id}`}>{entity.name}</h4><span className="settings-entity-state">{entity.active?S.active:S.inactive}</span>{entity.parentName?<p>{entity.parentName}</p>:null}</div></div>
             <div className="settings-entity-actions">
-              <Button size="sm" variant="outline" aria-label={`Editar ${entity.name}`} onClick={()=>openEdit(entity)} disabled={busy}><Pencil aria-hidden="true" /> Editar</Button>
-              <Button size="sm" variant="outline" aria-label={`${entity.active?"Desativar":"Ativar"} ${entity.name}`} onClick={()=>request("PATCH",{kind:entity.kind,id:entity.id,action:"toggle",active:!entity.active})} disabled={busy}><CirclePower aria-hidden="true" /> {entity.active?"Desativar":"Ativar"}</Button>
-              <Button size="sm" variant="ghost" aria-label={`Excluir ${entity.name}`} className="settings-danger" onClick={()=>void inspectDelete(entity)} disabled={busy}><Trash2 aria-hidden="true" /> Excluir</Button>
+              <Button size="sm" variant="outline" aria-label={S.editEntry(entity.name)} onClick={()=>openEdit(entity)} disabled={busy}><Pencil aria-hidden="true" /> {S.edit}</Button>
+              <Button size="sm" variant="outline" aria-label={S.toggleEntry(Boolean(entity.active), entity.name)} onClick={()=>request("PATCH",{kind:entity.kind,id:entity.id,action:"toggle",active:!entity.active})} disabled={busy}><CirclePower aria-hidden="true" /> {entity.active?S.deactivate:S.activate}</Button>
+              <Button size="sm" variant="ghost" aria-label={S.deleteEntry(entity.name)} className="settings-danger" onClick={()=>void inspectDelete(entity)} disabled={busy}><Trash2 aria-hidden="true" /> {S.delete}</Button>
             </div>
-            {selected.length>1 ? <details className="settings-merge"><summary>Mesclar com outro cadastro</summary><div><GitMerge className="size-4 text-muted-foreground" aria-hidden="true"/><SearchableSelect id={`settings-merge-${entity.id}`} label="destino da mesclagem" value={mergeTargets[entity.id]||""} items={selected.filter((entry)=>entry.id!==entity.id)} placeholder="Mesclar em..." fields={(entry)=>[entry.name,entry.parentName]} itemLabel={(entry)=>entry.parentName?`${entry.name} · ${entry.parentName}`:entry.name} searchPlaceholder="Buscar destino" triggerProps={{"aria-label":`Destino da mesclagem de ${entity.name}`}} contentProps={{"data-settings-select":""}} onChange={(value)=>setMergeTargets((current)=>({...current,[entity.id]:value}))}/><Button size="sm" variant="secondary" onClick={()=>merge(entity)} disabled={busy||!mergeTargets[entity.id]}><Check aria-hidden="true" /> Confirmar mesclagem</Button></div></details>:null}
+            {selected.length>1 ? <details className="settings-merge"><summary>{S.mergeSummary}</summary><div><GitMerge className="size-4 text-muted-foreground" aria-hidden="true"/><SearchableSelect id={`settings-merge-${entity.id}`} label={S.mergeNoun} value={mergeTargets[entity.id]||""} items={selected.filter((entry)=>entry.id!==entity.id)} placeholder={S.mergeInto} fields={(entry)=>[entry.name,entry.parentName]} itemLabel={(entry)=>entry.parentName?`${entry.name} · ${entry.parentName}`:entry.name} searchPlaceholder={S.mergeSearch} triggerProps={{"aria-label":S.mergeTarget(entity.name)}} contentProps={{"data-settings-select":""}} onChange={(value)=>setMergeTargets((current)=>({...current,[entity.id]:value}))}/><Button size="sm" variant="secondary" onClick={()=>merge(entity)} disabled={busy||!mergeTargets[entity.id]}><Check aria-hidden="true" /> {S.confirmMergeButton}</Button></div></details>:null}
           </article>)}</div>
           </>}
           {/* Sempre montado (oculto fora da aba) para preservar rascunhos ao alternar entre as abas. */}
@@ -225,23 +239,23 @@ export function SettingsPanel() {
     </section>
 
     <section className="settings-temporary" aria-labelledby="settings-temporary-title">
-      <header className="settings-heading"><h2 id="settings-temporary-title">Dados temporários</h2><p>Confira as importações pendentes antes de remover seus arquivos e candidatos temporários.</p></header>
-      <div>{data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{item.status} · {item.candidateCount} candidato(s) · última atividade {item.lastActivityAt || item.updatedAt}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> Limpar importação pendente</Button></article>) : <p className="settings-empty">Nenhuma importação temporária pendente.</p>}</div>
+      <header className="settings-heading"><h2 id="settings-temporary-title">{S.temporary}</h2><p>{S.temporaryHint}</p></header>
+      <div>{data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
     </section>
-    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">Manutenção</h2><p>Há {data.technicalLogCount} registro(s) técnico(s). Esta ação não apaga questões, respostas, tentativas, simulados, comentários, classificações, estatísticas ou marcações de revisão.</p></header><Button variant="outline" onClick={()=>{if(window.confirm("Esta ação removerá apenas registros técnicos e temporários. Seu histórico de estudo não será apagado.")) void fetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json();if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> Limpar registros técnicos</Button></section>
+    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint(data.technicalLogCount)}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void fetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json();if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
 
     {editEntity&&data?<EntityEditDialog key={editEntity.id} entity={editEntity} entities={data.entities} busy={busy} error={error} onCancel={()=>{setEditEntity(null);setError("");}} onSave={(payload)=>void saveEdit(payload)} />:null}
-    <AlertDialog open={bulkOpen} onOpenChange={(open)=>{if(!open&&!busy)setBulkOpen(false);}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>Excluir {selectedIds.length} cadastro(s) selecionado(s)?</AlertDialogTitle><AlertDialogDescription>{kind==="discipline"?"Disciplinas sem vínculos serão excluídas permanentemente.":"Os cadastros selecionados serão excluídos permanentemente."}</AlertDialogDescription></AlertDialogHeader>
+    <AlertDialog open={bulkOpen} onOpenChange={(open)=>{if(!open&&!busy)setBulkOpen(false);}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>{S.bulkTitle(selectedIds.length)}</AlertDialogTitle><AlertDialogDescription>{kind==="discipline"?S.bulkSubjects:S.bulkOthers}</AlertDialogDescription></AlertDialogHeader>
     {bulkInUse.length?<p className={kind==="discipline"?"settings-delete-note":"settings-delete-warning"} role="note">{kind==="discipline"
-      ?`${bulkInUse.length} disciplina(s) em uso por questões, candidatas ou assuntos serão preservadas. Para excluí-las, mescle-as com outra disciplina ou use a exclusão individual.`
-      :`${bulkInUse.length} cadastro(s) estão em uso (${bulkInUse.reduce((total,entry)=>total+entry.relatedCount,0)} vínculo(s)). Os vínculos com questões e candidatas serão desfeitos${kind==="topic"?" e os subassuntos desses assuntos também serão excluídos":""}. Nenhuma questão será apagada.`}</p>:null}
-    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={(event)=>{event.preventDefault();void deleteSelected();}} className="bg-[var(--error)] text-[var(--error-bg)]">{busy?"Excluindo…":"Excluir selecionados"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <AlertDialog open={!!deleteEntity} onOpenChange={(open)=>{if(!open&&!busy){setDeleteEntity(null);setDeleteImpact(null);}}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>{deleteFinalStep?"Confirmar exclusão permanente?":`Excluir “${deleteEntity?.name}”?`}</AlertDialogTitle><AlertDialogDescription>{deleteFinalStep?"Esta ação removerá permanentemente os registros relacionados e não poderá ser desfeita.":!deleteImpact?"Consultando relacionamentos...":"Confira o impacto desta exclusão."}</AlertDialogDescription></AlertDialogHeader>
+      ?S.bulkSubjectsInUse(bulkInUse.length)
+      :S.bulkInUse(bulkInUse.length, bulkInUse.reduce((total,entry)=>total+entry.relatedCount,0), kind==="topic")}</p>:null}
+    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={(event)=>{event.preventDefault();void deleteSelected();}} className="bg-[var(--error)] text-[var(--error-bg)]">{busy?S.deleting:S.deleteSelected}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={!!deleteEntity} onOpenChange={(open)=>{if(!open&&!busy){setDeleteEntity(null);setDeleteImpact(null);}}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>{deleteFinalStep?S.confirmPermanentTitle:S.deleteTitle(deleteEntity?.name ?? "")}</AlertDialogTitle><AlertDialogDescription>{deleteFinalStep?S.permanentBody:!deleteImpact?S.checkingRelations:S.reviewImpact}</AlertDialogDescription></AlertDialogHeader>
     {!deleteFinalStep&&deleteImpact?.dependencies.length?<ul className="settings-dependencies">{deleteImpact.dependencies.map((entry)=><li key={entry.label}><strong>{entry.count} {entry.label.toLowerCase()}</strong><span>{entry.consequence}</span></li>)}</ul>:null}
-    {deleteImpact&&!deleteImpact.preservesQuestions&&deleteQuestionCount?<p className="settings-delete-warning" role="note">{deleteQuestionCount} questão(ões) usam esta disciplina, que é obrigatória nas questões. Se você continuar, elas serão <strong>excluídas permanentemente</strong>, com tentativas e vínculos de simulado. Para preservá-las, cancele e use “Mesclar com outro cadastro” para movê-las a outra disciplina antes de excluir.</p>:null}
-    {!deleteFinalStep&&deleteImpact?.preservesQuestions&&deleteImpact.dependencies.length?<p className="settings-delete-note">Nenhuma questão será apagada: os vínculos acima são desfeitos junto com a exclusão, em uma única operação.</p>:null}
-    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>{!deleteFinalStep&&deleteEntity?.active?<Button variant="outline" disabled={busy} onClick={async()=>{if(await request("PATCH",{kind:deleteEntity.kind,id:deleteEntity.id,action:"toggle",active:false}))setDeleteEntity(null);}}>Desativar</Button>:null}{!deleteFinalStep&&selected.length>1?<Button variant="outline" onClick={()=>{setDeleteEntity(null);toast.info("Escolha o destino em Mesclar com outro cadastro, abaixo da entidade.");}}>Mesclar</Button>:null}<AlertDialogAction disabled={busy||!deleteImpact} onClick={(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{deleteImpact?.requiresPermanent&&!deleteFinalStep?"Continuar":"Excluir permanentemente"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    {deleteImpact&&!deleteImpact.preservesQuestions&&deleteQuestionCount?<p className="settings-delete-warning" role="note">{S.requiredSubject(deleteQuestionCount)}<strong>{S.permanentlyDeleted}</strong>{S.requiredSubjectTail}</p>:null}
+    {!deleteFinalStep&&deleteImpact?.preservesQuestions&&deleteImpact.dependencies.length?<p className="settings-delete-note">{S.noQuestionDeleted}</p>:null}
+    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel>{!deleteFinalStep&&deleteEntity?.active?<Button variant="outline" disabled={busy} onClick={async()=>{if(await request("PATCH",{kind:deleteEntity.kind,id:deleteEntity.id,action:"toggle",active:false}))setDeleteEntity(null);}}>{S.deactivate}</Button>:null}{!deleteFinalStep&&selected.length>1?<Button variant="outline" onClick={()=>{setDeleteEntity(null);toast.info(S.mergeHint);}}>{S.merge}</Button>:null}<AlertDialogAction disabled={busy||!deleteImpact} onClick={(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{deleteImpact?.requiresPermanent&&!deleteFinalStep?S.continue:S.deletePermanently}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 
-function SettingsPageHeading(){return <PageHeading eyebrow="Seu espaço" title="Configurações" description="Ajuste a aparência, organize seu acervo e gerencie importações pendentes." />;}
+function SettingsPageHeading(){const { t } = useI18n();return <PageHeading eyebrow={t.settings.eyebrow} title={t.settings.title} description={t.settings.description} />;}

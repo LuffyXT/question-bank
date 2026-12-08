@@ -24,7 +24,7 @@ test('Banco: CSS local compila, mantém tokens e não impõe geometria de ação
  assert.match(css,/\[data-bank-detail\] \{ width: min\(52rem,100%\); max-width: 100%/);
  assert.match(css,/@container bank \(max-width: 55rem\)/);
  assert.match(css,/\.bank-detail-prose \{ white-space: pre-wrap; overflow-wrap: anywhere/);
- assert.match(source,/attemptCount \?\? "—"/);assert.match(source,/error \? "Contagem indisponível"/);
+ assert.match(source,/attemptCount \?\? "—"/);assert.match(source,/error \? B\.countUnavailable/);
 });
 for(const dark of [false,true])test(`Banco: contraste ${dark?'escuro':'claro'} de texto, seleção, alertas e foco`,()=>{
  const t=themeTokens(dark);for(const [a,b,min] of [['foreground','card',4.5],['muted-foreground','card',4.5],['foreground','secondary',4.5],['warning','card',4.5],['error','error-bg',4.5],['info','info-bg',4.5],['primary-foreground','primary',4.5],['input','card',3],['ring','card',3]] as const)assert.ok(contrast(t[a],t[b])>=min,`${a}/${b}`);

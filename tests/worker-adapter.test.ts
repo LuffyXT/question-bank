@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import * as i18nConfig from "../lib/i18n/config.ts";
 
 type Recorded = { via: "binding" | "fetch"; url: string; authorization: string | null; origin: string | null; browserAuthorization: string | null; body: string };
 type Env = { BANCO_QUESTOES_API_SECRET?: string; BANCO_QUESTOES_API_URL?: string; API?: { fetch: (url: URL, init: RequestInit) => Promise<Response> } };
@@ -23,7 +24,7 @@ function fixture() {
   const fixtureModule = { exports: {} as { proxyDomainRequest: (request: Request) => Promise<Response> } };
   runInNewContext(source, {
     module: fixtureModule, exports: fixtureModule.exports, URL, Headers, Request, Response, AbortSignal, crypto:globalThis.crypto, console:{error:()=>{}},
-    require: (name: string) => name === "cloudflare:workers" ? { env } : { getSessionUser: async () => user ? { email: "owner@example.com" } : null },
+    require: (name: string) => name === "cloudflare:workers" ? { env } : name === "@/lib/i18n/config" ? i18nConfig : name === "@/lib/i18n/default-locale" ? { DEFAULT_LOCALE: "pt-BR" } : { getSessionUser: async () => user ? { email: "owner@example.com" } : null },
     fetch: record("fetch"),
   });
   return { request: fixtureModule.exports.proxyDomainRequest, calls, env, unauthorized: () => {user = false;}, failWorker: () => {workerStatus = 401;} };

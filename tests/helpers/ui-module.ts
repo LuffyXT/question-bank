@@ -7,7 +7,13 @@ const require = createRequire(import.meta.url);
 
 // Exercise the actual TSX components with the installed React/Radix packages.
 // No production bundler, browser or network. Optional mocks isolate host APIs.
-export function createUiLoader(mocks: Record<string, unknown> = {}) {
+//
+// Idioma: a aplicação usa inglês quando não há preferência salva. Os testes de regressão
+// anteriores ao i18n procuram textos em português, então este carregador fixa "pt-BR" como
+// idioma padrão por omissão. Os testes de i18n passam { locale: "native" } (padrão real da
+// aplicação, inglês) ou { locale: "en" }.
+export type UiLoaderOptions = { locale?: "en" | "pt-BR" | "native" };
+export function createUiLoader(mocks: Record<string, unknown> = {}, { locale = "pt-BR" }: UiLoaderOptions = {}) {
   const cache = new Map<string, unknown>();
   function load<T>(relativePath: string): T {
     const filename = resolve(relativePath);
@@ -20,6 +26,7 @@ export function createUiLoader(mocks: Record<string, unknown> = {}) {
     cache.set(filename, loadedModule.exports);
     const localRequire = (id: string) => {
       if (Object.hasOwn(mocks, id)) return mocks[id];
+      if (id === "@/lib/i18n/default-locale" && locale !== "native") return { DEFAULT_LOCALE: locale };
       if (!id.startsWith("@/")) return require(id);
       const path = resolve(id.slice(2));
       return load(existsSync(`${path}.ts`) ? `${path}.ts` : `${path}.tsx`);

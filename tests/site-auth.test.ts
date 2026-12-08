@@ -218,8 +218,8 @@ test("Auth: logout exige POST de mesma origem e apaga o cookie", async () => {
   assert.ok(setCookies(out!).some((value) => value.startsWith("__Host-banco_session=;") && value.includes("Max-Age=0")));
 });
 
-test("Auth: página de login em pt-BR, configuração incompleta falha fechada e return_to é sempre relativo", async () => {
-  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/caderno`), env, deps);
+test("Auth: página de login com preferência pt-BR, configuração incompleta falha fechada e return_to é sempre relativo", async () => {
+  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/caderno`, { headers: { cookie: "locale=pt-BR" } }), env, deps);
   const html = await page!.text();
   assert.equal(page!.status, 200);
   assert.match(html, /<html lang="pt-BR">/);
@@ -237,4 +237,34 @@ test("Auth: página de login em pt-BR, configuração incompleta falha fechada e
     ["/banco?x=1#y", "/banco?x=1#y"], ["https://evil.example/", "/"], ["//evil.example", "/"], ["/\\evil.example", "/"],
     ["/auth/logout", "/"], ["", "/"], [null, "/"], ["banco", "/"],
   ] as const) assert.equal(safeReturnTo(input), expected, String(input));
+});
+
+test("Auth: inglês é o padrão do login e das respostas de /auth; ?lang troca o idioma e grava o cookie", async () => {
+  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/caderno`), env, deps);
+  const html = await page!.text();
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<title>Sign in · Question Bank<\/title>/);
+  assert.match(html, /<h1>Question Bank<\/h1>/);
+  assert.match(html, /Sign in with Google/);
+  assert.match(html, /role="alert">This Google account does not have access to this question bank\./);
+  assert.match(html, /href="\/auth\/login\?lang=pt-BR&amp;return_to=%2Fcaderno"/);
+  const withoutSwitch = html.replace(/<a class="language"[^>]*>[^<]*<\/a>/, "");
+  assert.doesNotMatch(withoutSwitch, /Entrar|Esta conta|Banco de Questões|lang="pt-BR"/);
+
+  const switched = await handleAuthRoute(new Request(`${SITE}/auth/login?lang=pt-BR&return_to=/caderno`), env, deps);
+  assert.match(await switched!.text(), /<html lang="pt-BR">[\s\S]*Entrar com Google/);
+  assert.match(switched!.headers.get("set-cookie") ?? "", /^locale=pt-BR; Path=\/; Max-Age=31536000; SameSite=Lax; Secure$/);
+  const back = await handleAuthRoute(new Request(`${SITE}/auth/login?lang=en`, { headers: { cookie: "locale=pt-BR" } }), env, deps);
+  assert.match(await back!.text(), /<html lang="en">/);
+
+  const next = () => new Response("ok");
+  const expired = await gateRequest(new Request(`${SITE}/api/meta`), env, next, deps);
+  assert.equal(expired.status, 401);
+  assert.deepEqual(await expired.json(), { error: "Your session expired. Please sign in again." });
+  const expiredPt = await gateRequest(new Request(`${SITE}/api/meta`, { headers: { cookie: "locale=pt-BR" } }), env, next, deps);
+  assert.deepEqual(await expiredPt.json(), { error: "Sessão expirada. Entre novamente." });
+  const logout = await handleAuthRoute(new Request(`${SITE}/auth/logout`), env, deps);
+  assert.equal(logout!.status, 405);
+  assert.equal(await logout!.text(), "Method not allowed.");
+  assert.equal(await (await handleAuthRoute(new Request(`${SITE}/auth/inexistente`), env, deps))!.text(), "Not found.");
 });

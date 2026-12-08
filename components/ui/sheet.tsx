@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useI18n } from "@/components/i18n-provider"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
@@ -77,12 +78,17 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close data-slot="sheet-close" className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground control-focus control-feedback disabled:pointer-events-none data-[state=open]:bg-secondary">
             <XIcon className="size-4" />
-            <span className="sr-only">Fechar</span>
+            <span className="sr-only"><CloseText /></span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>
     </SheetPortal>
   )
+}
+
+// Texto "Fechar" no idioma ativo.
+function CloseText() {
+  return <>{useI18n().t.common.close}</>
 }
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {

@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-html-link-for-pages */
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,26 +22,35 @@ import {
 } from "@/components/ui/sidebar";
 import { useWebMcpTools } from "@/hooks/use-webmcp-tools";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { isNavigationActive, navigationContext, navigationGroups } from "@/components/app-navigation";
+import { LanguageToggle } from "@/components/language-toggle";
+import { useI18n } from "@/components/i18n-provider";
+import { isNavigationActive, navigationContext, navigationFor, pageTitleFor } from "@/components/app-navigation";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const context = navigationContext(pathname);
+  const { t } = useI18n();
+  const context = navigationContext(pathname, t);
+  const navigationGroups = navigationFor(t);
   useWebMcpTools();
+  // Ao trocar de idioma sem recarregar, a aba do navegador acompanha (o SSR já vem no idioma do cookie).
+  useEffect(() => {
+    const title = pageTitleFor(pathname, t);
+    document.title = title ? `${title} · ${t.app.name}` : t.app.name;
+  }, [pathname, t]);
 
   return (
     <SidebarProvider className="app-shell">
-      <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
+      <a href="#conteudo" className="skip-link">{t.shell.skipToContent}</a>
       <Sidebar collapsible="icon" className="shell-sidebar">
         <SidebarHeader className="shell-sidebar-header">
-          <a href="/" className="shell-brand control-focus" aria-label="Banco de Questões — início" title="Banco de Questões — início">
+          <a href="/" className="shell-brand control-focus" aria-label={t.app.home} title={t.app.home}>
             <span className="shell-brand-mark" aria-hidden="true">bq</span>
-            <span className="shell-brand-name">Banco de<br />Questões</span>
+            <span className="shell-brand-name">{t.app.name}</span>
           </a>
         </SidebarHeader>
         <SidebarContent className="shell-navigation">
-          <nav aria-label="Navegação principal">
-          {navigationGroups.map((group, index) => <SidebarGroup key={group.label} className="shell-nav-group" role="group" aria-labelledby={`navigation-group-${index}`}>
+          <nav aria-label={t.nav.main}>
+          {navigationGroups.map((group, index) => <SidebarGroup key={group.key} className="shell-nav-group" role="group" aria-labelledby={`navigation-group-${index}`}>
             <SidebarGroupLabel id={`navigation-group-${index}`}>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -64,17 +74,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SidebarContent>
         <SidebarFooter className="shell-sidebar-footer">
           <ThemeToggle />
+          <LanguageToggle />
           {/* Plain form POST: the Site Worker clears the session and redirects to the login page. */}
           <form method="post" action="/auth/logout">
             <Button
               type="submit"
               variant="ghost"
               className="shell-logout w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              aria-label="Sair da conta"
-              title="Sair da conta"
+              aria-label={t.shell.signOutLabel}
+              title={t.shell.signOutLabel}
             >
               <LogOut className="size-4" aria-hidden="true" />
-              <span className="shell-logout-label">Sair</span>
+              <span className="shell-logout-label">{t.shell.signOut}</span>
             </Button>
           </form>
         </SidebarFooter>

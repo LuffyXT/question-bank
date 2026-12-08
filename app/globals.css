@@ -327,6 +327,18 @@
 [data-collapsible="icon"] .shell-logout-label { display: none; }
 [data-collapsible="icon"] .shell-logout { justify-content: center; padding-inline: 0; }
 .shell-mobile-panel .shell-logout { min-height: var(--control-touch-height); }
+/* Idioma (EN / PT) no rodapé da sidebar, junto ao tema. */
+.shell-sidebar-footer .shell-language { display: flex; align-items: center; gap: var(--space-3); min-height: var(--navigation-item-height); padding-inline: var(--space-2); color: var(--sidebar-foreground); font-size: var(--navigation-text-size, .875rem); }
+.shell-language-options { display: inline-flex; overflow: hidden; border: 1px solid var(--sidebar-border); border-radius: var(--radius-sm); }
+.shell-language-option { min-width: 2.75rem; min-height: 2rem; padding-inline: var(--space-2); background: transparent; color: inherit; font-size: .75rem; font-weight: 600; letter-spacing: .04em; cursor: pointer; }
+.shell-language-option + .shell-language-option { border-left: 1px solid var(--sidebar-border); }
+.shell-language-option:hover:not([aria-pressed="true"]) { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.shell-language-option[aria-pressed="true"] { background: var(--sidebar-primary); color: var(--sidebar-primary-foreground); }
+.shell-mobile-panel .shell-language-option { min-height: var(--control-touch-height); }
+[data-collapsible="icon"] .shell-language { justify-content: center; padding-inline: 0; }
+[data-collapsible="icon"] .shell-language > svg { display: none; }
+[data-collapsible="icon"] .shell-language-options { flex-direction: column; }
+[data-collapsible="icon"] .shell-language-option + .shell-language-option { border-left: 0; border-top: 1px solid var(--sidebar-border); }
 @media (pointer: coarse) { .shell-sidebar .shell-logout { min-height: var(--control-touch-height); } }
 .shell-nav-tooltip { max-width: min(18rem, calc(100vw - 2rem)); overflow-wrap: anywhere; animation: none; transition: none; }
 .shell-topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: calc(var(--shell-header-height) + env(safe-area-inset-top, 0px)); padding: var(--space-1) var(--space-7); padding-top: calc(var(--space-1) + env(safe-area-inset-top, 0px)); background: var(--background); border-bottom: 1px solid var(--border); }

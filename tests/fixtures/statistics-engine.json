@@ -14,7 +14,7 @@
       "tag": "ChartContainer",
       "props": [
         "className=\"h-[300px] w-full aspect-auto\"",
-        "config={{ grossPercent: { label: \"Bruto\", color: \"var(--chart-1)\" }, masteryPercent: { label: \"Domínio\", color: \"var(--chart-2)\" } }}"
+        "config={{ grossPercent: { label: S.grossShort, color: \"var(--chart-1)\" }, masteryPercent: { label: S.masteryShort, color: \"var(--chart-2)\" } }}"
       ]
     },
     {

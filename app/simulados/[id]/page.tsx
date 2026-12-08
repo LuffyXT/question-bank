@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { messagesFor } from "@/lib/i18n/messages";
+import { serverLocale } from "@/lib/i18n/server-locale";
 import { SimulationRunner } from "@/components/simulation-runner";
 
-export const metadata: Metadata = { title: "Executar simulado" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: messagesFor(await serverLocale()).titles.mockExam };
+}
 
 export default async function SimulationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
