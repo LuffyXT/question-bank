@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
@@ -27,6 +27,8 @@ export function createUiLoader(mocks: Record<string, unknown> = {}, { locale = "
     const localRequire = (id: string) => {
       if (Object.hasOwn(mocks, id)) return mocks[id];
       if (id === "@/lib/i18n/default-locale" && locale !== "native") return { DEFAULT_LOCALE: locale };
+      // Relative imports with an explicit .ts extension (lib/demo/*, loaded by Node in other tests).
+      if (/^\.\.?\//.test(id) && /\.tsx?$/.test(id)) return load(resolve(dirname(filename), id));
       if (!id.startsWith("@/")) return require(id);
       const path = resolve(id.slice(2));
       return load(existsSync(`${path}.ts`) ? `${path}.ts` : `${path}.tsx`);

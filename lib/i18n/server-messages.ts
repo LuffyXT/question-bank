@@ -14,6 +14,7 @@ import type { Locale } from "@/lib/i18n/config";
 const EXACT: Array<[string, string]> = [
   // Genéricas e infraestrutura
   ["Operação não encontrada.", "Operation not found."],
+  ["Não encontrado.", "Not found."],
   ["A operação não pôde ser concluída. Tente novamente.", "The operation could not be completed. Please try again."],
   ["Acesso não autorizado.", "Unauthorized access."],
   ["Origem inválida.", "Invalid origin."],

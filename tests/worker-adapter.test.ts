@@ -5,6 +5,9 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as i18nConfig from "../lib/i18n/config.ts";
 import * as demoHandler from "../lib/demo/handler.ts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createUiLoader } from "./helpers/ui-module.ts";
 
 type Recorded = { via: "binding" | "fetch"; url: string; authorization: string | null; origin: string | null; browserAuthorization: string | null; body: string };
 type Env = { BANCO_QUESTOES_API_SECRET?: string; BANCO_QUESTOES_API_URL?: string; API?: { fetch: (url: URL, init: RequestInit) => Promise<Response> } };
@@ -110,9 +113,33 @@ test("adapter: sessão demo nunca chega ao API Worker (zero chamadas) e responde
   for (const [method, path] of [["POST", "/api/questions"], ["PATCH", "/api/questions/101"], ["DELETE", "/api/media/9001"], ["POST", "/api/media"], ["PATCH", "/api/base-texts"], ["POST", "/api/settings/entities"]]) {
     const refused = await demo.request(new Request(`https://site.qa${path}`, { method, headers: { "content-type": "application/json", cookie: "locale=en" }, body: "{}" }));
     assert.equal(refused.status, 403, `${method} ${path}`);
-    assert.equal((await refused.json() as { error: string }).error, "Demo mode is read-only. Changes are not saved.");
+    const body = await refused.json() as { error: string; code: string };
+    assert.equal(body.error, "Demo changes are saved only in your browser. Reload the page and try again.");
+    assert.equal(body.code, "DEMO_READ_ONLY");
+  }
+  // Impact previews and every other write method stay on the demo layer too.
+  for (const [method, path] of [["GET", "/api/questions/101?impact=1"], ["DELETE", "/api/simulations/1?permanent=1"], ["DELETE", "/api/attempts"], ["PATCH", "/api/imports/1"], ["POST", "/api/maintenance"]]) {
+    const refused = await demo.request(new Request(`https://site.qa${path}`, { method, headers: { "content-type": "application/json" }, body: method === "GET" ? undefined : "{}" }));
+    assert.equal(refused.status, 403, `${method} ${path}`);
   }
   assert.equal(demo.calls.length, 0);
+});
+
+test("adapter: o interceptador local do navegador só é montado em sessão demo (owner nunca)", async () => {
+  const load = createUiLoader({
+    "next/navigation": { usePathname: () => "/" },
+    "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
+    "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
+  }, { locale: "en" });
+  const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
+  const source = readFileSync("components/app-shell.tsx", "utf8");
+  // DemoRuntime (which patches fetch) lives only inside the demo banner branch.
+  const branch = source.slice(source.indexOf("{demoMode ? ("), source.indexOf(") : null}", source.indexOf("{demoMode ? (")));
+  assert.ok(branch.includes("<DemoRuntime />"));
+  assert.equal(source.match(/<DemoRuntime/g)?.length, 1, "rendered in exactly one place");
+  const owner = renderToStaticMarkup(createElement(AppShell, null, "Content"));
+  assert.doesNotMatch(owner, /data-demo-reset|shell-demo-banner/);
+  assert.match(renderToStaticMarkup(createElement(AppShell as (props: { demoMode?: boolean; children?: unknown }) => ReturnType<typeof AppShell>, { demoMode: true }, "Content")), /data-demo-reset/);
 });
 
 test("adapter: papel ausente ou inesperado falha fechado para a camada demo", async () => {

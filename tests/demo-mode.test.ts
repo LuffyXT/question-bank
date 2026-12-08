@@ -308,7 +308,7 @@ test("Demo: POST /api/attempts corrige na hora (resultado, gabarito, resolução
   assert.equal((await call("/api/attempts?limit=250")).body!.total, data.attempts.length, "history unchanged");
 });
 
-test("Demo: escritas recebem 403 no idioma ativo (questões, mídia, configurações, textos-base, simulados...)", async () => {
+test("Demo (servidor): escritas recebem 403 no idioma ativo; só o workspace do navegador grava", async () => {
   const writes: Array<[string, string]> = [
     ["POST", "/api/questions"], ["PATCH", "/api/questions/101"], ["DELETE", "/api/questions/101"], ["POST", "/api/questions/bulk"],
     ["POST", "/api/media"], ["PATCH", "/api/media/9001"], ["DELETE", "/api/media/9001"], ["POST", "/api/media/order"],
@@ -325,15 +325,15 @@ test("Demo: escritas recebem 403 no idioma ativo (questões, mídia, configuraç
       assert.equal(body!.code, "DEMO_READ_ONLY");
     }
   }
-  assert.equal(DEMO_MESSAGES.en.readOnly, "Demo mode is read-only. Changes are not saved.");
-  assert.equal(DEMO_MESSAGES["pt-BR"].readOnly, "O modo demo é somente leitura. As alterações não são salvas.");
+  assert.equal(DEMO_MESSAGES.en.readOnly, "Demo changes are saved only in your browser. Reload the page and try again.");
+  assert.equal(DEMO_MESSAGES["pt-BR"].readOnly, "As alterações da demo ficam salvas apenas no seu navegador. Recarregue a página e tente novamente.");
   for (const path of ["/api/questions/101?impact=1", "/api/simulations/1?impact=1", "/api/settings/entities?impact=1&kind=topic&id=11"])
     assert.equal((await call(path)).response.status, 403, path);
 });
 
 // ------------------------------------------------------------------- banner
 
-test("Demo: faixa no AppShell só aparece em sessão demo, com botão Exit demo (POST /auth/logout)", () => {
+test("Demo: faixa no AppShell só aparece em sessão demo, com Reset demo e Exit demo (POST /auth/logout)", () => {
   const load = createUiLoader({
     "next/navigation": { usePathname: () => "/" },
     "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
@@ -341,9 +341,14 @@ test("Demo: faixa no AppShell só aparece em sessão demo, com botão Exit demo 
   }, { locale: "en" });
   const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
   const demo = renderToStaticMarkup(h(AppShell, { demoMode: true, children: "Content" }));
-  const banner = demo.match(/<div class="shell-demo-banner"[\s\S]*?<\/form><\/div>/)?.[0] ?? "";
+  const banner = demo.match(/<div class="shell-demo-banner"[\s\S]*?<\/form><\/div><\/div>/)?.[0] ?? "";
   assert.match(banner, /role="status"/);
-  assert.match(banner, /Demo mode — exploring sample CS, Math &amp; Physics questions \(read-only\)/);
+  assert.match(banner, /Demo workspace — sample CS, Math &amp; Physics questions\. Your changes are saved only in this browser\./);
+  assert.doesNotMatch(banner, /read-only/i);
+  const reset = banner.match(/<button[^>]*data-demo-reset[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+  assert.match(reset, /type="button"/);
+  assert.match(reset, /aria-label="Reset the demo workspace to its initial sample data"/);
+  assert.match(reset, />Reset demo</);
   assert.match(banner, /<form (?=[^>]*action="\/auth\/logout")(?=[^>]*method="post")[^>]*>/);
   assert.match(banner, />Exit demo</);
   assert.doesNotMatch(renderToStaticMarkup(h(AppShell, { children: "Content" })), /shell-demo-banner/);
