@@ -49,12 +49,12 @@ export function DashboardView({ data, error = "" }: { data: DashboardData | null
         title={D.title}
         description={D.description}
         actions={<>
-          <Button asChild><a href="/resolver">{D.practice} <ArrowRight aria-hidden="true" /></a></Button>
-          <Button asChild variant="outline"><a href="/simulados">{D.mockExams}</a></Button>
+          <Button asChild><a href="/practice">{D.practice} <ArrowRight aria-hidden="true" /></a></Button>
+          <Button asChild variant="outline"><a href="/mock-exams">{D.mockExams}</a></Button>
         </>}
       />
       <div className="dashboard-session-link">
-        <DashboardLink href="/resolver?quantity=20">{D.session20}</DashboardLink>
+        <DashboardLink href="/practice?quantity=20">{D.session20}</DashboardLink>
       </div>
 
       {error ? (
@@ -79,14 +79,14 @@ export function DashboardView({ data, error = "" }: { data: DashboardData | null
               <Metric label={D.inBank} value={num(data.questionCount)} detail={D.excludesAnnulled} />
             </dl>
             {data.answeredToday === 0 ? <p className="dashboard-period-note">{D.noneToday}</p> : null}
-            {data.questionCount === 0 ? <p className="dashboard-period-note">{D.emptyBank} <DashboardLink href="/nova">{D.addQuestion}</DashboardLink> {D.or} <DashboardLink href="/importar">{D.importExam}</DashboardLink>.</p> : null}
+            {data.questionCount === 0 ? <p className="dashboard-period-note">{D.emptyBank} <DashboardLink href="/questions/new">{D.addQuestion}</DashboardLink> {D.or} <DashboardLink href="/import">{D.importExam}</DashboardLink>.</p> : null}
           </section>
 
           <div className="dashboard-columns">
             <section className="dashboard-activity" aria-labelledby="dashboard-activity-title">
               <header className="dashboard-section-heading">
                 <h2 id="dashboard-activity-title">{D.recent}</h2>
-                <DashboardLink href="/historico">{D.viewHistory}</DashboardLink>
+                <DashboardLink href="/history">{D.viewHistory}</DashboardLink>
               </header>
               <p className="dashboard-note">{D.recentNote}</p>
               {data.recentAttempts.length ? (
@@ -118,7 +118,7 @@ export function DashboardView({ data, error = "" }: { data: DashboardData | null
               <section aria-labelledby="dashboard-review-title">
                 <header className="dashboard-section-heading">
                   <h2 id="dashboard-review-title">{D.review}</h2>
-                  <DashboardLink href="/revisao">{D.openReview}</DashboardLink>
+                  <DashboardLink href="/review">{D.openReview}</DashboardLink>
                 </header>
                 <p className="dashboard-review-count"><strong>{num(data.needsReview)}</strong> {D.inReview(data.needsReview)}</p>
                 <p className="dashboard-note">{D.reviewNote}</p>
@@ -143,10 +143,10 @@ export function DashboardView({ data, error = "" }: { data: DashboardData | null
           <section className="dashboard-complementary" aria-labelledby="dashboard-actions-title">
             <h2 id="dashboard-actions-title">{D.library}</h2>
             <nav aria-label={D.libraryNav}>
-              <DashboardLink href="/banco">{D.bank}</DashboardLink>
-              <DashboardLink href="/nova">{D.newQuestion}</DashboardLink>
-              <DashboardLink href="/importar">{D.importExamLink}</DashboardLink>
-              <DashboardLink href="/caderno">{D.notebook}</DashboardLink>
+              <DashboardLink href="/bank">{D.bank}</DashboardLink>
+              <DashboardLink href="/questions/new">{D.newQuestion}</DashboardLink>
+              <DashboardLink href="/import">{D.importExamLink}</DashboardLink>
+              <DashboardLink href="/notebook">{D.notebook}</DashboardLink>
             </nav>
           </section>
         </>

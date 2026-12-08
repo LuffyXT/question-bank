@@ -38,7 +38,7 @@ async function signedIn(base = SITE, authEnv = env, email = "dono@example.com"):
 
 /** Runs /auth/google/start, then the callback with Google's mocked token response. */
 async function googleRoundTrip(tokenResponse: Response | Error, authEnv = env, tamperState = false) {
-  const start = await handleAuthRoute(new Request(`${SITE}/auth/google/start?return_to=/banco%3Fpage%3D2`), authEnv, deps);
+  const start = await handleAuthRoute(new Request(`${SITE}/auth/google/start?return_to=/bank%3Fpage%3D2`), authEnv, deps);
   assert.ok(start);
   const location = new URL(start.headers.get("location")!);
   const state = location.searchParams.get("state")!;
@@ -97,7 +97,7 @@ test("Auth: start redireciona ao Google com PKCE S256, state e cookie OAuth __Ho
 test("Auth: callback válido troca o code com o verifier e cria sessão de 180 dias", async () => {
   const { callback, sent } = await googleRoundTrip(Response.json({ id_token: idToken(validClaims) }));
   assert.equal(callback.status, 302);
-  assert.equal(callback.headers.get("location"), "/banco?page=2");
+  assert.equal(callback.headers.get("location"), "/bank?page=2");
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, "https://oauth2.googleapis.com/token");
   assert.equal(sent[0].body.get("grant_type"), "authorization_code");
@@ -168,12 +168,12 @@ test("Auth: gate remove headers de identidade forjados e só injeta o e-mail ver
   const next = (request: Request) => { seen.push(request); return new Response("ok"); };
   const forged = { [USER_EMAIL_HEADER]: "dono@example.com", "oai-authenticated-user-email": "dono@example.com", "X-Banco-User-Id": "1" };
 
-  const page = await gateRequest(new Request(`${SITE}/banco?page=2`, { headers: forged }), env, next, deps);
+  const page = await gateRequest(new Request(`${SITE}/bank?page=2`, { headers: forged }), env, next, deps);
   assert.equal(page.status, 302);
-  assert.equal(page.headers.get("location"), "/auth/login?return_to=%2Fbanco%3Fpage%3D2");
+  assert.equal(page.headers.get("location"), "/auth/login?return_to=%2Fbank%3Fpage%3D2");
   const api = await gateRequest(new Request(`${SITE}/api/meta`, { headers: forged }), env, next, deps);
   assert.equal(api.status, 401);
-  const post = await gateRequest(new Request(`${SITE}/resolver`, { method: "POST", headers: forged }), env, next, deps);
+  const post = await gateRequest(new Request(`${SITE}/practice`, { method: "POST", headers: forged }), env, next, deps);
   assert.equal(post.status, 401);
   assert.equal(seen.length, 0);
 
@@ -185,9 +185,9 @@ test("Auth: gate remove headers de identidade forjados e só injeta o e-mail ver
 });
 
 test("Auth: login simulado só existe em http loopback com LOCAL_MOCK_AUTH=1", async () => {
-  const local = await handleAuthRoute(new Request("http://localhost:5173/auth/dev-login?return_to=/estatisticas"), localEnv, deps);
+  const local = await handleAuthRoute(new Request("http://localhost:5173/auth/dev-login?return_to=/analytics"), localEnv, deps);
   assert.equal(local!.status, 302);
-  assert.equal(local!.headers.get("location"), "/estatisticas");
+  assert.equal(local!.headers.get("location"), "/analytics");
   const cookie = setCookies(local!).find((value) => value.startsWith("banco_session="))!;
   assert.doesNotMatch(cookie, /Secure/);
   const value = `banco_session=${cookieValue(local!, "banco_session")}`;
@@ -219,39 +219,39 @@ test("Auth: logout exige POST de mesma origem e apaga o cookie", async () => {
 });
 
 test("Auth: página de login com preferência pt-BR, configuração incompleta falha fechada e return_to é sempre relativo", async () => {
-  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/caderno`, { headers: { cookie: "locale=pt-BR" } }), env, deps);
+  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/notebook`, { headers: { cookie: "locale=pt-BR" } }), env, deps);
   const html = await page!.text();
   assert.equal(page!.status, 200);
   assert.match(html, /<html lang="pt-BR">/);
   assert.match(html, /Entrar com Google/);
-  assert.match(html, /href="\/auth\/google\/start\?return_to=%2Fcaderno"/);
+  assert.match(html, /href="\/auth\/google\/start\?return_to=%2Fnotebook"/);
   assert.match(html, /role="alert">Esta conta Google não tem acesso/);
   assert.doesNotMatch(html, /dev-login/);
-  const signedInPage = await handleAuthRoute(new Request(`${SITE}/auth/login?return_to=/caderno`, { headers: { cookie: await signedIn() } }), env, deps);
-  assert.equal(signedInPage!.headers.get("location"), "/caderno");
+  const signedInPage = await handleAuthRoute(new Request(`${SITE}/auth/login?return_to=/notebook`, { headers: { cookie: await signedIn() } }), env, deps);
+  assert.equal(signedInPage!.headers.get("location"), "/notebook");
   const localPage = await (await handleAuthRoute(new Request("http://127.0.0.1:5173/auth/login"), localEnv, deps))!.text();
   assert.match(localPage, /href="\/auth\/dev-login"/);
 
   assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/google/start`), { ...env, GOOGLE_CLIENT_SECRET: "" }, deps))!.status, 503);
   for (const [input, expected] of [
-    ["/banco?x=1#y", "/banco?x=1#y"], ["https://evil.example/", "/"], ["//evil.example", "/"], ["/\\evil.example", "/"],
+    ["/bank?x=1#y", "/bank?x=1#y"], ["/banco?x=1#y", "/bank?x=1#y"], ["/questoes/7/editar?a=1", "/questions/7/edit?a=1"], ["https://evil.example/", "/"], ["//evil.example", "/"], ["/\\evil.example", "/"],
     ["/auth/logout", "/"], ["", "/"], [null, "/"], ["banco", "/"],
   ] as const) assert.equal(safeReturnTo(input), expected, String(input));
 });
 
 test("Auth: inglês é o padrão do login e das respostas de /auth; ?lang troca o idioma e grava o cookie", async () => {
-  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/caderno`), env, deps);
+  const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/notebook`), env, deps);
   const html = await page!.text();
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>Sign in · Question Bank<\/title>/);
   assert.match(html, /<h1>Question Bank<\/h1>/);
   assert.match(html, /Sign in with Google/);
   assert.match(html, /role="alert">This Google account does not have access to this question bank\./);
-  assert.match(html, /href="\/auth\/login\?lang=pt-BR&amp;return_to=%2Fcaderno"/);
+  assert.match(html, /href="\/auth\/login\?lang=pt-BR&amp;return_to=%2Fnotebook"/);
   const withoutSwitch = html.replace(/<a class="language"[^>]*>[^<]*<\/a>/, "");
   assert.doesNotMatch(withoutSwitch, /Entrar|Esta conta|Banco de Questões|lang="pt-BR"/);
 
-  const switched = await handleAuthRoute(new Request(`${SITE}/auth/login?lang=pt-BR&return_to=/caderno`), env, deps);
+  const switched = await handleAuthRoute(new Request(`${SITE}/auth/login?lang=pt-BR&return_to=/notebook`), env, deps);
   assert.match(await switched!.text(), /<html lang="pt-BR">[\s\S]*Entrar com Google/);
   assert.match(switched!.headers.get("set-cookie") ?? "", /^locale=pt-BR; Path=\/; Max-Age=31536000; SameSite=Lax; Secure$/);
   const back = await handleAuthRoute(new Request(`${SITE}/auth/login?lang=en`, { headers: { cookie: "locale=pt-BR" } }), env, deps);

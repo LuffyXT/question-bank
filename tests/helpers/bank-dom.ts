@@ -13,7 +13,7 @@ const cleanup=bankEnv.cleanup;bankEnv.cleanup=()=>{for(const [key,desc] of extra
 const require=createRequire(import.meta.url),{createRoot}=require('react-dom/client') as typeof import('react-dom/client');
 const originalFetch=globalThis.fetch,originalConfirm=bankEnv.window.confirm;
 const notices:string[]=[],confirmations:string[]=[];
-const load=createUiLoader({'./question-bank.css':{},'next/navigation':{usePathname:()=>'/banco',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>bankEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
+const load=createUiLoader({'./question-bank.css':{},'next/navigation':{usePathname:()=>'/bank',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>bankEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
 const {QuestionBank}=load<typeof import('../../components/question-bank')>('components/question-bank.tsx'),{I18nProvider}=load<typeof import('../../components/i18n-provider')>('components/i18n-provider.tsx');
 const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');

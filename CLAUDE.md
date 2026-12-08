@@ -76,7 +76,7 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
                       → D1 DB + R2 MEDIA
 ```
 
-- **Auth gate (`site/worker.ts` + `site/auth.ts`).** The gate wraps `vinext/server/fetch-handler` and runs for every request that reaches the Worker (static assets are served earlier by Workers Assets). It handles `/auth/login`, `/auth/google/start`, `/auth/google/callback`, `/auth/logout` and `/auth/dev-login`. Every other request needs a valid session, otherwise pages redirect to `/auth/login?return_to=…` and API or non-GET requests get 401. The gate removes any client-sent `x-banco-user-*` or `oai-authenticated-*` header, then sets `x-banco-user-email` from the verified session, which `getSessionUser()` (`lib/server/session-user.ts`) reads. `site/auth.ts` is pure Web Crypto with injectable `fetch` and `now`, and is tested in `tests/site-auth.test.ts`.
+- **Auth gate (`site/worker.ts` + `site/auth.ts`).** The gate wraps `vinext/server/fetch-handler` and runs for every request that reaches the Worker (static assets are served earlier by Workers Assets). It handles `/auth/login`, `/auth/google/start`, `/auth/google/callback`, `/auth/logout` and `/auth/dev-login`. Before the session check, GET/HEAD requests to a legacy Portuguese page route get a 308 to the English one (see *Page routes* below). Every other request needs a valid session, otherwise pages redirect to `/auth/login?return_to=…` and API or non-GET requests get 401. The gate removes any client-sent `x-banco-user-*` or `oai-authenticated-*` header, then sets `x-banco-user-email` from the verified session, which `getSessionUser()` (`lib/server/session-user.ts`) reads. `site/auth.ts` is pure Web Crypto with injectable `fetch` and `now`, and is tested in `tests/site-auth.test.ts`.
 - **Google OAuth.** Authorization Code + PKCE (S256) with a signed `state` cookie (`__Host-banco_oauth`, 10 minutes). The code is exchanged server-side. The id_token claims must have Google's `iss`, `aud = GOOGLE_CLIENT_ID`, a valid `exp`, `email_verified === true`, and an e-mail equal to `ALLOWED_GOOGLE_EMAIL` (case-insensitive). The callback is `<origin>/auth/google/callback`.
 - **Session.** `__Host-banco_session` (`HttpOnly; Secure; SameSite=Lax`, 180 days) holds an HMAC-SHA256-signed payload; nothing is stored server-side. Over local http the cookie is named `banco_session`, without `Secure`. Rotating `SESSION_SECRET` revokes every session. Changing `ALLOWED_GOOGLE_EMAIL` revokes the old e-mail's sessions, because the e-mail is re-checked on each request.
 - **`app/api/**/route.ts` are thin proxies.** Every one calls `proxyDomainRequest` (`lib/server/banco-api.ts`), which requires `getSessionUser()`, rewrites `/api/x` to `/v1/x`, adds `Authorization: Bearer BANCO_QUESTOES_API_SECRET`, and calls `env.API.fetch` (production) or the loopback URL (local). Business logic does not go here.
@@ -85,6 +85,27 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
 - **Deploy order:** deploy the API Worker before a Site version that depends on it. The Site's Service Binding only resolves once `banco-questoes-api-v2` exists. The D1 Free plan allows 50 queries per invocation, which is why bulk endpoints cap batch sizes (for example, 2 import candidates per request) and the UI splits larger selections (`lib/import-batch.ts`).
 - **Data:** the schema is in `db/schema.ts` (Drizzle) and the migrations in `drizzle/` (order in `meta/_journal.json`; applied with `wrangler d1 migrations apply`). Nothing is seeded: a fresh database has no disciplines, and the user creates them (form "Criar disciplina" or Configurações); `db/defaults.ts` only normalizes legacy names. Media binaries live in R2, with their metadata in D1.
 - **Frontend:** `app/*/page.tsx` pages are thin and render feature components from `components/` (each with its own `.css`). `components/ui/` holds shadcn primitives. Pure logic lives in `lib/*.ts` and shared types in `lib/types.ts`. Navigation is defined in `components/app-navigation.ts`, and the "Sair" form lives in the sidebar footer of `components/app-shell.tsx`. The design system is "P3 Tinta Azul" (`docs/design-system-p3-etapa1.md`), and the `*-design.test.ts` / `design-contrast.test.ts` tests assert on CSS tokens and contrast.
+
+## Page routes
+
+Page URLs are in English; `lib/routes.ts` holds the canonical paths (`routes`) and the legacy table. `/api/*` and `/auth/*` keep their names.
+
+| Page | Route | Legacy (redirected) |
+|---|---|---|
+| Dashboard | `/` | — |
+| Practice | `/practice` | `/resolver` |
+| Mock exams | `/mock-exams`, `/mock-exams/history`, `/mock-exams/[id]` | `/simulados`, `/simulados/historico`, `/simulados/[id]` |
+| Error notebook | `/notebook` | `/caderno` |
+| Review | `/review` | `/revisao` |
+| Bank | `/bank` | `/banco` |
+| Import | `/import` | `/importar` |
+| New / edit question | `/questions/new`, `/questions/[id]/edit` | `/nova`, `/questoes/[id]/editar` |
+| Classify | `/classify` | `/classificar` |
+| History | `/history` | `/historico` |
+| Analytics | `/analytics` | `/estatisticas` |
+| Settings | `/settings` | `/configuracoes` |
+
+The gate (`gateRequest` in `site/auth.ts`) answers a legacy GET/HEAD with a 308 to the canonical path, keeping the query string, before checking the session. `safeReturnTo` maps legacy paths too, so old `/auth/login?return_to=/resolver` links land on `/practice`. A new page needs its folder under `app/`, an entry in `routes` and, if it goes in the sidebar, in `components/app-navigation.ts`. Tested in `tests/legacy-routes.test.ts`.
 
 ## Internationalization
 

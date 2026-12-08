@@ -560,7 +560,7 @@ export function QuestionSolver() {
 function SolverQuestionTools({ questionId, onDelete }: { questionId: number; onDelete: () => void }) {
   const S = useI18n().t.solver;
   return <CardAction className="solver-question-tools">
-    <Button variant="ghost" size="sm" asChild><a href={`/questoes/${questionId}/editar`} aria-label={S.editQuestion(questionId)} title={S.editTitle}><Pencil /><span className="solver-tool-label">{S.edit}</span></a></Button>
+    <Button variant="ghost" size="sm" asChild><a href={`/questions/${questionId}/edit`} aria-label={S.editQuestion(questionId)} title={S.editTitle}><Pencil /><span className="solver-tool-label">{S.edit}</span></a></Button>
     <Button type="button" variant="ghost" size="sm" className="solver-tool-delete" aria-label={S.deleteQuestion(questionId)} title={S.deleteTitle} onClick={onDelete}><Trash2 /><span className="solver-tool-label">{S.delete}</span></Button>
   </CardAction>;
 }
@@ -654,7 +654,7 @@ function SessionFinished({ answered, correct, onReset }: { answered: number; cor
         </div>
         <div className="mt-7 flex gap-3">
           <Button variant="outline" onClick={onReset}><RotateCcw /> {S.newSession}</Button>
-          <Button asChild><a href="/historico">{S.viewHistory} <ArrowRight /></a></Button>
+          <Button asChild><a href="/history">{S.viewHistory} <ArrowRight /></a></Button>
         </div>
       </CardContent>
     </Card>

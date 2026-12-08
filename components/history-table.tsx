@@ -147,7 +147,7 @@ export function HistoryTable() {
                   </header>
                   <div className="history-entry-body">
                     <div className="history-question">
-                      <h3><a href={`/questoes/${attempt.questionId}/editar`} className="history-question-link control-focus"><span className="history-question-id">{H.question(attempt.questionId)}</span><span className="history-excerpt">{attempt.statement??H.noStatement}</span></a></h3>
+                      <h3><a href={`/questions/${attempt.questionId}/edit`} className="history-question-link control-focus"><span className="history-question-id">{H.question(attempt.questionId)}</span><span className="history-excerpt">{attempt.statement??H.noStatement}</span></a></h3>
                       <p className="history-classification"><span>{H.classification}</span> {attempt.disciplineName??H.unknownSubject} · {topicLabel(t, attempt.topicName||"Assunto não informado")}</p>
                     </div>
                     <dl className="history-outcome">
@@ -162,7 +162,7 @@ export function HistoryTable() {
             </div>
           </>
         ) : (
-          <div className="history-empty"><h3>{discipline!=="all"||result!=="all"?H.emptyFiltered:H.empty}</h3><p>{discipline!=="all"||result!=="all"?H.emptyFilteredHint:H.emptyHint}</p><Button asChild><a href="/resolver">{H.practice}</a></Button></div>
+          <div className="history-empty"><h3>{discipline!=="all"||result!=="all"?H.emptyFiltered:H.empty}</h3><p>{discipline!=="all"||result!=="all"?H.emptyFilteredHint:H.emptyHint}</p><Button asChild><a href="/practice">{H.practice}</a></Button></div>
         )}
       </section>
       {!loading&&!error&&total > 100 ? <nav className="history-pagination" aria-label={H.pages}><Button variant="outline" disabled={page === 0} onClick={() => { setLoading(true); setPage((value) => Math.max(0, value - 1)); }}>{H.previous}</Button><span>{H.page(page + 1, Math.ceil(total / 100))}</span><Button variant="outline" disabled={(page + 1) * 100 >= total} onClick={() => { setLoading(true); setPage((value) => value + 1); }}>{H.next}</Button></nav> : null}

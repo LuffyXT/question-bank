@@ -13,7 +13,7 @@ const extra=new Map<string,PropertyDescriptor|undefined>();for(const key of ["HT
 const rect=statisticsEnv.window.HTMLElement.prototype.getBoundingClientRect;
 statisticsEnv.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains("recharts-responsive-container")?new statisticsEnv.window.DOMRect(0,0,640,300):rect.call(this);};
 const cleanup=statisticsEnv.cleanup;statisticsEnv.cleanup=()=>{for(const[k,v]of extra){if(v)Object.defineProperty(globalThis,k,v);else Reflect.deleteProperty(globalThis,k);}cleanup();};
-const load=createUiLoader({"./statistics.css":{},"next/navigation":{usePathname:()=>"/estatisticas",useSearchParams:()=>new URLSearchParams()},"next-themes":{useTheme:()=>({theme:"light",setTheme:(t:string)=>statisticsDocument.documentElement.classList.toggle("dark",t==="dark")})},"@/hooks/use-webmcp-tools":{useWebMcpTools:()=>{}}});
+const load=createUiLoader({"./statistics.css":{},"next/navigation":{usePathname:()=>"/analytics",useSearchParams:()=>new URLSearchParams()},"next-themes":{useTheme:()=>({theme:"light",setTheme:(t:string)=>statisticsDocument.documentElement.classList.toggle("dark",t==="dark")})},"@/hooks/use-webmcp-tools":{useWebMcpTools:()=>{}}});
 const {StatisticsDashboard}=load<typeof import("../../components/statistics-dashboard")>("components/statistics-dashboard.tsx"),{AppShell}=load<typeof import("../../components/app-shell")>("components/app-shell.tsx");
 const require=createRequire(import.meta.url),{createRoot}=require("react-dom/client") as typeof import("react-dom/client");let root:Root|undefined;const originalFetch=globalThis.fetch;
 const pause=()=>new Promise(resolve=>setTimeout(resolve,25));

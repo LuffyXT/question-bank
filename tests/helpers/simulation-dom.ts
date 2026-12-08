@@ -26,7 +26,7 @@ const proxy=new Proxy(simEnv.window,{get(target,key){if(key==='location')return 
 Object.defineProperty(globalThis,'window',{configurable:true,writable:true,value:proxy});
 const load=createUiLoader({
   './simulations.css':{},
-  'next/navigation':{usePathname:()=>'/simulados/71',useSearchParams:()=>new URLSearchParams()},
+  'next/navigation':{usePathname:()=>'/mock-exams/71',useSearchParams:()=>new URLSearchParams()},
   'next-themes':{useTheme:()=>({theme:'light',setTheme:(theme:string)=>simEnv.document.documentElement.classList.toggle('dark',theme==='dark')})},
   '@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},
   sonner:{toast:{success:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s)}},

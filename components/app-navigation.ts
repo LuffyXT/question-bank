@@ -4,28 +4,30 @@ import {
 } from "lucide-react";
 import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
 import { messagesFor, type Messages } from "@/lib/i18n/messages";
+import { EDIT_QUESTION_PATTERN, MOCK_EXAM_PATTERN, routes } from "@/lib/routes";
 
 type NavKey = keyof Messages["nav"];
 
-// Presentation-only inventory. Keep native destinations stable.
+// Presentation-only inventory. Canonical (English) destinations live in lib/routes.ts;
+// the legacy Portuguese paths are redirected by the Site gate.
 const inventory = [
   { key: "study", items: [
-    { href: "/", key: "dashboard", icon: Gauge },
-    { href: "/resolver", key: "practice", icon: BookCheck },
-    { href: "/simulados", key: "mockExams", icon: ClipboardList },
-    { href: "/caderno", key: "notebook", icon: ListChecks },
-    { href: "/revisao", key: "review", icon: BrainCircuit },
+    { href: routes.dashboard, key: "dashboard", icon: Gauge },
+    { href: routes.practice, key: "practice", icon: BookCheck },
+    { href: routes.mockExams, key: "mockExams", icon: ClipboardList },
+    { href: routes.notebook, key: "notebook", icon: ListChecks },
+    { href: routes.review, key: "review", icon: BrainCircuit },
   ]},
   { key: "library", items: [
-    { href: "/banco", key: "bank", icon: LibraryBig },
-    { href: "/importar", key: "import", icon: FileUp },
-    { href: "/nova", key: "newQuestion", icon: PlusCircle },
-    { href: "/classificar", key: "classify", icon: Tags },
+    { href: routes.bank, key: "bank", icon: LibraryBig },
+    { href: routes.import, key: "import", icon: FileUp },
+    { href: routes.newQuestion, key: "newQuestion", icon: PlusCircle },
+    { href: routes.classify, key: "classify", icon: Tags },
   ]},
   { key: "track", items: [
-    { href: "/historico", key: "history", icon: History },
-    { href: "/estatisticas", key: "analytics", icon: BarChart3 },
-    { href: "/configuracoes", key: "settings", icon: Settings },
+    { href: routes.history, key: "history", icon: History },
+    { href: routes.analytics, key: "analytics", icon: BarChart3 },
+    { href: routes.settings, key: "settings", icon: Settings },
   ]},
 ] as const satisfies ReadonlyArray<{ key: NavKey; items: ReadonlyArray<{ href: string; key: NavKey; icon: unknown }> }>;
 
@@ -42,30 +44,32 @@ export function navigationFor(t: Messages) {
 export const navigationGroups = navigationFor(messagesFor(DEFAULT_LOCALE));
 
 export function isNavigationActive(href: string, pathname: string) {
-  if (href === "/") return pathname === "/";
-  if (href === "/banco" && /^\/questoes\/[^/]+\/editar\/?$/.test(pathname)) return true;
+  if (href === routes.dashboard) return pathname === "/";
+  // /questions/new tem item próprio; a edição de questão pertence ao Banco.
+  if (href === routes.bank && EDIT_QUESTION_PATTERN.test(pathname)) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function navigationContext(pathname: string, t: Messages = messagesFor(DEFAULT_LOCALE)) {
   const group = inventory.find((group) => group.items.some((item) => isNavigationActive(item.href, pathname)));
   let detail: string | undefined;
-  if (/^\/questoes\/[^/]+\/editar\/?$/.test(pathname)) detail = t.nav.editQuestion;
-  else if (pathname === "/simulados/historico") detail = t.nav.mockExamHistory;
-  else if (/^\/simulados\/[^/]+\/?$/.test(pathname)) detail = t.nav.mockExams;
+  if (EDIT_QUESTION_PATTERN.test(pathname)) detail = t.nav.editQuestion;
+  else if (pathname.replace(/\/$/, "") === routes.mockExamHistory) detail = t.nav.mockExamHistory;
+  else if (MOCK_EXAM_PATTERN.test(pathname)) detail = t.nav.mockExams;
   return { section: group ? t.nav[group.key] : t.app.name, detail };
 }
 
 /** Título da página (aba do navegador) para a rota, no idioma informado. */
 export function pageTitleFor(pathname: string, t: Messages) {
   const titles = t.titles;
-  if (/^\/questoes\/[^/]+\/editar\/?$/.test(pathname)) return titles.editQuestion;
-  if (pathname === "/simulados/historico") return titles.mockExamHistory;
-  if (/^\/simulados\/[^/]+\/?$/.test(pathname)) return titles.mockExam;
+  if (EDIT_QUESTION_PATTERN.test(pathname)) return titles.editQuestion;
+  if (pathname.replace(/\/$/, "") === routes.mockExamHistory) return titles.mockExamHistory;
+  if (MOCK_EXAM_PATTERN.test(pathname)) return titles.mockExam;
   const map: Record<string, string> = {
-    "/": titles.dashboard, "/resolver": titles.practice, "/simulados": titles.mockExams, "/caderno": titles.notebook,
-    "/revisao": titles.review, "/banco": titles.bank, "/importar": titles.import, "/nova": titles.newQuestion,
-    "/classificar": titles.classify, "/historico": titles.history, "/estatisticas": titles.analytics, "/configuracoes": titles.settings,
+    [routes.dashboard]: titles.dashboard, [routes.practice]: titles.practice, [routes.mockExams]: titles.mockExams,
+    [routes.notebook]: titles.notebook, [routes.review]: titles.review, [routes.bank]: titles.bank,
+    [routes.import]: titles.import, [routes.newQuestion]: titles.newQuestion, [routes.classify]: titles.classify,
+    [routes.history]: titles.history, [routes.analytics]: titles.analytics, [routes.settings]: titles.settings,
   };
   return map[pathname.replace(/\/$/, "") || "/"] ?? null;
 }

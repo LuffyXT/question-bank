@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 // This is a simulated DOM. It has no layout/paint or browser Tab default action.
 export function installShellDom(width = 1440) {
   const dom = new JSDOM("<!doctype html><html><body><div id='test-root'></div></body></html>", {
-    url: "https://navigation.test/resolver", pretendToBeVisual: true,
+    url: "https://navigation.test/practice", pretendToBeVisual: true,
   });
   const previous = new Map<string, PropertyDescriptor | undefined>();
   const expose = (key: string, value: unknown) => {

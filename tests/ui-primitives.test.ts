@@ -33,9 +33,9 @@ test("Button preserva type seguro, submit/reset explícitos e asChild como link 
   assert.match(renderToStaticMarkup(h(Button, null, "Salvar")), /type="button"/);
   for (const type of ["submit", "reset"] as const)
     assert.match(renderToStaticMarkup(h(Button, { type }, "Ação")), new RegExp(`type="${type}"`));
-  const link = renderToStaticMarkup(h(Button, { asChild: true }, h("a", { href: "/resolver" }, "Resolver")));
+  const link = renderToStaticMarkup(h(Button, { asChild: true }, h("a", { href: "/practice" }, "Resolver")));
   assert.match(link, /^<a /);
-  assert.match(link, /href="\/resolver"/);
+  assert.match(link, /href="\/practice"/);
   assert.doesNotMatch(link, /type="button"|<button/);
 });
 

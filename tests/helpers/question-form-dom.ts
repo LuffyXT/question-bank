@@ -12,7 +12,7 @@ for(const key of ['HTMLFormElement','HTMLOptionElement','Option','HTMLButtonElem
 const originalWindow=globalThis.window,originalFetch=globalThis.fetch,originalConfirm=formEnv.window.confirm;
 const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;
 const notices:string[]=[],confirmations:string[]=[],destinations:string[]=[];
-const load=createUiLoader({'./question-form.css':{},'next/navigation':{usePathname:()=>'/nova',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>formEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
+const load=createUiLoader({'./question-form.css':{},'next/navigation':{usePathname:()=>'/questions/new',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>formEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
 const {QuestionForm}=load<typeof import('../../components/question-form')>('components/question-form.tsx');
 const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');

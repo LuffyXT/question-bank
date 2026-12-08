@@ -151,10 +151,10 @@ test("i18n: alternador EN / PT da sidebar troca o idioma de toda a tela", async 
   await mountSettings({ locale: "en", shell: true });
   assert.equal(sidebarButton("EN").getAttribute("aria-pressed"), "true");
   assert.equal(sidebarButton("PT").getAttribute("aria-label"), "Switch language to Português");
-  assert.ok(d.querySelector('a[href="/resolver"]')?.textContent?.includes("Practice"));
+  assert.ok(d.querySelector('a[href="/practice"]')?.textContent?.includes("Practice"));
   await press(sidebarButton("PT"));
   assert.equal(sidebarButton("PT").getAttribute("aria-pressed"), "true");
-  assert.ok(d.querySelector('a[href="/resolver"]')?.textContent?.includes("Resolver questões"));
+  assert.ok(d.querySelector('a[href="/practice"]')?.textContent?.includes("Resolver questões"));
   assert.match(text(), /Aparência/);
   assert.equal(languageButton("Português").getAttribute("aria-pressed"), "true");
   assert.match(d.cookie, /(^|; )locale=pt-BR/);

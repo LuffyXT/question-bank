@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createUiLoader } from "./helpers/ui-module.ts";
 import { compiledDesignCss, contrast, themeTokens } from "./helpers/design-theme.ts";
 
-const expected = ["/", "/resolver", "/simulados", "/caderno", "/revisao", "/banco", "/importar", "/nova", "/classificar", "/historico", "/estatisticas", "/configuracoes"];
-let pathname = "/resolver";
+const expected = ["/", "/practice", "/mock-exams", "/notebook", "/review", "/bank", "/import", "/questions/new", "/classify", "/history", "/analytics", "/settings"];
+let pathname = "/practice";
 const load = createUiLoader({
   "next/navigation": { usePathname: () => pathname },
   "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
@@ -24,22 +24,22 @@ test("navegação mantém exatamente os 12 destinos e três grupos da Etapa 1", 
 
 test("rota ativa usa limites de segmento e inclui edição/histórico/execução existentes", () => {
   for (const href of expected) assert.equal(isNavigationActive(href, href), true, href);
-  assert.equal(isNavigationActive("/", "/resolver"), false);
-  assert.equal(isNavigationActive("/simulados", "/simulados/historico"), true);
-  assert.equal(isNavigationActive("/simulados", "/simulados/123"), true);
-  assert.equal(isNavigationActive("/banco", "/questoes/123/editar"), true);
-  assert.equal(isNavigationActive("/simulados", "/simulados-extra"), false);
-  assert.equal(isNavigationActive("/banco", "/bancox"), false);
-  assert.equal(isNavigationActive("/banco", "/questoes/123"), false);
+  assert.equal(isNavigationActive("/", "/practice"), false);
+  assert.equal(isNavigationActive("/mock-exams", "/mock-exams/history"), true);
+  assert.equal(isNavigationActive("/mock-exams", "/mock-exams/123"), true);
+  assert.equal(isNavigationActive("/bank", "/questions/123/edit"), true);
+  assert.equal(isNavigationActive("/mock-exams", "/mock-exams-extra"), false);
+  assert.equal(isNavigationActive("/bank", "/bancox"), false);
+  assert.equal(isNavigationActive("/bank", "/questions/123"), false);
 });
 
 test("topbar deriva contexto real da rota, sem inventar métricas ou estado do simulado", () => {
-  assert.deepEqual(navigationContext("/resolver"), { section: "Estudar", detail: undefined });
-  assert.deepEqual(navigationContext("/importar"), { section: "Acervo", detail: undefined });
-  assert.deepEqual(navigationContext("/questoes/7/editar"), { section: "Acervo", detail: "Editar questão" });
-  assert.deepEqual(navigationContext("/simulados/7"), { section: "Estudar", detail: "Simulados" });
-  assert.deepEqual(navigationContext("/simulados/historico"), { section: "Estudar", detail: "Histórico de simulados" });
-  assert.deepEqual(navigationContext("/historico"), { section: "Acompanhar", detail: undefined });
+  assert.deepEqual(navigationContext("/practice"), { section: "Estudar", detail: undefined });
+  assert.deepEqual(navigationContext("/import"), { section: "Acervo", detail: undefined });
+  assert.deepEqual(navigationContext("/questions/7/edit"), { section: "Acervo", detail: "Editar questão" });
+  assert.deepEqual(navigationContext("/mock-exams/7"), { section: "Estudar", detail: "Simulados" });
+  assert.deepEqual(navigationContext("/mock-exams/history"), { section: "Estudar", detail: "Histórico de simulados" });
+  assert.deepEqual(navigationContext("/history"), { section: "Acompanhar", detail: undefined });
 });
 
 test("SSR usa links nativos, um único trigger e destino acessível para o skip link", () => {
@@ -54,16 +54,16 @@ test("SSR usa links nativos, um único trigger e destino acessível para o skip 
   assert.match(html, /aria-expanded="true"/);
   const controlled = html.match(/aria-controls="([^"]+)"/)?.[1];
   assert.ok(controlled && html.includes(`id="${controlled}"`));
-  assert.match(nav, /href="\/resolver"[^>]*aria-label="Resolver questões"[^>]*aria-current="page"/);
+  assert.match(nav, /href="\/practice"[^>]*aria-label="Resolver questões"[^>]*aria-current="page"/);
 });
 
 test("todas as rotas renderizam só um item ativo, inclusive as subpáginas", () => {
-  for (const route of [...expected, "/questoes/9/editar", "/simulados/9", "/simulados/historico"]) {
+  for (const route of [...expected, "/questions/9/edit", "/mock-exams/9", "/mock-exams/history"]) {
     pathname = route;
     const html = renderToStaticMarkup(h(AppShell, null, "Conteúdo"));
     assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1, route);
   }
-  pathname = "/resolver";
+  pathname = "/practice";
 });
 
 test("navegação não instala listeners globais nem handlers de clique em links", () => {

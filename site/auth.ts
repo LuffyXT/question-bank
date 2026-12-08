@@ -1,6 +1,7 @@
 import { localeCookie, localeFromCookieHeader, resolveLocale, type Locale } from "../lib/i18n/config.ts";
 import { DEFAULT_LOCALE } from "../lib/i18n/default-locale.ts";
 import { loginMessages } from "../lib/i18n/login.ts";
+import { canonicalPathFor, legacyRedirectTarget } from "../lib/routes.ts";
 // Google OAuth 2.0 (Authorization Code + PKCE) and signed session cookies for
 // the Site Worker. Pure Web Crypto: no Cloudflare or Next imports, so the
 // module runs unchanged in the Worker and in node:test.
@@ -136,13 +137,17 @@ function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-/** Same-origin relative path only; anything else (or an /auth/ path) becomes "/". */
+/**
+ * Same-origin relative path only; anything else (or an /auth/ path) becomes "/".
+ * Legacy Portuguese page paths (e.g. /resolver) are mapped to their English
+ * canonical path, keeping the query string and hash.
+ */
 export function safeReturnTo(value: string | null | undefined): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
   let url: URL;
   try { url = new URL(value, "https://app.local"); } catch { return "/"; }
   if (url.origin !== "https://app.local" || url.pathname.startsWith("/auth/")) return "/";
-  return `${url.pathname}${url.search}${url.hash}`;
+  return `${canonicalPathFor(url.pathname) ?? url.pathname}${url.search}${url.hash}`;
 }
 
 function sessionSecret(env: AuthEnv): string | null {
@@ -377,6 +382,12 @@ export async function gateRequest(request: Request, env: AuthEnv, next: (request
   if (authResponse) return authResponse;
 
   const url = new URL(request.url);
+  // Legacy Portuguese page routes move permanently to the English ones before
+  // the session check, so saved links keep working (then hit the login if needed).
+  if (request.method === "GET" || request.method === "HEAD") {
+    const legacy = legacyRedirectTarget(url);
+    if (legacy) return redirect(legacy, [], 308);
+  }
   const email = await sessionEmail(request, env, (deps.now ?? Date.now)());
   if (!email) {
     if (url.pathname.startsWith("/api/") || (request.method !== "GET" && request.method !== "HEAD")) {

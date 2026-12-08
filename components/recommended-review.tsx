@@ -49,7 +49,7 @@ export function RecommendedReview() {
     const ids = active.slice(0, 20).map((item) => item.id);
     if (!ids.length) return null;
     const params = new URLSearchParams({ ids: ids.join(","), quantity: String(ids.length), mode: "Revisão recomendada", review: "1", autostart: "1" });
-    return `/resolver?${params}`;
+    return `/practice?${params}`;
   }
 
   return <>

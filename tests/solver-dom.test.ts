@@ -70,7 +70,7 @@ test("Resolver: branco envia opção nula e certeza Branco; finalização preser
   assert.deepEqual(JSON.parse(String(h.requests.find(r=>r.url==="/api/attempts")!.init?.body)),{questionId:401,selectedOption:null,confidence:"Branco",sessionType:"Estudo"});
   assert.match(el(".solver-correction .tone-neutral").textContent??"",/BRANCO/);
   await clickText("Próxima questão");assert.match(text(),/Sessão concluída/);assert.match(text(),/0%/);
-  assert.equal(d.querySelector('a[href="/historico"]')?.textContent?.includes("Ver histórico"),true);
+  assert.equal(d.querySelector('a[href="/history"]')?.textContent?.includes("Ver histórico"),true);
   await clickText("Nova sessão");assert.ok(d.querySelector(".solver-setup"));
 });
 
@@ -164,7 +164,7 @@ const progressText=()=>el(".solver-session-toolbar").textContent??"";
 const deletions=(h:Awaited<ReturnType<typeof mountSolver>>)=>h.requests.filter(r=>r.init?.method==="DELETE").map(r=>r.url);
 test("Resolver: Editar leva à página de edição e Excluir usa o diálogo compartilhado, avançando a fila",async()=>{
   const h=await mountSolver({query:"quantity=2"});await clickText("Iniciar questões");
-  assert.equal(el<HTMLAnchorElement>('[aria-label="Editar questão 401"]').getAttribute("href"),"/questoes/401/editar");assert.match(progressText(),/Questão 1 de 2/);
+  assert.equal(el<HTMLAnchorElement>('[aria-label="Editar questão 401"]').getAttribute("href"),"/questions/401/edit");assert.match(progressText(),/Questão 1 de 2/);
   await clickElement(el('[aria-label="Excluir questão 401"]'));assert.ok(h.requests.some(r=>r.url==="/api/questions/401?impact=1"));
   const dialog=el("[data-question-deletion]");assert.match(dialog.textContent??"",/Excluir questão #401\?/);assert.match(dialog.textContent??"",/A exclusão é permanente/);
   await clickText("Cancelar");assert.equal(d.querySelector("[role=alertdialog]"),null);assert.deepEqual(deletions(h),[]);assert.ok(el('[aria-label="Excluir questão 401"]'));

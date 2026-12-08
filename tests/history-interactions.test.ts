@@ -16,7 +16,7 @@ test("Histórico: montagem usa só GETs reais, sem gravação ou métricas inven
  const api=await mountHistory();assert.deepEqual(api.requests.map(r=>r.url).sort(),["/api/attempts?limit=100&offset=0","/api/meta"]);assert.equal(api.mutations().length,0);assert.equal(count(),3);assert.match(el(".history-count").textContent!,/3 tentativas encontradas/);assert.equal(d.querySelector(".history-pagination"),null);
 });
 test("Histórico: ordem e identidade são da tentativa, mesmo com questão repetida",async()=>{
- await mountHistory();assert.deepEqual([...d.querySelectorAll(".history-entry")].map(n=>n.getAttribute("data-attempt-id")),["601","600","599"]);assert.equal(d.querySelectorAll('a[href="/questoes/41/editar"]').length,2);
+ await mountHistory();assert.deepEqual([...d.querySelectorAll(".history-entry")].map(n=>n.getAttribute("data-attempt-id")),["601","600","599"]);assert.equal(d.querySelectorAll('a[href="/questions/41/edit"]').length,2);
 });
 test("Histórico: campos registrados são literais, sem reclassificar isCorrect",async()=>{
  const rows=worstHistoryRows();await mountHistory({rows,disciplines:worstHistoryDisciplines});assert.deepEqual([...d.querySelectorAll(".history-result")].map(n=>n.textContent),rows.map(r=>r.result));assert.ok([...d.querySelectorAll(".history-result")].some(n=>n.textContent==="SEM GABARITO"));
@@ -37,7 +37,7 @@ test("Histórico: enunciado integral preserva espaços, fórmulas e HTML/Markdow
  const rows=worstHistoryRows();const api=await mountHistory({rows,disciplines:worstHistoryDisciplines});const details=el<HTMLDetailsElement>(".history-statement");await click(details.querySelector("summary")!);assert.equal(details.open,true);assert.equal(details.querySelector("p")!.textContent,rows[0].statement);assert.equal(details.querySelector("b,script"),null);assert.equal(api.mutations().length,0);
 });
 test("Histórico: navegação é âncora nativa para o editor existente",async()=>{
- await mountHistory();for(const entry of d.querySelectorAll(".history-entry")){const id=Number(entry.getAttribute("data-attempt-id")),source=historyRows.find(r=>r.id===id)!;assert.equal(entry.querySelector("a")!.getAttribute("href"),`/questoes/${source.questionId}/editar`);}assert.equal(el('a[href="/questoes/41/editar"]').getAttribute("role"),null);
+ await mountHistory();for(const entry of d.querySelectorAll(".history-entry")){const id=Number(entry.getAttribute("data-attempt-id")),source=historyRows.find(r=>r.id===id)!;assert.equal(entry.querySelector("a")!.getAttribute("href"),`/questions/${source.questionId}/edit`);}assert.equal(el('a[href="/questions/41/edit"]').getAttribute("role"),null);
 });
 test("Histórico: filtro de disciplina conserva limite, offset e ausência de POST",async()=>{
  const api=await mountHistory();await select("#history-discipline","Língua Portuguesa");assert.equal(latest(api.requests).get("disciplineId"),"1");assert.equal(latest(api.requests).get("limit"),"100");assert.equal(latest(api.requests).get("offset"),"0");assert.equal(count(),2);assert.equal(api.mutations().length,0);
@@ -103,10 +103,10 @@ test("Histórico: falha de consulta não mostra falso vazio nem contagem válida
  const api=await mountHistory({loadError:"Falha local do Histórico — causa preservada"});assert.match(el('[role="alert"]').textContent!,/causa preservada/);assert.equal(d.querySelector(".history-count,.history-empty,.history-pagination"),null);assert.equal(api.mutations().length,0);
 });
 test("Histórico: vazio sem filtro mantém CTA real e não mostra exclusão nova",async()=>{
- const api=await mountHistory({rows:[]});assert.match(el(".history-empty").textContent!,/Resolva questões/);assert.equal(el('.history-empty a').getAttribute("href"),"/resolver");assert.equal(d.querySelector(".history-management"),null);assert.equal(api.mutations().length,0);
+ const api=await mountHistory({rows:[]});assert.match(el(".history-empty").textContent!,/Resolva questões/);assert.equal(el('.history-empty a').getAttribute("href"),"/practice");assert.equal(d.querySelector(".history-management"),null);assert.equal(api.mutations().length,0);
 });
 test("Histórico: vazio após filtro orienta limpar sem inventar filtro novo",async()=>{
- await mountHistory();await select("#history-result","SEM GABARITO");assert.match(el(".history-empty").textContent!,/Altere ou limpe os filtros/);assert.equal(d.querySelectorAll('[role="combobox"]').length,2);assert.equal(el('.history-empty a').getAttribute("href"),"/resolver");
+ await mountHistory();await select("#history-result","SEM GABARITO");assert.match(el(".history-empty").textContent!,/Altere ou limpe os filtros/);assert.equal(d.querySelectorAll('[role="combobox"]').length,2);assert.equal(el('.history-empty a').getAttribute("href"),"/practice");
 });
 test("Histórico: um registro usa contagem recebida e total distintos semanticamente",async()=>{
  await mountHistory({rows:[historyRows[0]]});assert.match(el(".history-count").textContent!,/1 tentativa encontrada/);assert.match(el(".history-page-selection").textContent!,/1 registro recebido/);assert.equal(count(),1);

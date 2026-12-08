@@ -191,7 +191,7 @@ function QuestionClassification({ question, disciplines, selected, disabled, onS
       </dl>
       <p className="classification-recorded"><strong>{K.recorded}</strong> {question.disciplineName || K.unknownSubject} · {topicLabel(t, question.topicName || "Assunto não informado")} · {question.subtopic || K.unknownSubtopic}</p>
       <p className="classification-excerpt">{question.statement}</p>
-      <details className="classification-statement"><summary>{K.readFull}</summary><p>{question.statement}</p><a href={`/questoes/${question.id}/editar`} className="classification-editor-link control-focus">{K.openEditor}</a><p className="classification-navigation-note">{K.editorNote}</p></details>
+      <details className="classification-statement"><summary>{K.readFull}</summary><p>{question.statement}</p><a href={`/questions/${question.id}/edit`} className="classification-editor-link control-focus">{K.openEditor}</a><p className="classification-navigation-note">{K.editorNote}</p></details>
       <section className="classification-adjustment" aria-label={K.adjustLabel(question.id)}>
         <h4>{K.adjust}</h4>
         {disciplineId !== String(question.disciplineId) || topicName !== (question.topicName || "") || subtopic !== (question.subtopic || "") || confidence !== question.classificationConfidence ? <p className="classification-draft" role="status">{K.draft}</p> : null}

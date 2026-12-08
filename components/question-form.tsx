@@ -190,7 +190,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
     setDeleting(null);
     invalidateMeta();
     window.dispatchEvent(new Event("bank-meta-changed"));
-    window.location.assign("/banco");
+    window.location.assign("/bank");
   }
 
   function openCreate(kind:NonNullable<typeof creating>) {
@@ -288,7 +288,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
       const recalculated=Number(payload.recalculatedAttempts||0);
       toast.success(editId ? (recalculated ? Q.updatedRegraded(recalculated) : Q.updated) : Q.added);
       invalidateMeta();
-      window.location.assign("/banco");
+      window.location.assign("/bank");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : Q.saveFailed);
     } finally {

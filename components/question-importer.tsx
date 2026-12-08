@@ -513,7 +513,7 @@ export function QuestionImporter() {
           {stage === "conclusion" ? <section className="import-result" aria-labelledby="import-result-title"><h2 id="import-result-title">{I.resultTitle}</h2><div className="space-y-4">
             <p>{completion?.failed ? I.resultFailed : completion?.pending || selectedImport.pendingCount ? I.resultPartial : I.resultDone}</p>
             <p className="text-sm text-muted-foreground">{I.resultCounts(completion?.added ?? selectedImport.confirmedCount ?? 0, selectedImport.confirmedCount ?? 0, (selectedImport.pendingCount ?? 0) + (selectedImport.reviewCount ?? 0))}</p>
-            <div className="flex flex-wrap gap-2"><Button asChild><a href="/banco">{I.viewBank}</a></Button><Button variant="outline" onClick={()=>{currentImport.current=null;setSelectedImport(null);setStage("review");}}>{I.another}</Button>{(selectedImport.pendingCount ?? 0)+(selectedImport.reviewCount ?? 0)>0?<Button variant="secondary" onClick={()=>setStage("review")}>{I.reviewPending}</Button>:null}</div>
+            <div className="flex flex-wrap gap-2"><Button asChild><a href="/bank">{I.viewBank}</a></Button><Button variant="outline" onClick={()=>{currentImport.current=null;setSelectedImport(null);setStage("review");}}>{I.another}</Button>{(selectedImport.pendingCount ?? 0)+(selectedImport.reviewCount ?? 0)>0?<Button variant="secondary" onClick={()=>setStage("review")}>{I.reviewPending}</Button>:null}</div>
           </div></section> : null}
 
           {stage !== "conclusion" ? <section className="import-selection" aria-label={stage==="review"?I.selectionReview:I.selectionConfirm}>

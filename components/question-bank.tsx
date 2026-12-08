@@ -247,7 +247,7 @@ export function QuestionBank() {
         description={B.description}
         actions={
           <Button asChild>
-            <a href="/nova"><Plus /> {B.newQuestion}</a>
+            <a href="/questions/new"><Plus /> {B.newQuestion}</a>
           </Button>
         }
       />
@@ -348,7 +348,7 @@ export function QuestionBank() {
                     <TableCell data-label={B.colActions}>
                       <div className="bank-row-actions">
                         <Button variant="ghost" size="icon" aria-label={B.view(question.id)} onClick={() => showDetail(question.id)}><Eye /></Button>
-                        <Button variant="ghost" size="icon" aria-label={B.edit(question.id)} asChild><a href={`/questoes/${question.id}/editar`}><Pencil /></a></Button>
+                        <Button variant="ghost" size="icon" aria-label={B.edit(question.id)} asChild><a href={`/questions/${question.id}/edit`}><Pencil /></a></Button>
                         <Button variant="ghost" size="icon" aria-label={B.duplicate(question.id)} onClick={() => duplicateQuestion(question.id)}><Copy /></Button>
                         <Button variant="ghost" size="icon" aria-label={B.remove(question.id)} onClick={() => void inspectDeletion(question.id)}><Trash2 className="text-destructive" /></Button>
                       </div>
@@ -367,7 +367,7 @@ export function QuestionBank() {
             </p>
             <div className="mt-5 flex gap-2">
               <Button variant="outline" onClick={clearFilters}><RotateCcw /> {B.clearFilters}</Button>
-              <Button asChild><a href="/nova"><Plus /> {B.newQuestion}</a></Button>
+              <Button asChild><a href="/questions/new"><Plus /> {B.newQuestion}</a></Button>
             </div>
         </section>
       )}
@@ -459,7 +459,7 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
             {manualReview ? <BookmarkCheck /> : <Bookmark />}
             {manualReview ? B.markedForReview : B.markReview}
           </Button>
-          <Button asChild><a href={`/questoes/${question.id}/editar`}><Pencil /> {B.editQuestion}</a></Button>
+          <Button asChild><a href={`/questions/${question.id}/edit`}><Pencil /> {B.editQuestion}</a></Button>
           <Button variant="outline" className="bank-detail-delete sm:col-span-2" onClick={onDelete}><Trash2 /> {B.deleteQuestion}</Button>
         </div>
       </div>

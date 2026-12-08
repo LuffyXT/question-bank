@@ -16,7 +16,7 @@ const originalFetch=globalThis.fetch;
 const notices:Array<{kind:string;text:string}>=[];
 const load=createUiLoader({
  "./history.css":{},
- "next/navigation":{usePathname:()=>"/historico",useSearchParams:()=>new URLSearchParams()},
+ "next/navigation":{usePathname:()=>"/history",useSearchParams:()=>new URLSearchParams()},
  "next-themes":{useTheme:()=>({theme:"light",setTheme:(t:string)=>historyDocument.documentElement.classList.toggle("dark",t==="dark")})},
  "@/hooks/use-webmcp-tools":{useWebMcpTools:()=>{}},
  sonner:{toast:Object.fromEntries(["success","error","info"].map(kind=>[kind,(text:string)=>notices.push({kind,text})]))},

@@ -80,7 +80,7 @@ test("atividade sem enunciado usa identificação disponível e sem assunto não
 test("todos os nove recursos do Dashboard conservam links nativos sem handlers", () => {
   const d = render();
   const hrefs = [...d.querySelectorAll("a")].map(x => x.getAttribute("href"));
-  assert.deepEqual(hrefs, ["/resolver", "/simulados", "/resolver?quantity=20", "/historico", "/revisao", "/banco", "/nova", "/importar", "/caderno"]);
+  assert.deepEqual(hrefs, ["/practice", "/mock-exams", "/practice?quantity=20", "/history", "/review", "/bank", "/questions/new", "/import", "/notebook"]);
   assert.equal(d.querySelectorAll('a[data-variant="default"]').length, 1);
   assert.equal(d.querySelectorAll('[data-slot="card"], [data-slot="badge"]').length, 0);
 });

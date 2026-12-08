@@ -84,7 +84,7 @@ export function useWebMcpTools() {
       annotations: { readOnlyHint: false, untrustedContentHint: false },
       execute(input) {
         const value = input as { reviewOnly?: boolean };
-        window.location.assign(value.reviewOnly ? "/resolver?review=1" : "/resolver");
+        window.location.assign(value.reviewOnly ? "/practice?review=1" : "/practice");
         return { opened: true, reviewOnly: Boolean(value.reviewOnly) };
       },
     });

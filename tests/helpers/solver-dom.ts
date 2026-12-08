@@ -28,7 +28,7 @@ const originalFetch = globalThis.fetch;
 let params = new URLSearchParams("quantity=1");
 const notices: string[] = [];
 const load = createUiLoader({
-  "next/navigation": { usePathname: () => "/resolver", useSearchParams: () => params },
+  "next/navigation": { usePathname: () => "/practice", useSearchParams: () => params },
   "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
   "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
   sonner: { toast: { warning: (v: string) => notices.push(v), error: (v: string) => notices.push(v), success: (v: string) => notices.push(v) } },

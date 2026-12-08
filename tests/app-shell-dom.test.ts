@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const { createRoot, hydrateRoot } = require("react-dom/client") as typeof import("react-dom/client");
 const ThemeContext = createContext<{ theme: string; setTheme: (theme: string) => void }>({ theme: "light", setTheme: () => {} });
 const load = createUiLoader({
-  "next/navigation": { usePathname: () => "/resolver" },
+  "next/navigation": { usePathname: () => "/practice" },
   "next-themes": { useTheme: () => useContext(ThemeContext) },
   "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
 });
@@ -153,7 +153,7 @@ test("DOM simulado: formulários, filtros, respostas e relógio permanecem ao mu
 test("DOM simulado: Tab/Enter e Ctrl/Cmd+B não são interceptados pelo AppShell", async () => {
   await mount();
   await click('[data-slot="sidebar-trigger"]');
-  const link = element<HTMLAnchorElement>('nav a[href="/resolver"]');
+  const link = element<HTMLAnchorElement>('nav a[href="/practice"]');
   await act(async () => { link.focus(); await pause(); });
   assert.equal(document.activeElement, link);
   assert.match(element('[role="tooltip"]').textContent ?? "", /Resolver questões/);

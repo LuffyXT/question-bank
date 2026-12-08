@@ -183,7 +183,7 @@ export function ErrorNotebook() {
       review: "1",
       autostart: "1",
     });
-    return `/resolver?${params}`;
+    return `/practice?${params}`;
   }
 
   const highPriority = items.filter((item) => item.priorityLevel === "Alta").length;

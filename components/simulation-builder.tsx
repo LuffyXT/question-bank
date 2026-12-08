@@ -118,7 +118,7 @@ export function SimulationBuilder() {
         return;
       }
       if (!response.ok || !payload.simulationId) throw new Error(payload.error);
-      window.location.assign(`/simulados/${payload.simulationId}`);
+      window.location.assign(`/mock-exams/${payload.simulationId}`);
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : B.createFailed);
     } finally {
@@ -131,7 +131,7 @@ export function SimulationBuilder() {
 
   return (
     <div data-simulation-builder="">
-      <PageHeading title={B.title} description={B.description} actions={<Button variant="outline" asChild><a href="/simulados/historico"><History /> {B.history}</a></Button>} />
+      <PageHeading title={B.title} description={B.description} actions={<Button variant="outline" asChild><a href="/mock-exams/history"><History /> {B.history}</a></Button>} />
 
       <div className="sim-builder-grid">
         <section className="sim-composition" aria-labelledby="sim-composition-title"><header className="sim-section-heading"><h2 id="sim-composition-title">{B.composition}</h2></header><div className="space-y-5">
@@ -172,7 +172,7 @@ export function SimulationBuilder() {
 
       {insufficient.length ? <section className="sim-insufficient" role="status"><header className="sim-section-heading"><h2>{B.insufficient}</h2></header><div><div className="space-y-2">{insufficient.map((item,index) => <div key={`${item.disciplineId}-${item.topicId||0}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted p-3 text-sm"><span>{item.disciplineName}{item.topicId?` · ${topics.find((topic)=>topic.id===item.topicId)?.name||B.topicFallback}`:""}{item.subtopicId?` · ${subtopics.find((sub)=>sub.id===item.subtopicId)?.name||B.subtopicFallback}`:""}</span><span>{B.requestedValue} <strong>{item.quantity}</strong> · {B.availableValue} <strong>{item.available}</strong></span></div>)}</div><div className="mt-5 flex flex-wrap gap-2">{creationMode==="automatic"&&totalAvailable&&totalAvailable>0?<Button disabled={working} onClick={()=>{setAutomaticQuantity(String(totalAvailable));setInsufficient([]);}}>{B.reduceTo(totalAvailable)}</Button>:null}{creationMode==="custom"?<Button disabled={working} onClick={()=>{setAllocations((current)=>{const next=current.map((item)=>{const match=insufficient.find((entry)=>entry.disciplineId===Number(item.disciplineId)&&(entry.topicId||null)===(Number(item.topicId)||null)&&(entry.subtopicId||null)===(Number(item.subtopicId)||null));return match?{...item,quantity:String(match.available)}:item;}).filter((item)=>Number(item.quantity)>0);if(!next.length){toast.warning(B.noBlockAvailable);return current;}return next;});setInsufficient([]);}}>{B.reduceBlocks}</Button>:null}<Button variant="outline" disabled={working} onClick={() => setInsufficient([])}>{B.changeFilters}</Button>{filters.neverAnswered ? <Button variant="secondary" disabled={working} onClick={() => createSimulation(false, true)}>{B.includeAnswered}</Button> : null}</div></div></section> : null}
 
-      <section className="sim-recents"><header className="sim-section-heading"><h2>{B.recent}</h2><Button variant="ghost" size="sm" asChild><a href="/simulados/historico">{B.viewAll} <ArrowRight /></a></Button></header><div className="sim-recent-list">{simulations.length ? simulations.map((simulation) => <a key={simulation.id} href={`/simulados/${simulation.id}`} className="sim-recent-link control-focus"><div className="min-w-0 flex-1"><p className="font-medium">{simulation.title || B.fallbackTitle(simulation.id)}</p><p className="text-xs text-muted-foreground">{B.recentDetail(simulation.totalQuestions, String(simulation.answeredCount ?? "—"))}</p></div><span className="sim-status">{enumLabel(t, "simulationStatus", simulation.status)}</span>{simulation.status === "Finalizado" ? <strong>{formatPercent(simulation.grossPercent)}</strong> : null}</a>) : <p className="py-8 text-center text-sm text-muted-foreground">{B.none}</p>}</div></section>
+      <section className="sim-recents"><header className="sim-section-heading"><h2>{B.recent}</h2><Button variant="ghost" size="sm" asChild><a href="/mock-exams/history">{B.viewAll} <ArrowRight /></a></Button></header><div className="sim-recent-list">{simulations.length ? simulations.map((simulation) => <a key={simulation.id} href={`/mock-exams/${simulation.id}`} className="sim-recent-link control-focus"><div className="min-w-0 flex-1"><p className="font-medium">{simulation.title || B.fallbackTitle(simulation.id)}</p><p className="text-xs text-muted-foreground">{B.recentDetail(simulation.totalQuestions, String(simulation.answeredCount ?? "—"))}</p></div><span className="sim-status">{enumLabel(t, "simulationStatus", simulation.status)}</span>{simulation.status === "Finalizado" ? <strong>{formatPercent(simulation.grossPercent)}</strong> : null}</a>) : <p className="py-8 text-center text-sm text-muted-foreground">{B.none}</p>}</div></section>
     </div>
   );
 }
