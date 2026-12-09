@@ -107,7 +107,7 @@ export function QuestionBank() {
       if (status !== "all") params.set("status", status);
       if (commentFilter !== "all") params.set("comment", commentFilter);
       const questionResponse=await fetch(`/api/questions?${params}`, { cache: "no-store",signal:controller.signal });
-      const questionPayload = await questionResponse.json();
+      const questionPayload = await questionResponse.json() as { questions: Question[]; total?: number; error?: string };
       if (!questionResponse.ok) throw new Error(questionPayload.error);
       if (version !== loadVersion.current) return;
       const lastPage = Math.max(1, Math.ceil(Number(questionPayload.total || 0) / 25));
@@ -180,7 +180,7 @@ export function QuestionBank() {
   async function showDetail(id: number) {
     try {
       const response = await fetch(`/api/questions/${id}`, { cache: "no-store" });
-      const payload = await response.json();
+      const payload = await response.json() as { question: Question; error?: string };
       if (!response.ok) throw new Error(payload.error);
       setDetail(payload.question);
     } catch (reason) {
@@ -198,7 +198,7 @@ export function QuestionBank() {
   async function duplicateQuestion(id: number) {
     try {
       const sourceResponse = await fetch(`/api/questions/${id}`, { cache: "no-store" });
-      const sourcePayload = await sourceResponse.json();
+      const sourcePayload = await sourceResponse.json() as { question: Question; error?: string };
       if (!sourceResponse.ok) throw new Error(sourcePayload.error);
       const question: Question = sourcePayload.question;
       const response = await fetch("/api/questions", {
@@ -212,7 +212,7 @@ export function QuestionBank() {
           sourceName: question.sourceName ? B.copySuffix(question.sourceName) : B.manualCopy,
         }),
       });
-      const payload = await response.json();
+      const payload = await response.json() as { question?: Question; error?: string };
       if (!response.ok) throw new Error(payload.error);
       const copiedId = Number(payload.question?.id);
       if (question.images?.length && copiedId) {

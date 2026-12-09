@@ -124,7 +124,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
   assert.equal((await invoke(`simulations/${disposableId}`)).status,404);
   assert.equal((await (await invoke("attempts")).json() as {total:number}).total,2);
   assert.equal((await (await invoke("questions?count=1")).json() as {total:number}).total,1);
-  const localDb = await local.getD1Database("DB");
+  const localDb: D1Database = await local.getD1Database("DB");
   assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
 
   const png = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);

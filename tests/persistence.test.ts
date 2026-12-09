@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import type { Question, ImportDetail, ImportCandidate, SimulationDetail, ManagedEntity } from "../lib/types.ts";
-type ApiBody = {error:string;entity:{id:number};entities:ManagedEntity[];question:Question;imports:ImportDetail[];import:ImportDetail;simulation:SimulationDetail;simulations:Array<{id:number}>;simulationId:number;linked:number;matched:number;impact:{name:string;dependencies:Array<{label:string;count:number}>;requiresPermanent:boolean};affected:number;total:number;ids:number[];distribution:Array<{disciplineId:number;quantity:number}>;results:Array<{id:number;reason?:string}>;baseText:{id:number;title:string;content:string};baseTexts:Array<{id:number;title:string;questionCount:number}>;title:string};
+type ApiBody = {error:string;entity:{id:number};entities:ManagedEntity[];question:Question;imports:ImportDetail[];import:ImportDetail;simulation:SimulationDetail;simulations:Array<{id:number}>;simulationId:number;linked:number;matched:number;impact:{name:string;dependencies:Array<{label:string;count:number}>;requiresPermanent:boolean;preservesQuestions?:boolean};affected:number;total:number;ids:number[];distribution:Array<{disciplineId:number;quantity:number}>;results:Array<{id:number;reason?:string}>;baseText:{id:number;title:string;content:string};baseTexts:Array<{id:number;title:string;questionCount:number}>;title:string};
 
 // Executes the actual route handlers against an isolated, in-memory SQLite DB.
 // Uses the existing Drizzle migrations; no remote binding, HTTP or production QA.
@@ -159,7 +159,7 @@ test("revisão resolve nomes editados, remove IDs antigos e atualiza pendências
   let next=(await f.call(importRoute,'GET',undefined,imp.id)).body.import.candidates[0];
   assert.equal(next.boardId,newBoard);assert.equal(next.board,'Banca nova');
   assert.equal(next.difficultyId,null);assert.equal(next.difficulty,null);assert.equal(next.year,2036);
-  assert.equal(next.reviewState,'Pendente');assert.deepEqual(next.missingEntities.map((e)=>[e.kind,e.value]),[['topic','Tema corrigido']]);
+  assert.equal(next.reviewState,'Pendente');assert.deepEqual(next.missingEntities!.map((e)=>[e.kind,e.value]),[['topic','Tema corrigido']]);
   assert.equal((await f.call('app/api/import-candidates/[id]/entities/route.ts','POST',{kind:'topic',value:'Assunto ausente'},c.id)).status,409);
   assert.equal((await f.call('app/api/import-candidates/[id]/entities/route.ts','POST',{kind:'topic',value:'Tema corrigido'},c.id)).status,200);
   next=(await f.call(importRoute,'GET',undefined,imp.id)).body.import.candidates[0];
@@ -181,7 +181,7 @@ test("alterar o pai salva nova pendência no pai correto e não duplica entidade
   assert.equal((await f.call(linkRoute,'POST',{kind:'topic',value:'Tema',applyAll:true},c.id)).status,200);
   assert.equal((await f.call(linkRoute,'POST',{kind:'subtopic',value:'Parte'},c.id)).status,200);
   const next=(await f.call(importRoute,'GET',undefined,imp.id)).body.import.candidates[0];
-  assert.equal(next.topicId,topic);assert.equal(next.disciplineId,second);assert.equal(next.missingEntities.length,0);
+  assert.equal(next.topicId,topic);assert.equal(next.disciplineId,second);assert.equal(next.missingEntities!.length,0);
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM topics WHERE discipline_id=?').get(second)?.n,1);
   assert.equal(f.sqlite.prepare('SELECT topic_id FROM subtopics').get()?.topic_id,topic);
   assert.deepEqual(f.sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
@@ -483,7 +483,7 @@ test("edição oficial preserva origem, auditoria e texto-base de outras questõ
   const saved=await f.call(questionRoute,"PATCH",{...edit,transcriptionCorrectionConfirmed:true},first.id);
   assert.equal(saved.status,200,JSON.stringify(saved.body));
   assert.equal(saved.body.question.sourceType,"Oficial");
-  assert.ok(saved.body.question.transcriptionAudits.length>=2);
+  assert.ok(saved.body.question.transcriptionAudits!.length>=2);
   assert.equal((await f.call(questionRoute,"GET",undefined,second.id)).body.question.baseTextContent,"Texto original");
   f.fail(/INSERT INTO question_options/);
   assert.equal((await f.call(questionRoute,"PATCH",{...saved.body.question,statement:"QA não deve salvar",transcriptionCorrectionConfirmed:true},first.id)).status,500);
@@ -573,7 +573,7 @@ test("imagens de candidata e texto-base passam ao registro definitivo sem duplic
   const first=(await f.call(questionRoute,"GET",undefined,Number(rows[0].question_id))).body.question;
   assert.equal(first.images?.[0].altText,"Gráfico da pergunta");
   assert.equal(first.baseTextImages?.[0].altText,"Mapa compartilhado");
-  const second=(await f.call(questionRoute,"GET",undefined,result.body.import.candidates[1].confirmedQuestionId)).body.question;
+  const second=(await f.call(questionRoute,"GET",undefined,result.body.import.candidates[1].confirmedQuestionId as number)).body.question;
   assert.equal(second.baseTextImages?.[0].id,first.baseTextImages?.[0].id);
 });
 
@@ -596,7 +596,7 @@ test("criar e vincular assunto em massa respeita a disciplina superior",async(t)
   assert.equal(result.status,200);assert.equal(result.body.linked,1);
   const next=(await f.call(importRoute,"GET",undefined,imp.id)).body.import;
   assert.equal(next.candidates[1].topicId,null);
-  assert.equal(next.candidates[1].missingEntities.length,1);
+  assert.equal(next.candidates[1].missingEntities!.length,1);
 });
 
 test("candidata não cria assunto implicitamente e somente é confirmada após vínculo",async(t)=>{
@@ -760,7 +760,7 @@ test("falha na criação não deixa simulado vazio",async(t)=>{
 
 test("Resolver distribui sessão aleatória entre disciplinas sem repetir questões",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const a=await f.entity("discipline","QA A");const b=await f.entity("discipline","QA B");
-  await f.question(a,{statement:"A1"});const bQuestions=[];
+  await f.question(a,{statement:"A1"});const bQuestions:Question[]=[];
   for(let n=1;n<=4;n++)bQuestions.push(await f.question(b,{statement:`B${n}`}));
   const path="app/api/questions/route.ts";
   const session=await f.call(path,"GET",undefined,undefined,`?random=1&session=1&quantity=4&disciplineIds=${a},${b}`);

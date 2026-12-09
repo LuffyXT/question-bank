@@ -27,7 +27,7 @@ import type { DeletionImpact } from "@/lib/server/deletion";
 
 type SettingsPayload = {
   entities: ManagedEntity[];
-  temporaryImports: Array<{ id:number; originalName:string; status:string; candidateCount:number; importedAt:string; lastActivityAt:string; confirmedCount:number }>;
+  temporaryImports: Array<{ id:number; originalName:string; status:string; candidateCount:number; importedAt:string; lastActivityAt:string; updatedAt?:string; confirmedCount:number }>;
   technicalLogCount: number;
   error?: string;
 };
@@ -242,7 +242,7 @@ export function SettingsPanel() {
       <header className="settings-heading"><h2 id="settings-temporary-title">{S.temporary}</h2><p>{S.temporaryHint}</p></header>
       <div>{data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
     </section>
-    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint(data.technicalLogCount)}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void fetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json();if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
+    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint(data.technicalLogCount)}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void fetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json() as { error?: string; message?: string };if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
 
     {editEntity&&data?<EntityEditDialog key={editEntity.id} entity={editEntity} entities={data.entities} busy={busy} error={error} onCancel={()=>{setEditEntity(null);setError("");}} onSave={(payload)=>void saveEdit(payload)} />:null}
     <AlertDialog open={bulkOpen} onOpenChange={(open)=>{if(!open&&!busy)setBulkOpen(false);}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>{S.bulkTitle(selectedIds.length)}</AlertDialogTitle><AlertDialogDescription>{kind==="discipline"?S.bulkSubjects:S.bulkOthers}</AlertDialogDescription></AlertDialogHeader>

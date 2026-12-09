@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error O runner Node usa import .ts; o tsconfig da aplicação não habilita esta extensão.
 import { docxStructuralOwner, extractFile } from "../lib/client-file-extract.ts";
 
 test("somente delimitadores estruturais explícitos permitem associação de figura DOCX",()=>{

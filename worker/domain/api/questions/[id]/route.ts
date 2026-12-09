@@ -7,7 +7,7 @@ import {
   questionHierarchyError,
   getQuestionById,
 } from "@/lib/server/questions";
-import type { QuestionOption } from "@/lib/types";
+import type { NormalizedOption, QuestionOption } from "@/lib/types";
 import { answerKeyRegradeStatements, effectiveAnswerKey } from "@/lib/server/answer-regrade";
 
 export const dynamic = "force-dynamic";
@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Questão não encontrada." }, { status: 404 });
     }
 
-    const body = await request.json();
+    const body = await request.json() as Record<string, unknown>;
     const validationError = questionMetadataError(body) || questionOptionsError(body.options);
     if (validationError) return NextResponse.json({error:validationError},{status:400});
     const year = parseQuestionYear(body.year);
@@ -76,9 +76,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
             position,
           }))
           .filter(
-            (option: { label: string | null; content: string | null }) =>
+            (option: { label?: string | null; content?: string | null }) =>
               option.label && option.content,
-          )
+          ) as NormalizedOption[]
       : [];
     const annulled = clean(body.status) === "Anulada" || clean(body.answerKey)?.toUpperCase() === "ANULADA";
     const answerKey = annulled ? null : clean(body.answerKey)?.toUpperCase() ?? null;

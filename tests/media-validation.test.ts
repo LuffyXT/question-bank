@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error O runner Node usa import .ts; o tsconfig da aplicação não habilita esta extensão.
 import { MAX_IMAGE_BYTES, validateImage } from "../lib/media-validation.ts";
-// @ts-expect-error O runner Node usa import .ts; o tsconfig da aplicação não habilita esta extensão.
 import { compareMediaKeys } from "../lib/media-audit.ts";
 
 const png=new Uint8Array([137,80,78,71,13,10,26,10,0,0]);

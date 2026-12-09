@@ -201,7 +201,7 @@ export function QuestionSolver() {
     try {
       const params=filters(excluded,false,false,queue);
       const response = await fetch(`/api/questions?${params}`, { cache: "no-store" });
-      const payload = await response.json();
+      const payload = await response.json() as { question?: Question | null; error?: string };
       if (!response.ok) throw new Error(payload.error);
       if (!payload.question) {
         setFinished(true);
@@ -290,7 +290,7 @@ export function QuestionSolver() {
           sessionType,
         }),
       });
-      const payload = await response.json();
+      const payload = await response.json() as AnswerResult & { error?: string };
       if (!response.ok) throw new Error(payload.error);
       setResult(payload);
       setSeenIds((current) => [...current, question.id]);

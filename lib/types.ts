@@ -40,6 +40,9 @@ export type MetaCatalog = {
   difficulties: ManagedEntity[];
 };
 
+/** An answer option after trimming, with empty labels or contents dropped. */
+export type NormalizedOption = { label: string; content: string; position: number };
+
 export type QuestionOption = {
   id?: number;
   label: string;
@@ -180,7 +183,6 @@ export type ReviewItem = {
   disciplineName: string;
   topicId?: number | null;
   topicName?: string | null;
-  topicId?: number | null;
   subtopic?: string | null;
   subtopicId?: number | null;
   board?: string | null;
@@ -289,7 +291,9 @@ export type ImportCandidate = {
   commentReviewStatus: string;
   disciplineId?: number | null;
   disciplineName?: string | null;
+  topicId?: number | null;
   topicName?: string | null;
+  subtopicId?: number | null;
   subtopic?: string | null;
   classificationMethod: string;
   classificationConfidence: string;

@@ -55,6 +55,6 @@ export function mergeCandidateDraft<T extends object>(draft: T, previous: T, nex
   return merged;
 }
 
-export function mergeCandidateYearText(draft: string, previous: number | null, next: number | null) {
+export function mergeCandidateYearText(draft: string, previous: number | null | undefined, next: number | null | undefined) {
   return previous === next ? draft : next == null ? "" : String(next);
 }

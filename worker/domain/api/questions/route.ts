@@ -9,7 +9,7 @@ import {
   mapQuestion,
   questionSelect,
 } from "@/lib/server/questions";
-import type { QuestionOption } from "@/lib/types";
+import type { NormalizedOption, QuestionOption } from "@/lib/types";
 import { balancedCounts, selectedIds } from "@/lib/study-selection";
 import { parseQuestionYear } from "@/lib/year";
 import { questionSearchCondition } from "@/lib/server/question-search";
@@ -224,7 +224,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await ensureDefaultDisciplines();
-    const body = await request.json();
+    const body = await request.json() as Record<string, unknown>;
     const validationError = questionMetadataError(body) || questionOptionsError(body.options);
     if (validationError) return NextResponse.json({error:validationError},{status:400});
     const year = parseQuestionYear(body.year);
@@ -239,9 +239,9 @@ export async function POST(request: NextRequest) {
             position,
           }))
           .filter(
-            (option: { label: string | null; content: string | null }) =>
+            (option: { label?: string | null; content?: string | null }) =>
               option.label && option.content,
-          )
+          ) as NormalizedOption[]
       : [];
     const annulled = clean(body.status) === "Anulada" || clean(body.answerKey)?.toUpperCase() === "ANULADA";
     const answerKey = annulled ? null : clean(body.answerKey)?.toUpperCase() ?? null;

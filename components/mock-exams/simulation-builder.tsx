@@ -113,7 +113,7 @@ export function SimulationBuilder() {
       const payload = (await response.json()) as { simulationId?: number; error?: string; insufficient?: Insufficient[];available?:number };
       if (response.status === 409 && payload.insufficient) {
         setInsufficient(payload.insufficient);
-        setTotalAvailable(Number.isSafeInteger(payload.available)?payload.available:null);
+        setTotalAvailable(Number.isSafeInteger(payload.available)?payload.available as number:null);
         toast.warning(payload.error||B.insufficientToast);
         return;
       }

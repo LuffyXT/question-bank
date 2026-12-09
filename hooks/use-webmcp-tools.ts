@@ -35,7 +35,7 @@ export function useWebMcpTools() {
       annotations: { readOnlyHint: true, untrustedContentHint: false },
       async execute() {
         const response = await fetch("/api/dashboard", { cache: "no-store" });
-        const payload = await response.json();
+        const payload = await response.json() as { error?: string };
         if (!response.ok) throw new Error(payload.error || "Resumo indisponível");
         return payload;
       },
@@ -65,7 +65,7 @@ export function useWebMcpTools() {
         if (typeof value.status === "string") params.set("status", value.status);
         if (typeof value.sourceType === "string") params.set("sourceType", value.sourceType);
         const response = await fetch(`/api/questions?${params}`, { cache: "no-store" });
-        const payload = await response.json();
+        const payload = await response.json() as { questions: unknown[]; error?: string };
         if (!response.ok) throw new Error(payload.error || "Pesquisa indisponível");
         return { count: payload.questions.length, questions: payload.questions };
       },

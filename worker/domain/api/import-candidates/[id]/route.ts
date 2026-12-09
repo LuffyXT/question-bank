@@ -4,6 +4,7 @@ import { getD1 } from "@/db";
 import { refreshImportStatus } from "@/lib/server/imports";
 import { parseQuestionYear } from "@/lib/year";
 import { resolveImportEntities } from "@/lib/server/import-entities";
+import type { NormalizedOption } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ id: string }> };
@@ -58,7 +59,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
             content: clean(option.content),
             position,
           }))
-          .filter((option: { label: string | null; content: string | null }) => option.label && option.content)
+          .filter((option: { label?: string | null; content?: string | null }) => option.label && option.content) as NormalizedOption[]
       : [];
     if (!statement || options.length < 2) {
       return NextResponse.json(
