@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ANSWER_CONFIDENCES } from "@/lib/canonical-values";
+import { ATTEMPT_HISTORIES, type AttemptHistory } from "@/lib/attempt-history";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -102,6 +103,7 @@ export function QuestionSolver() {
   const [reviewOnly, setReviewOnly] = useState(searchParams.get("review") === "1" || Boolean(requestedIds));
   const [officialOnly, setOfficialOnly] = useState(false);
   const [commentFilter, setCommentFilter] = useState("all");
+  const [attemptHistory, setAttemptHistory] = useState<AttemptHistory>("all");
   const [sessionStarted, setSessionStarted] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const [seenIds, setSeenIds] = useState<number[]>([]);
@@ -147,7 +149,7 @@ export function QuestionSolver() {
     return ()=>controller.abort();
   // The filters are read in the function below, only while the setup is open.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, reviewOnly, officialOnly, commentFilter, requestedIds, countedSearch]);
+  }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, reviewOnly, officialOnly, commentFilter, attemptHistory, requestedIds, countedSearch]);
 
   useEffect(() => {
     if (!autoStart || autoStarted.current || sessionStarted) return;
@@ -182,6 +184,7 @@ export function QuestionSolver() {
     if(reviewOnly)params.set("review","1");
     if(officialOnly)params.set("sourceType","Oficial");
     if(commentFilter!=="all")params.set("comment",commentFilter);
+    if(attemptHistory!=="all")params.set("history",attemptHistory);
     addMultiFilter(params,"boardIds",boardIds);
     addMultiFilter(params,"organizationIds",organizationIds);
     addMultiFilter(params,"contestIds",contestIds);
@@ -391,7 +394,7 @@ export function QuestionSolver() {
           </div>
         </section>
         <details className="solver-optional">
-          <summary>{S.optional} <span>{boardIds.length || organizationIds.length || contestIds.length || roleIds.length || difficultyIds.length || years.length || reviewOnly || officialOnly || commentFilter!=="all" ? S.withFilters : S.optionalHint}</span></summary>
+          <summary>{S.optional} <span>{boardIds.length || organizationIds.length || contestIds.length || roleIds.length || difficultyIds.length || years.length || reviewOnly || officialOnly || commentFilter!=="all" || attemptHistory!=="all" ? S.withFilters : S.optionalHint}</span></summary>
           <div className="solver-optional-content">
             <div className="solver-catalog-grid">
               <CatalogMultiFilter label={C.boards} items={catalog?.boards||[]} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);setAvailable(null);}}/>
@@ -410,6 +413,15 @@ export function QuestionSolver() {
                   <SelectItem value="all">{S.all}</SelectItem>
                   <SelectItem value="with">{S.withComment}</SelectItem>
                   <SelectItem value="without">{S.withoutComment}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="mb-2">{t.attemptHistory.label}</Label>
+              <Select value={attemptHistory} onValueChange={(value)=>{setAttemptHistory(value as AttemptHistory);setAvailable(null);}}>
+                <SelectTrigger className="w-full" aria-label={t.attemptHistory.label}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ATTEMPT_HISTORIES.map((value)=><SelectItem key={value} value={value}>{t.attemptHistory[value]}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

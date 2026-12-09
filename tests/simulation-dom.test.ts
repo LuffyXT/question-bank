@@ -14,14 +14,15 @@ test('Simulados: criação preserva defaults, payload, limites e redirect nativo
  await input('[aria-label="Quantidade total de questões"]','101');assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,true);
  await input('[aria-label="Quantidade total de questões"]','0');assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,true);
  await input('[aria-label="Quantidade total de questões"]','10');await button('Criar simulado');
- assert.deepEqual(posts(h)[0].body,{title:'',mode:'automatic',disciplineIds:[],quantity:10,filters:{sourceMode:'official-external',boardIds:[],organizationIds:[],contestIds:[],roleIds:[],difficultyIds:[],years:[],neverAnswered:false,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true},timerMode:'Sem cronômetro',timeLimitSeconds:null,allowPartial:false});
+ assert.deepEqual(posts(h)[0].body,{title:'',mode:'automatic',disciplineIds:[],quantity:10,filters:{sourceMode:'official-external',boardIds:[],organizationIds:[],contestIds:[],roleIds:[],difficultyIds:[],years:[],neverAnswered:false,answeredOnly:false,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true},timerMode:'Sem cronômetro',timeLimitSeconds:null,allowPartial:false});
  assert.deepEqual(h.redirects,['/mock-exams/71']);assert.equal(posts(h).length,1);
 });
 test('Simulados: catálogos independentes, seleção explícita e tempo seguem para criação',async()=>{
  const h=await mountSimulation({view:'builder'});await check('Escolher disciplinas');assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,true);await check('Língua Portuguesa');
- for(const label of ['Banca de referência','Prefeitura Municipal','Concurso de referência','2026','Nunca respondidas'])await check(label);
+ for(const label of ['Banca de referência','Prefeitura Municipal','Concurso de referência','2026'])await check(label);
+ await select('Histórico','Não respondidas');
  await check('Prefeitura Municipal');await select('Cronômetro','Tempo limite');await input('[aria-label="Horas"]','0');await input('[aria-label="Minutos"]','25');await input('[aria-label="Nome do simulado"]','Revisão local');await button('Criar simulado');
- const body=posts(h)[0].body!;assert.deepEqual(body.disciplineIds,[1]);assert.equal(body.timeLimitSeconds,1500);assert.equal(body.title,'Revisão local');assert.deepEqual(body.filters,{sourceMode:'official-external',boardIds:[3],organizationIds:[],contestIds:[7],roleIds:[],difficultyIds:[],years:[2026],neverAnswered:true,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true});
+ const body=posts(h)[0].body!;assert.deepEqual(body.disciplineIds,[1]);assert.equal(body.timeLimitSeconds,1500);assert.equal(body.title,'Revisão local');assert.deepEqual(body.filters,{sourceMode:'official-external',boardIds:[3],organizationIds:[],contestIds:[7],roleIds:[],difficultyIds:[],years:[2026],neverAnswered:true,answeredOnly:false,previouslyWrong:false,markedReview:false,withComment:false,classifiedOnly:false,excludeAnnulled:true});
 });
 test('Simulados: blocos preservam hierarquia e limpam filhos incompatíveis',async()=>{
  const h=await mountSimulation({view:'builder'});await check('Personalizada por blocos');
@@ -35,7 +36,11 @@ test('Simulados: filtros recolhidos mantêm ação principal e 409 permite reduz
  await button('Criar simulado');assert.match(text(),/Quantidade insuficiente/);assert.equal(h.redirects.length,0);await button('Reduzir para 3');await button('Criar simulado');assert.equal(posts(h)[1].body?.quantity,3);assert.equal(h.requests.some(r=>r.url.startsWith('/api/questions')),false);
 });
 test('Simulados: retry incluir respondidas altera somente filtro previsto',async()=>{
- const h=await mountSimulation({view:'builder',insufficient:true});await check('Nunca respondidas');await button('Criar simulado');await button('Incluir já respondidas');assert.equal((posts(h)[0].body?.filters as Record<string,unknown>).neverAnswered,true);assert.equal((posts(h)[1].body?.filters as Record<string,unknown>).neverAnswered,false);assert.equal(posts(h)[1].body?.allowPartial,false);
+ const h=await mountSimulation({view:'builder',insufficient:true});await select('Histórico','Não respondidas');await button('Criar simulado');await button('Incluir já respondidas');assert.equal((posts(h)[0].body?.filters as Record<string,unknown>).neverAnswered,true);assert.equal((posts(h)[1].body?.filters as Record<string,unknown>).neverAnswered,false);assert.equal(posts(h)[1].body?.allowPartial,false);
+});
+test('Simulados: histórico Já respondidas envia answeredOnly sem neverAnswered',async()=>{
+ const h=await mountSimulation({view:'builder'});await select('Histórico','Já respondidas');await button('Criar simulado');
+ const filters=posts(h)[0].body?.filters as Record<string,unknown>;assert.equal(filters.answeredOnly,true);assert.equal(filters.neverAnswered,false);
 });
 test('Simulados: criação pendente bloqueia duplicação e falha não redireciona',async()=>{
  const h=await mountSimulation({view:'builder',holdCreate:true,createError:true});await button('Criar simulado');await click(el('.sim-create-button'));assert.equal(posts(h).length,1);await h.release('create');assert.match(h.notices.join(),/Falha local ao criar/);assert.equal(h.redirects.length,0);assert.equal(el<HTMLButtonElement>('.sim-create-button').disabled,false);

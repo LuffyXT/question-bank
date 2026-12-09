@@ -20,6 +20,12 @@ export const en = {
     clear: (noun: string) => `Clear ${noun}`,
     selectTopicFirst: "Select a topic first.",
   },
+  attemptHistory: {
+    label: "Attempt history",
+    all: "All",
+    unanswered: "Unanswered only",
+    answered: "Already answered",
+  },
   settingsSearch: {
     label: (label: string) => `Search ${label}`,
     clear: "Clear search",
@@ -80,6 +86,12 @@ export const ptBR: Widen<typeof en> = {
     noYears: "Nenhum ano disponível.",
     clear: (noun) => `Limpar ${noun}`,
     selectTopicFirst: "Selecione primeiro um assunto.",
+  },
+  attemptHistory: {
+    label: "Histórico",
+    all: "Todas",
+    unanswered: "Não respondidas",
+    answered: "Já respondidas",
   },
   settingsSearch: {
     label: (label) => `Buscar em ${label}`,

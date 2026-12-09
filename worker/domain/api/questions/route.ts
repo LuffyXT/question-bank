@@ -14,6 +14,7 @@ import type { NormalizedOption, QuestionOption } from "@/lib/types";
 import { balancedCounts, selectedIds } from "@/lib/study-selection";
 import { parseQuestionYear } from "@/lib/year";
 import { questionSearchCondition } from "@/lib/server/question-search";
+import { parseAttemptHistory } from "@/lib/attempt-history";
 
 // Same aliases as questionSelect: the search uses q, t (topic) and bt (passage).
 const QUESTION_FROM = "FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id LEFT JOIN base_texts bt ON bt.id=q.base_text_id";
@@ -43,6 +44,8 @@ export async function GET(request: NextRequest) {
     const db = getD1();
     const conditions: string[] = [];
     const bindings: Array<string | number> = [];
+    const history = parseAttemptHistory(params.get("history"));
+    if (!history) return NextResponse.json({ error: "Filtro de histórico inválido." }, { status: 400 });
     const search = questionSearchCondition(params.get("q"));
     const disciplineId = Number(params.get("disciplineId") || 0);
     const topicId = Number(params.get("topicId") || 0);
@@ -145,6 +148,8 @@ export async function GET(request: NextRequest) {
         SELECT 1 FROM question_review_marks rm WHERE rm.question_id = q.id
       ))`);
     }
+    if (history === "unanswered") conditions.push("NOT EXISTS (SELECT 1 FROM attempts ha WHERE ha.question_id = q.id)");
+    if (history === "answered") conditions.push("EXISTS (SELECT 1 FROM attempts ha WHERE ha.question_id = q.id)");
     if (includedIds.length) {
       conditions.push(`q.id IN (${includedIds.map(() => "?").join(",")})`);
       bindings.push(...includedIds);

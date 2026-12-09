@@ -249,6 +249,7 @@ const EXACT: Array<[string, string]> = [
   ["Ação em lote inválida.", "Invalid bulk action."],
   ["A ação em lote não foi concluída; nenhuma questão fora da seleção foi alterada.", "The bulk action was not completed; no question outside the selection was changed."],
   ["Filtros de catálogo inválidos.", "Invalid catalog filters."],
+  ["Filtro de histórico inválido.", "Invalid attempt history filter."],
   ["Um filtro de catálogo está inativo ou não existe.", "A catalog filter is inactive or does not exist."],
   ["Filtros de disciplinas inválidos.", "Invalid subject filters."],
   ["Uma disciplina selecionada está inativa ou não existe.", "A selected subject is inactive or does not exist."],
@@ -280,6 +281,7 @@ const EXACT: Array<[string, string]> = [
   // Mock exams
   ["Não foi possível carregar os simulados.", "Could not load mock exams."],
   ["Seleção de filtros inválida.", "Invalid filter selection."],
+  ["Escolha apenas um filtro de histórico.", "Choose only one attempt history filter."],
   ["Seleção de disciplinas inválida.", "Invalid subject selection."],
   ["Modo de simulado inválido.", "Invalid mock exam mode."],
   ["Defina entre 1 e 100 questões distribuídas por disciplina.", "Set between 1 and 100 questions distributed by subject."],

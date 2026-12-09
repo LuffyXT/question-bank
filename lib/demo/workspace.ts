@@ -7,6 +7,7 @@
 // localizePayload, exactly as worker/index.ts does.
 // No "@/" alias: Node loads this module directly in the tests.
 
+import { parseAttemptHistory } from "../attempt-history.ts";
 import { normalizeEntityName } from "../entities.ts";
 import { WEAK_RESULTS } from "../canonical-values.ts";
 import { normalizeSearchText, searchTerms } from "../settings-search.ts";
@@ -110,6 +111,8 @@ function questionsGet(ctx: WorkspaceContext, params: URLSearchParams): Workspace
         return fail("Um subassunto não pertence aos filtros selecionados.");
     }
   }
+  const history = parseAttemptHistory(params.get("history"));
+  if (!history) return fail("Filtro de histórico inválido.");
   const status = params.get("status")?.trim() || null;
   const sourceType = params.get("sourceType")?.trim() || null;
   const commentFilter = params.get("comment")?.trim() || null;
@@ -140,6 +143,7 @@ function questionsGet(ctx: WorkspaceContext, params: URLSearchParams): Workspace
     if (commentFilter === "without" && hasComment) return false;
     if (random && (question.status !== "Ativa" || !question.answerKey)) return false;
     if (review && !needsReview(view, question.id)) return false;
+    if (history !== "all" && view.attempts.some((attempt) => attempt.questionId === question.id) !== (history === "answered")) return false;
     if (includedIds.length && !includedIds.includes(question.id)) return false;
     if (excludedIds.includes(question.id)) return false;
     return true;

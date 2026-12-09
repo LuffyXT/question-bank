@@ -348,3 +348,39 @@ test("Armazenamento: sem IndexedDB (ou se abrir falhar) cai para memória", asyn
   const broken = { open: () => { throw new Error("blocked"); } } as unknown as IDBFactory;
   assert.equal((await openDemoStorage(broken)).kind, "memory");
 });
+
+test("Workspace local: histórico de tentativas separa não respondidas e já respondidas, como o Worker", async () => {
+  const { call } = workspace();
+  const count = async (history: string) => (await call(`/api/questions?count=1${history ? `&history=${history}` : ""}`)).body!.total as number;
+  const all = await count(""), unanswered = await count("unanswered"), answered = await count("answered");
+  assert.equal(await count("all"), all);
+  assert.ok(unanswered > 0 && answered > 0, "the dataset has both kinds");
+  assert.equal(unanswered + answered, all);
+  const answeredIds = new Set(createDemoState(NOW).attempts.map((attempt) => attempt.questionId));
+  assert.equal(answered, answeredIds.size);
+  const list = (await call("/api/questions?history=unanswered&pageSize=100")).body!.questions as Array<{ id: number }>;
+  assert.ok(list.every((question) => !answeredIds.has(question.id)));
+  const target = list[0].id;
+  const full = (await call(`/api/questions/${target}`)).body!.question;
+  assert.equal((await call("/api/attempts", { method: "POST", json: { questionId: target, selectedOption: full.options[0].label, confidence: "Seguro", sessionType: "Estudo" } })).status, 201);
+  assert.equal(await count("unanswered"), unanswered - 1, "an answered question leaves the unanswered filter");
+  assert.equal(await count("answered"), answered + 1);
+  const invalid = await call("/api/questions?history=never");
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body!.error, "Invalid attempt history filter.");
+});
+
+test("Workspace local: simulado com answeredOnly sorteia só questões já respondidas e recusa os dois filtros juntos", async () => {
+  const { call } = workspace();
+  const meta = (await call("/api/meta")).body!;
+  const answeredIds = new Set(createDemoState(NOW).attempts.map((attempt) => attempt.questionId));
+  const both = await call("/api/simulations", { method: "POST", json: { mode: "automatic", quantity: 2, disciplineIds: [], filters: { neverAnswered: true, answeredOnly: true } } });
+  assert.equal(both.status, 400);
+  assert.equal(both.body!.error, "Choose only one attempt history filter.");
+  const discipline = meta.disciplines.find((entry: any) => [...answeredIds].some((id) => createDemoState(NOW).questions.find((row) => row.id === id)?.disciplineId === entry.id));
+  const created = await call("/api/simulations", { method: "POST", json: { mode: "automatic", quantity: 1, disciplineIds: [discipline.id], filters: { sourceMode: "all", answeredOnly: true } } });
+  assert.equal(created.status, 201);
+  const detail = (await call(`/api/simulations/${created.body!.simulationId}`)).body!.simulation;
+  assert.equal(detail.questions.length, 1);
+  assert.ok(detail.questions.every((item: any) => answeredIds.has(item.id)));
+});

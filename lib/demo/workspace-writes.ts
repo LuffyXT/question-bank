@@ -426,7 +426,7 @@ const reviewMark: Route = (ctx, { body }) => {
 
 type Allocation = { disciplineId: number; topicId: number | null; subtopicId: number | null; quantity: number };
 type SimulationFilters = {
-  excludeAnnulled?: boolean; sourceMode?: string; neverAnswered?: boolean; previouslyWrong?: boolean; markedReview?: boolean;
+  excludeAnnulled?: boolean; sourceMode?: string; neverAnswered?: boolean; answeredOnly?: boolean; previouslyWrong?: boolean; markedReview?: boolean;
   withComment?: boolean; classifiedOnly?: boolean; boardIds?: number[]; organizationIds?: number[]; contestIds?: number[];
   roleIds?: number[]; difficultyIds?: number[]; years?: number[];
 };
@@ -445,6 +445,7 @@ function eligible(state: DemoState, filters: SimulationFilters, allocation: Allo
       if (ids?.length && !ids.includes(Number(value))) return false;
     }
     if (filters.neverAnswered && state.attempts.some((attempt) => attempt.questionId === row.id)) return false;
+    if (filters.answeredOnly && !state.attempts.some((attempt) => attempt.questionId === row.id)) return false;
     if (filters.previouslyWrong && !state.attempts.some((attempt) => attempt.questionId === row.id && attempt.result === "ERRO")) return false;
     if (filters.markedReview && !state.reviewMarks.includes(row.id)) return false;
     if (filters.withComment && !row.comment?.trim()) return false;
@@ -457,6 +458,7 @@ const simulationCreate: Route = (ctx, { body }) => {
   const { state } = ctx;
   if (!body) return fail("Não foi possível criar o simulado.", 500);
   const filters = { ...((body.filters || {}) as SimulationFilters) };
+  if (filters.neverAnswered && filters.answeredOnly) return fail("Escolha apenas um filtro de histórico.");
   for (const [key, kind] of [["boardIds", "board"], ["organizationIds", "organization"], ["contestIds", "contest"], ["roleIds", "role"], ["difficultyIds", "difficulty"], ["years", "year"]] as const) {
     const raw = filters[key] as unknown;
     if (raw === undefined) continue;

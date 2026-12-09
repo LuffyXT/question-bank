@@ -19,13 +19,13 @@ const labelFor=(text:string)=>[...d.querySelectorAll<HTMLLabelElement>('label')]
 
 test('Etapa 5A: checkboxes Radix de todos os filtros não recebem geometria de botões de ação',async()=>{
  const driver=await mountSimulation({view:'builder'});await check('Escolher disciplinas');
- for(const text of ['Língua Portuguesa','Direito Constitucional','Nunca respondidas','Já erradas','Marcadas para revisão','Com comentário','Somente classificadas','Excluir anuladas','Banca de referência','Banca municipal','Prefeitura Municipal','Ministério Público','Concurso de referência','Seleção regional','2026','2023']){
+ for(const text of ['Língua Portuguesa','Direito Constitucional','Já erradas','Marcadas para revisão','Com comentário','Somente classificadas','Excluir anuladas','Banca de referência','Banca municipal','Prefeitura Municipal','Ministério Público','Concurso de referência','Seleção regional','2026','2023']){
   const label=labelFor(text);assert.ok(label,text);const checkbox=label.querySelector<HTMLButtonElement>('[data-slot=checkbox]');assert.ok(checkbox,text);
   assert.equal(checkbox.tagName,'BUTTON');assert.equal(checkbox.getAttribute('role'),'checkbox');assert.equal(checkbox.classList.contains('size-4'),true);
   assert.deepEqual(geometry(checkbox),[],`${text}: seleção não deve receber height:auto ou min-height de ação`);
   assert.equal(label.matches('[data-simulation-builder] label:has(> [data-slot=checkbox])'),true);
  }
- assert.equal(d.querySelectorAll('[data-simulation-builder] [data-slot=checkbox]').length,16);
+ assert.equal(d.querySelectorAll('[data-simulation-builder] [data-slot=checkbox]').length,15);
  assert.ok(geometry(el('.sim-create-button')).includes('min-height: 2.75rem'));
  assert.ok(geometry(el('[role=combobox][aria-label="Cronômetro"]')).includes('min-height: 2.75rem'));
  assert.equal(driver.requests.some(r=>r.init?.method==='POST'),false);
@@ -33,7 +33,7 @@ test('Etapa 5A: checkboxes Radix de todos os filtros não recebem geometria de b
 
 test('Etapa 5A: rótulos clicáveis alternam checked em disciplinas, booleanos e quatro catálogos',async()=>{
  const driver=await mountSimulation({view:'builder'});await check('Escolher disciplinas');
- for(const text of ['Língua Portuguesa','Nunca respondidas','Banca de referência','Prefeitura Municipal','Concurso de referência','2026']){
+ for(const text of ['Língua Portuguesa','Banca de referência','Prefeitura Municipal','Concurso de referência','2026']){
   const label=labelFor(text),checkbox=label.querySelector<HTMLButtonElement>('[role=checkbox]')!;
   for(const state of [true,false]){await click(label);assert.equal(checkbox.getAttribute('aria-checked'),String(state),text);assert.equal(checkbox.getAttribute('data-state'),state?'checked':'unchecked');assert.deepEqual(geometry(checkbox),[]);}
  }

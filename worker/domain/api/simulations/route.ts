@@ -17,6 +17,7 @@ type SimulationFilters = {
   years?: number[];
   neverAnswered?: boolean;
   previouslyWrong?: boolean;
+  answeredOnly?: boolean;
   markedReview?: boolean;
   withComment?: boolean;
   classifiedOnly?: boolean;
@@ -58,6 +59,9 @@ function eligibility(filters: SimulationFilters, allocation: Allocation, exclude
   if (filters.neverAnswered) {
     conditions.push("NOT EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id)");
   }
+  if (filters.answeredOnly) {
+    conditions.push("EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id)");
+  }
   if (filters.previouslyWrong) {
     conditions.push("EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id AND a.result = 'ERRO')");
   }
@@ -94,6 +98,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as SimulationRequest;
     const filters = (body.filters || {}) as SimulationFilters;
+    if (filters.neverAnswered && filters.answeredOnly) return NextResponse.json({ error: "Escolha apenas um filtro de histórico." }, { status: 400 });
     const db = getD1();
     for(const [key,kind] of [["boardIds","board"],["organizationIds","organization"],["contestIds","contest"],["roleIds","role"],["difficultyIds","difficulty"],["years","year"]] as const){
       const raw=filters[key];

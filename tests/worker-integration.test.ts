@@ -617,6 +617,36 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await created({roleIds:[tecnico]})).status,400);
   });
 
+  await t.test("Histórico de tentativas: não respondidas e já respondidas na listagem, contagem, sessão, lote e simulado",async()=>{
+    const r=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Histórico de Tentativas"});assert.equal(r.status,201);
+    const discipline=(await r.json() as {entity:{id:number}}).entity.id;
+    const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
+    const make=async(statement:string)=>{const m=await invoke("questions","POST",{statement,disciplineId:discipline,options,answerKey:"A"});assert.equal(m.status,201,await m.clone().text());return (await m.json() as {question:{id:number}}).question.id;};
+    const a=await make("QA histórico respondida"),b=await make("QA histórico sem tentativa 1"),c=await make("QA histórico sem tentativa 2");
+    assert.equal((await invoke("attempts","POST",{questionId:a,selectedOption:"B",confidence:"Chute"})).status,201);
+    const scope=`disciplineIds=${discipline}`;
+    const json=async(path:string)=>{const q=await invoke(path);return {status:q.status,body:await q.json() as Record<string,unknown>};};
+    const list=async(filters:string)=>{const q=await json(`questions?pageSize=100&${scope}&${filters}`);assert.equal(q.status,200,JSON.stringify(q.body));return (q.body.questions as Array<{id:number}>).map((x)=>x.id).sort((x,y)=>x-y);};
+    assert.deepEqual(await list(""),[a,b,c]);
+    assert.deepEqual(await list("history=all"),[a,b,c]);
+    assert.deepEqual(await list("history=unanswered"),[b,c]);
+    assert.deepEqual(await list("history=answered"),[a]);
+    assert.equal((await json(`questions?${scope}&history=never`)).status,400);
+    const en=await invoke(`questions?${scope}&history=never`,"GET",undefined,true,null);assert.equal((await en.json() as {error:string}).error,"Invalid attempt history filter.");
+    assert.deepEqual((await json(`questions?random=1&count=1&${scope}&history=unanswered`)).body,{total:2});
+    const session=await json(`questions?random=1&session=1&quantity=1&${scope}&history=answered`);assert.deepEqual(session.body.ids,[a]);
+    assert.equal((await json(`questions?random=1&session=1&quantity=2&${scope}&history=answered`)).status,409);
+    const batch=await json(`questions?random=1&batch=1&pageSize=10&${scope}&history=answered`);assert.deepEqual((batch.body.questions as Array<{id:number}>).map((x)=>x.id),[a]);
+    const created=async(filters:Record<string,unknown>)=>{const q=await invoke("simulations","POST",{allocations:[{disciplineId:discipline,quantity:1}],filters:{sourceMode:"all",...filters},title:"QA histórico"});return {status:q.status,body:await q.json() as {simulationId?:number;error?:string}};};
+    const answeredOnly=await created({answeredOnly:true});assert.equal(answeredOnly.status,201,JSON.stringify(answeredOnly.body));
+    const picked=await (await invoke(`simulations/${answeredOnly.body.simulationId}`)).json() as {simulation:{questions:Array<{id:number}>}};
+    assert.deepEqual(picked.simulation.questions.map((x)=>x.id),[a]);
+    const neverAnswered=await created({neverAnswered:true});assert.equal(neverAnswered.status,201);
+    const fresh=await (await invoke(`simulations/${neverAnswered.body.simulationId}`)).json() as {simulation:{questions:Array<{id:number}>}};
+    assert.ok([b,c].includes(fresh.simulation.questions[0].id));
+    const both=await created({neverAnswered:true,answeredOnly:true});assert.equal(both.status,400);assert.equal(both.body.error,"Escolha apenas um filtro de histórico.");
+  });
+
   await t.test("Busca de questões: ignora acentos e maiúsculas, procura no texto-base e por #ID, e vale para contagem, sessão e lote",async()=>{
     const created=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Busca de Questões"});const discipline=(await created.json() as {entity:{id:number}}).entity.id;
     const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];

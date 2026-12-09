@@ -47,6 +47,19 @@ test("Resolver: comentário, oficiais, revisão e quantidade seguem para a fila 
   assert.equal(session.get("quantity"),"1");assert.equal(session.get("random"),"1");assert.equal(session.get("comment"),"with");assert.equal(session.get("sourceType"),"Oficial");
 });
 
+test("Resolver: histórico de tentativas segue para contagem e sessão e volta a Todas sem parâmetro",async()=>{
+  const h=await mountSolver();el<HTMLDetailsElement>(".solver-optional").open=true;
+  assert.equal(query(h.counts().at(-1)!.url).get("history"),null);
+  await selectValue("Histórico","Não respondidas");assert.equal(query(h.counts().at(-1)!.url).get("history"),"unanswered");
+  await selectValue("Histórico","Já respondidas");assert.equal(query(h.counts().at(-1)!.url).get("history"),"answered");
+  await clickText("Iniciar questões");assert.equal(query(h.requests.find(r=>r.url.includes("session=1"))!.url).get("history"),"answered");
+});
+test("Resolver: Todas no histórico não envia parâmetro",async()=>{
+  const h=await mountSolver();el<HTMLDetailsElement>(".solver-optional").open=true;
+  await selectValue("Histórico","Não respondidas");await selectValue("Histórico","Todas");
+  assert.equal(query(h.counts().at(-1)!.url).get("history"),null);
+});
+
 test("Resolver: alternativa selecionada não antecipa gabarito, comentário ou POST",async()=>{
   const h=await mountSolver();await clickText("Iniciar questões");await answerOption("A");
   assert.equal(d.querySelectorAll('[data-answer-state="selected"]').length,1);assert.equal(d.querySelectorAll('[data-answer-state="correct"], [data-answer-state="incorrect"], .solver-correction').length,0);

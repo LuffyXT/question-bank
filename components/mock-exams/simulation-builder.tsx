@@ -10,6 +10,7 @@ import { getMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/shell/page-heading";
 import { CatalogMultiFilter } from "@/components/shared/catalog-multi-filter";
 import { enumLabel } from "@/lib/i18n/labels";
+import { ATTEMPT_HISTORIES, type AttemptHistory } from "@/lib/attempt-history";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,12 +31,18 @@ const defaultFilters = {
   difficultyIds: [] as number[],
   years: [] as number[],
   neverAnswered: false,
+  answeredOnly: false,
   previouslyWrong: false,
   markedReview: false,
   withComment: false,
   classifiedOnly: false,
   excludeAnnulled: true,
 };
+
+/** The two payload flags behind the single attempt history selector. */
+function historyOf(filters: { neverAnswered: boolean; answeredOnly: boolean }): AttemptHistory {
+  return filters.neverAnswered ? "unanswered" : filters.answeredOnly ? "answered" : "all";
+}
 
 export function SimulationBuilder() {
   const { t, formatPercent } = useI18n();
@@ -162,8 +169,9 @@ export function SimulationBuilder() {
             <CatalogMultiFilter label={C.difficulties} items={catalog?.difficulties||[]} selected={filters.difficultyIds} onChange={(ids)=>setFilters((current)=>({...current,difficultyIds:ids}))}/>
             <CatalogMultiFilter label={C.years} items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={filters.years} onChange={(ids)=>setFilters((current)=>({...current,years:ids}))} empty={t.filters.noYears}/>
           </div>
+          <div className="sm:max-w-xs"><Label className="mb-2">{t.attemptHistory.label}</Label><Select value={historyOf(filters)} onValueChange={(value) => setFilters((current) => ({ ...current, neverAnswered: value === "unanswered", answeredOnly: value === "answered" }))}><SelectTrigger className="w-full" aria-label={t.attemptHistory.label}><SelectValue /></SelectTrigger><SelectContent>{ATTEMPT_HISTORIES.map((value) => <SelectItem key={value} value={value}>{t.attemptHistory[value]}</SelectItem>)}</SelectContent></Select></div>
           <div className="grid gap-2 sm:grid-cols-2">{[
-            ["neverAnswered", B.neverAnswered], ["previouslyWrong", B.previouslyWrong], ["markedReview", B.markedReview], ["withComment", B.withComment], ["classifiedOnly", B.classifiedOnly], ["excludeAnnulled", B.excludeAnnulled],
+            ["previouslyWrong", B.previouslyWrong], ["markedReview", B.markedReview], ["withComment", B.withComment], ["classifiedOnly", B.classifiedOnly], ["excludeAnnulled", B.excludeAnnulled],
           ].map(([key, label]) => <label key={key} className="flex items-center gap-3 py-2 text-sm"><Checkbox checked={Boolean(filters[key as keyof typeof filters])} onCheckedChange={(checked) => setFilters((current) => ({ ...current, [key]: checked === true }))} /><span>{label}</span></label>)}</div>
 
         </div></details>
