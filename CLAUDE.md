@@ -149,7 +149,7 @@ The gate (`gateRequest` in `site/auth.ts`) answers a legacy GET/HEAD with a 308 
 - creating or deleting Cloudflare resources (`wrangler d1 create/delete`, `r2 bucket create/delete`, deleting Workers);
 - migrations or SQL against a remote D1: `wrangler d1 execute` / `d1 migrations apply` / `d1 export` without `--local`, or any `--remote`;
 - seeds, data imports or bulk writes or deletes against a live API;
-- resets or cleanups of D1 or R2, including `scripts/production-reset*.sql`;
+- resets or cleanups of D1 or R2 (there is no reset script in the repo: the old one targeted the deleted database and would have wiped every user discipline in v2; write and review a new one before any reset);
 - any script or ad-hoc request that calls the deployed API Worker or Site (remote QA, smoke or verification runs);
 - changing secrets or vars (`wrangler secret put/delete`).
 
