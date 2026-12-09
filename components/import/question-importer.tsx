@@ -3,6 +3,7 @@
 import "./question-importer.css";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, isOneOf } from "@/lib/canonical-values";
 import {
   AlertTriangle,
   Check,
@@ -736,7 +737,7 @@ function CandidateEditor({
   const [linkAll, setLinkAll] = useState(true);
   const [saving, setSaving] = useState(false);
   const [collapsed, setCollapsed] = useState(["Revisada", "Importada", "Descartada", "Removida"].includes(candidate.reviewState));
-  const inactive = locked || ["Importada", "Descartada", "Removida"].includes(candidate.reviewState);
+  const inactive = locked || isOneOf(CLOSED_CANDIDATE_STATES, candidate.reviewState);
   const selectedBaseText = baseTexts.find((baseText) => baseText.id === draft.baseTextCandidateId);
   const entityEdits = (["disciplineId", "topicId", "topicName", "subtopicId", "subtopic", "board", "organization", "contest", "role", "difficulty"] as const).some((key)=>draft[key] !== candidate[key]);
 
@@ -1000,7 +1001,7 @@ function CandidateEditor({
             >
               <SelectTrigger aria-label={I.classificationConfidence}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
-                {['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}
+                {CLASSIFICATION_CONFIDENCES.map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ANSWER_CONFIDENCES } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { classifyAttempt } from "@/lib/attempt-result";
 import { getSimulationDetail } from "@/lib/server/simulations";
@@ -74,7 +75,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       if (selectedOption && !item.options?.some((option) => option.label === selectedOption)) {
         return NextResponse.json({ error: "Alternativa inválida." }, { status: 400 });
       }
-      const allowedConfidence = new Set(["Seguro", "Dúvida", "Chute"]);
+      const allowedConfidence = new Set<string>(ANSWER_CONFIDENCES);
       const confidence = selectedOption && allowedConfidence.has(String(body.confidence))
         ? String(body.confidence)
         : "Branco";

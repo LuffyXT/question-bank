@@ -3,6 +3,7 @@
 import "./statistics.css";
 
 import { useEffect, useState } from "react";
+import { SOURCE_TYPES } from "@/lib/canonical-values";
 import { ShieldCheck, Target } from "lucide-react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { PageHeading } from "@/components/shell/page-heading";
@@ -18,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { StatisticsData, TopicPerformance } from "@/lib/types";
 
-const sourceTypes = ["Todas", "Oficial", "Material externo", "Manual", "Gerada por IA"];
+const sourceTypes = ["Todas", ...SOURCE_TYPES];
 
 export function StatisticsDashboard() {
   const { t, formatPercent } = useI18n();

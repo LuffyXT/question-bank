@@ -1,4 +1,5 @@
 import { getD1 } from "@/db";
+import { CLOSED_CANDIDATE_STATES, isOneOf } from "@/lib/canonical-values";
 import type { MediaAsset, Question } from "@/lib/types";
 
 export type MediaOwner = "question" | "baseText" | "candidate" | "importBaseText";
@@ -24,7 +25,7 @@ export async function canUploadToOwner(owner:MediaOwner,id:number){
   if(!await assertOwner(owner,id))return false;
   if(owner==="candidate"){
     const row=await getD1().prepare("SELECT c.review_state AS state,i.is_finalized AS finalized FROM import_candidates c JOIN imports i ON i.id=c.import_id WHERE c.id=?").bind(id).first<{state:string;finalized:number}>();
-    return !!row && !row.finalized && !["Importada","Descartada","Removida"].includes(row.state);
+    return !!row && !row.finalized && !isOneOf(CLOSED_CANDIDATE_STATES, row.state);
   }
   if(owner==="importBaseText"){
     const row=await getD1().prepare("SELECT b.confirmed_base_text_id AS confirmed,i.is_finalized AS finalized FROM import_base_texts b JOIN imports i ON i.id=b.import_id WHERE b.id=?").bind(id).first<{confirmed:number|null;finalized:number}>();

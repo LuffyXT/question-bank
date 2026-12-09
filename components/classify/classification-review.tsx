@@ -3,6 +3,7 @@
 import "./classification-review.css";
 
 import { FormEvent, useEffect, useState } from "react";
+import { CLASSIFICATION_CONFIDENCES } from "@/lib/canonical-values";
 import { AlertTriangle, Check, Loader2, Plus, RefreshCw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { getMeta, invalidateMeta } from "@/lib/client-meta";
@@ -141,7 +142,7 @@ export function ClassificationReview() {
                 </Field>
                 <Field label={K.topic} htmlFor="classification-batch-topic"><Input id="classification-batch-topic" value={topicName} onChange={(event) => setTopicName(event.target.value)} /></Field>
                 <Field label={K.subtopic} htmlFor="classification-batch-subtopic"><Input id="classification-batch-subtopic" value={subtopic} onChange={(event) => setSubtopic(event.target.value)} /></Field>
-                <Field label={K.confidence} htmlFor="classification-batch-confidence"><Select value={confidence} onValueChange={setConfidence}><SelectTrigger id="classification-batch-confidence"><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}</SelectContent></Select></Field>
+                <Field label={K.confidence} htmlFor="classification-batch-confidence"><Select value={confidence} onValueChange={setConfidence}><SelectTrigger id="classification-batch-confidence"><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{CLASSIFICATION_CONFIDENCES.map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}</SelectContent></Select></Field>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={working || !selected.length} onClick={() => patch({ action: "confirm", ids: selected }, K.confirmed)}><Check /> {K.confirm(selected.length)}</Button>
@@ -199,7 +200,7 @@ function QuestionClassification({ question, disciplines, selected, disabled, onS
           <Field label={K.subject} htmlFor={`classification-${question.id}-discipline`}><Select value={disciplineId} onValueChange={setDisciplineId}><SelectTrigger id={`classification-${question.id}-discipline`}><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{disciplines.map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent></Select></Field>
           <Field label={K.topic} htmlFor={`classification-${question.id}-topic`}><Input id={`classification-${question.id}-topic`} value={topicName} onChange={(event) => setTopicName(event.target.value)} /></Field>
           <Field label={K.subtopic} htmlFor={`classification-${question.id}-subtopic`}><Input id={`classification-${question.id}-subtopic`} value={subtopic} onChange={(event) => setSubtopic(event.target.value)} /></Field>
-          <Field label={K.confidence} htmlFor={`classification-${question.id}-confidence`}><Select value={confidence} onValueChange={setConfidence}><SelectTrigger id={`classification-${question.id}-confidence`}><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}</SelectContent></Select></Field>
+          <Field label={K.confidence} htmlFor={`classification-${question.id}-confidence`}><Select value={confidence} onValueChange={setConfidence}><SelectTrigger id={`classification-${question.id}-confidence`}><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{CLASSIFICATION_CONFIDENCES.map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}</SelectContent></Select></Field>
         </div>
         <div className="flex justify-end"><Button size="sm" variant="outline" disabled={disabled} onClick={() => onSave({ disciplineId: Number(disciplineId), topicName, subtopic, classificationConfidence: confidence })}><Save /> {K.save}</Button></div>
       </section>

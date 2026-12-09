@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { TIMER_MODES } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { listSimulations } from "@/lib/server/simulations";
 import { balancedCounts,selectedIds } from "@/lib/study-selection";
@@ -204,7 +205,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const timerModes = new Set(["Sem cronômetro", "Crescente", "Tempo limite"]);
+    const timerModes = new Set<string>(TIMER_MODES);
     const timerMode = timerModes.has(String(body.timerMode))
       ? String(body.timerMode)
       : "Sem cronômetro";

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CLOSED_CANDIDATE_STATES, isOneOf } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { ensureDefaultDisciplines } from "@/db/defaults";
 import { parseStandaloneAnswerKey } from "@/lib/import-parser";
@@ -29,7 +30,7 @@ async function confirmCandidate(candidateId: number) {
     .bind(candidateId)
     .first<Record<string, unknown>>();
   if (!candidate) throw new ImportReviewError("Candidato não encontrado.");
-  if (["Importada", "Descartada", "Removida"].includes(String(candidate.review_state))) {
+  if (isOneOf(CLOSED_CANDIDATE_STATES, String(candidate.review_state))) {
     return { id: candidateId, state: String(candidate.review_state) };
   }
   if (candidate.review_state !== "Revisada") throw new ImportReviewError("Salve a revisão da questão antes de confirmá-la.");

@@ -1,4 +1,5 @@
 import { getD1 } from "@/db";
+import { CLASSIFICATION_CONFIDENCES, isOneOf } from "@/lib/canonical-values";
 import { normalizeEntityName } from "@/lib/entities";
 import { classifyQuestionText } from "@/lib/import-parser";
 
@@ -91,7 +92,7 @@ export async function planClassification(body: Record<string, unknown>) {
     if (issues.length) throw new ClassificationValidationError("A seleção contém classificações não resolvidas. Regularize os vínculos no editor da questão antes de confirmar.", 400, issues);
   } else if (!automatic) {
     const disciplineId = Number(body.disciplineId || 0), confidence = clean(body.classificationConfidence) || "Alta";
-    if (!disciplineId || !["Alta", "Média", "Baixa"].includes(confidence)) throw new ClassificationValidationError("Informe disciplina e confiança válidas.");
+    if (!disciplineId || !isOneOf(CLASSIFICATION_CONFIDENCES, confidence)) throw new ClassificationValidationError("Informe disciplina e confiança válidas.");
     const discipline = catalog.disciplines.find((d) => d.id === disciplineId);
     if (!discipline) throw new ClassificationValidationError("Disciplina não encontrada.", 404);
     const fail = (message: string): never => { throw new ClassificationValidationError(message, 400, ids.map((id) => ({ id, reason: message }))); };

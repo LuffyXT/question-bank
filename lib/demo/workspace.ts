@@ -8,6 +8,7 @@
 // No "@/" alias: Node loads this module directly in the tests.
 
 import { normalizeEntityName } from "../entities.ts";
+import { WEAK_RESULTS } from "../canonical-values.ts";
 import { normalizeSearchText, searchTerms } from "../settings-search.ts";
 import { balancedCounts, selectedIds } from "../study-selection.ts";
 import { calculateReviewPriority, daysSince, masteryWeight, reviewStatus } from "../study-metrics.ts";
@@ -32,7 +33,7 @@ export function demoView(state: DemoState, nowMs: number): DemoView {
   return { nowMs, questions: state.questions.map((row) => toQuestion(state, row)), attempts: state.attempts, manualReviewIds: new Set(state.reviewMarks) };
 }
 
-const BAD_RESULTS = ["ERRO", "ACERTO COM DÚVIDA", "ACERTO POR CHUTE"];
+const BAD_RESULTS: readonly string[] = WEAK_RESULTS;
 const CATALOG_KINDS = ["board", "organization", "contest", "role", "difficulty"] as const;
 
 /** Study day in UTC−3, as the SQL date(answered_at, '-3 hours'). */

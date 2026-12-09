@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { QUESTION_STATUSES, isOneOf } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { permanentlyDeleteQuestions } from "@/lib/server/deletion";
 import { answerKeyRegradeForChanges, effectiveAnswerKey } from "@/lib/server/answer-regrade";
@@ -35,7 +36,7 @@ export async function PATCH(request:NextRequest){
     }
     const found=await db.prepare(`SELECT COUNT(*) AS count FROM questions WHERE id IN (${placeholders})`).bind(...idBindings).first<{count:number}>();
     if(Number(found?.count)!==ids.length) return NextResponse.json({error:"Uma questão selecionada não está mais disponível. Atualize a seleção; nada foi alterado."},{status:409});
-    if(action==="status" && !["Ativa","Anulada","Desatualizada","Sem gabarito","Em revisão"].includes(String(body.value))) return NextResponse.json({error:"Status inválido."},{status:400});
+    if(action==="status" && !isOneOf(QUESTION_STATUSES, String(body.value))) return NextResponse.json({error:"Status inválido."},{status:400});
     if(action==="mark-review"||action==="unmark-review"){
       if(action==="mark-review") await db.batch(ids.map((id)=>db.prepare("INSERT OR IGNORE INTO question_review_marks (question_id,updated_at) VALUES (?,CURRENT_TIMESTAMP)").bind(id)));
       else await db.prepare(`DELETE FROM question_review_marks WHERE question_id IN (${placeholders})`).bind(...idBindings).run();

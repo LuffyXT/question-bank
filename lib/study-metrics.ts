@@ -1,3 +1,5 @@
+import { WEAK_RESULTS, isOneOf } from "./canonical-values.ts";
+
 export const MASTERY_WEIGHTS = {
   safeCorrect: 1,
   doubtCorrect: 0.6,
@@ -124,7 +126,7 @@ export function calculateReviewPriority(input: PriorityInput) {
   score += cap(input.doubts) * config.doubtWeight;
   score += cap(input.guesses) * config.guessWeight;
   score += input.manualMarked ? config.manualMarkWeight : 0;
-  score += ["ERRO", "ACERTO COM DÚVIDA", "ACERTO POR CHUTE"].includes(input.lastResult || "")
+  score += isOneOf(WEAK_RESULTS, input.lastResult || "")
     ? config.recentBadWeight
     : 0;
   score += Math.min(

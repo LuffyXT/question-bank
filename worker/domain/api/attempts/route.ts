@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ATTEMPT_CONFIDENCES, SESSION_TYPES } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { getQuestionById } from "@/lib/server/questions";
 import { classifyAttempt } from "@/lib/attempt-result";
 
 export const dynamic = "force-dynamic";
 
-const allowedConfidence = new Set(["Seguro", "Dúvida", "Chute", "Branco"]);
-const allowedSessionTypes = new Set(["Estudo", "Caderno", "Revisão recomendada"]);
+const allowedConfidence = new Set<string>(ATTEMPT_CONFIDENCES);
+const allowedSessionTypes = new Set<string>(SESSION_TYPES);
 
 export async function GET(request: NextRequest) {
   try {

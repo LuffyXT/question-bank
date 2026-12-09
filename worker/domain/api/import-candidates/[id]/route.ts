@@ -1,4 +1,5 @@
 import { questionMetadataError, questionOptionsError } from "@/lib/question-validation";
+import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, DUPLICATE_DECISIONS, QUESTION_STATUSES, SOURCE_TYPES, isOneOf } from "@/lib/canonical-values";
 import { NextRequest, NextResponse } from "next/server";
 import { getD1 } from "@/db";
 import { refreshImportStatus } from "@/lib/server/imports";
@@ -8,8 +9,8 @@ import type { NormalizedOption } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ id: string }> };
-const commentOrigins = new Set(["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
-const commentStatuses = new Set(["Revisado", "Não revisado"]);
+const commentOrigins = new Set<string>(COMMENT_ORIGINS);
+const commentStatuses = new Set<string>(COMMENT_REVIEW_STATUSES);
 
 function clean(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -33,7 +34,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
     if (current.import_status === "Cancelada") {
       return NextResponse.json({ error: "Esta importação foi cancelada." }, { status: 409 });
     }
-    if (["Importada", "Removida", "Descartada"].includes(String(current.review_state))) {
+    if (isOneOf(CLOSED_CANDIDATE_STATES, String(current.review_state))) {
       return NextResponse.json({ error: "Esta candidata já foi importada, removida ou descartada e não pode ser revisada." }, { status: 409 });
     }
 
@@ -87,11 +88,11 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
       if (!validBase) return NextResponse.json({ error: "Texto-base inválido." }, { status: 400 });
     }
     const duplicateDecision = clean(body.duplicateDecision);
-    if (duplicateDecision && !["manter", "descartar", "substituir"].includes(duplicateDecision)) {
+    if (duplicateDecision && !isOneOf(DUPLICATE_DECISIONS, duplicateDecision)) {
       return NextResponse.json({ error: "Decisão de duplicata inválida." }, { status: 400 });
     }
     const sourceType = clean(body.sourceType) || "Material externo";
-    if (!["Oficial", "Material externo", "Manual", "Gerada por IA"].includes(sourceType)) {
+    if (!isOneOf(SOURCE_TYPES, sourceType)) {
       return NextResponse.json({ error: "Origem da questão inválida." }, { status: 400 });
     }
     const commentOrigin = clean(body.commentOrigin) || "Não informada";
@@ -107,7 +108,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
       return NextResponse.json({ error: "Escolha uma disciplina antes de concluir a revisão." }, { status: 400 });
     }
     const classificationConfidence = clean(body.classificationConfidence) || "Baixa";
-    if (!["Alta", "Média", "Baixa"].includes(classificationConfidence)) {
+    if (!isOneOf(CLASSIFICATION_CONFIDENCES, classificationConfidence)) {
       return NextResponse.json({ error: "Confiança da classificação inválida." }, { status: 400 });
     }
     let duplicateIds: number[] = [];
@@ -140,7 +141,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
     if (!disciplineId) warnings.push("Escolha uma disciplina antes de concluir a revisão.");
     const finalStatus = answerKey === "ANULADA" ? "Anulada" : clean(body.status) || String(current.status || "Ativa");
 
-    if (!["Ativa","Anulada","Desatualizada","Sem gabarito","Em revisão"].includes(finalStatus)) {
+    if (!isOneOf(QUESTION_STATUSES, finalStatus)) {
       return NextResponse.json({error:"Escolha um status válido para a questão."},{status:400});
     }
     const updateCandidate = db

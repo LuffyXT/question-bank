@@ -5,6 +5,7 @@
 // No "@/" alias: Node loads this module directly in the tests.
 
 import { cleanEntityName, isCatalogKind, normalizeEntityName, slugifyEntity } from "../entities.ts";
+import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, DUPLICATE_DECISIONS, QUESTION_STATUSES, SOURCE_TYPES, isOneOf } from "../canonical-values.ts";
 import { IMPORT_BATCH_SIZE } from "../import-batch.ts";
 import { ImportFormatError, normalizeComparableText, parseImportText, parseStandaloneAnswerKey } from "../import-parser.ts";
 import { questionMetadataError, questionOptionsError } from "../question-validation.ts";
@@ -14,8 +15,8 @@ import { entity, nextId, ownerMedia, type DemoCandidateRow, type DemoEntity, typ
 import { clean, done, fail, hierarchyError, now, removeMedia, type RouteInput, type WorkspaceContext, type WorkspaceResult } from "./workspace-core.ts";
 
 type Route = (ctx: WorkspaceContext, input: RouteInput) => Promise<WorkspaceResult> | WorkspaceResult;
-const commentOrigins = new Set(["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
-const commentStatuses = new Set(["Revisado", "Não revisado"]);
+const commentOrigins = new Set<string>(COMMENT_ORIGINS);
+const commentStatuses = new Set<string>(COMMENT_REVIEW_STATUSES);
 const MISSING_WARNING = "Há entidades explícitas ainda não cadastradas. Use Criar e vincular.";
 const catalogKey = { board: "boardId", organization: "organizationId", contest: "contestId", role: "roleId", difficulty: "difficultyId" } as const;
 
@@ -245,7 +246,7 @@ async function reviewCandidate(ctx: WorkspaceContext, id: number, body: Record<s
   if (!current) return fail("Candidato não encontrado.", 404);
   const parent = state.imports.find((entry) => entry.id === current.importId);
   if (parent?.status === "Cancelada") return fail("Esta importação foi cancelada.", 409);
-  if (["Importada", "Removida", "Descartada"].includes(current.reviewState)) return fail("Esta candidata já foi importada, removida ou descartada e não pode ser revisada.", 409);
+  if (isOneOf(CLOSED_CANDIDATE_STATES, current.reviewState)) return fail("Esta candidata já foi importada, removida ou descartada e não pode ser revisada.", 409);
   if (body.action === "remove") {
     current.reviewState = "Removida";
     if (refresh) refreshImportStatus(state, current.importId, now(ctx));
@@ -266,9 +267,9 @@ async function reviewCandidate(ctx: WorkspaceContext, id: number, body: Record<s
   const baseTextCandidateId = Number(body.baseTextCandidateId || 0) || null;
   if (baseTextCandidateId && !state.importBaseTexts.some((base) => base.id === baseTextCandidateId && base.importId === current.importId)) return fail("Texto-base inválido.");
   const duplicateDecision = clean(body.duplicateDecision);
-  if (duplicateDecision && !["manter", "descartar", "substituir"].includes(duplicateDecision)) return fail("Decisão de duplicata inválida.");
+  if (duplicateDecision && !isOneOf(DUPLICATE_DECISIONS, duplicateDecision)) return fail("Decisão de duplicata inválida.");
   const sourceType = clean(body.sourceType) || "Material externo";
-  if (!["Oficial", "Material externo", "Manual", "Gerada por IA"].includes(sourceType)) return fail("Origem da questão inválida.");
+  if (!isOneOf(SOURCE_TYPES, sourceType)) return fail("Origem da questão inválida.");
   const commentOrigin = clean(body.commentOrigin) || "Não informada";
   if (!commentOrigins.has(commentOrigin)) return fail("Origem do comentário inválida.");
   const commentReviewStatus = clean(body.commentReviewStatus) || "Não revisado";
@@ -276,7 +277,7 @@ async function reviewCandidate(ctx: WorkspaceContext, id: number, body: Record<s
   const disciplineId = Number(body.disciplineId || 0);
   if (!disciplineId && body.action !== "review") return fail("Escolha uma disciplina antes de concluir a revisão.");
   const classificationConfidence = clean(body.classificationConfidence) || "Baixa";
-  if (!["Alta", "Média", "Baixa"].includes(classificationConfidence)) return fail("Confiança da classificação inválida.");
+  if (!isOneOf(CLASSIFICATION_CONFIDENCES, classificationConfidence)) return fail("Confiança da classificação inválida.");
   const warnings: string[] = [];
   let confidence = 100;
   if (!answerKey) { warnings.push("Gabarito não identificado."); confidence -= 15; }
@@ -288,7 +289,7 @@ async function reviewCandidate(ctx: WorkspaceContext, id: number, body: Record<s
   if (resolved.missing.length) warnings.push(MISSING_WARNING);
   if (!disciplineId) warnings.push("Escolha uma disciplina antes de concluir a revisão.");
   const finalStatus = answerKey === "ANULADA" ? "Anulada" : clean(body.status) || current.status || "Ativa";
-  if (!["Ativa", "Anulada", "Desatualizada", "Sem gabarito", "Em revisão"].includes(finalStatus)) return fail("Escolha um status válido para a questão.");
+  if (!isOneOf(QUESTION_STATUSES, finalStatus)) return fail("Escolha um status válido para a questão.");
   const value = resolved.values;
   Object.assign(current, {
     baseTextCandidateId, detectedNumber: clean(body.detectedNumber), statement, answerKey, comment: clean(body.comment), commentOrigin, commentReviewStatus,
@@ -375,7 +376,7 @@ class ReviewError extends Error {}
 
 function confirmCandidate(ctx: WorkspaceContext, candidate: DemoCandidateRow, originalName: string) {
   const { state } = ctx;
-  if (["Importada", "Descartada", "Removida"].includes(candidate.reviewState)) return { id: candidate.id, state: candidate.reviewState };
+  if (isOneOf(CLOSED_CANDIDATE_STATES, candidate.reviewState)) return { id: candidate.id, state: candidate.reviewState };
   if (candidate.reviewState !== "Revisada") throw new ReviewError("Salve a revisão da questão antes de confirmá-la.");
   if (parseQuestionYear(candidate.year) === undefined) throw new ReviewError("Ano inválido; informe quatro dígitos (AAAA).");
   if (candidate.missingEntities.length) throw new ReviewError("Resolva as entidades pendentes antes de confirmar.");

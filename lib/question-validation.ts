@@ -1,9 +1,11 @@
+import { COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, QUESTION_STATUSES, SOURCE_TYPES } from "./canonical-values.ts";
+
 export function questionMetadataError(body: Record<string, unknown>) {
   for (const [field, values, label] of [
-    ["sourceType", ["Oficial", "Material externo", "Manual", "Gerada por IA"], "Origem da questão"],
-    ["status", ["Ativa", "Anulada", "Desatualizada", "Sem gabarito", "Em revisão"], "Status da questão"],
-    ["commentOrigin", ["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"], "Origem do comentário"],
-    ["commentReviewStatus", ["Revisado", "Não revisado"], "Status do comentário"],
+    ["sourceType", SOURCE_TYPES, "Origem da questão"],
+    ["status", QUESTION_STATUSES, "Status da questão"],
+    ["commentOrigin", COMMENT_ORIGINS, "Origem do comentário"],
+    ["commentReviewStatus", COMMENT_REVIEW_STATUSES, "Status do comentário"],
   ] as const) {
     const value = body[field];
     if (value != null && value !== "" && (typeof value !== "string" || !values.some((allowed)=>allowed === value.trim()))) return `${label} inválido(a).`;

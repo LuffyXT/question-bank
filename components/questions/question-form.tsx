@@ -4,6 +4,7 @@
 import "./question-form.css";
 
 import { removeQuestionOption } from "@/lib/question-options";
+import { CLASSIFICATION_CONFIDENCES } from "@/lib/canonical-values";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Plus, Save, Trash2, Unlink } from "lucide-react";
 import { toast } from "sonner";
@@ -384,7 +385,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                 <Select value={form.classificationConfidence} onValueChange={(value) => update("classificationConfidence", value)}>
                   <SelectTrigger id="classification-confidence" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent data-question-form-select="">
-                    {['Alta', 'Média', 'Baixa'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}
+                    {CLASSIFICATION_CONFIDENCES.map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

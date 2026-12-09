@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ANSWER_CONFIDENCES } from "@/lib/canonical-values";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -601,7 +602,7 @@ function ContinuousStudyCard({question,index,sessionType,onAnswered,onDelete}:{q
           </label>;
         })}
       </RadioGroup>
-      {result?<Correction result={result}/>:<div className="border-t pt-5"><Label className="mb-3 block">{S.howSure}</Label><RadioGroup aria-label={S.confidence} value={confidence} onValueChange={setConfidence} className="solver-confidence confidence-options">{["Seguro","Dúvida","Chute"].map((value)=><label key={value} className={`flex gap-3 rounded-xl border p-3 ${confidence===value?"border-primary bg-secondary":"bg-card"}`}><RadioGroupItem value={value}/><span>{enumLabel(t, "confidence", value)}</span></label>)}</RadioGroup></div>}
+      {result?<Correction result={result}/>:<div className="border-t pt-5"><Label className="mb-3 block">{S.howSure}</Label><RadioGroup aria-label={S.confidence} value={confidence} onValueChange={setConfidence} className="solver-confidence confidence-options">{ANSWER_CONFIDENCES.map((value)=><label key={value} className={`flex gap-3 rounded-xl border p-3 ${confidence===value?"border-primary bg-secondary":"bg-card"}`}><RadioGroupItem value={value}/><span>{enumLabel(t, "confidence", value)}</span></label>)}</RadioGroup></div>}
     </CardContent>
     {!result?<CardFooter className="solver-question-actions"><Button variant="ghost" disabled={saving} onClick={()=>answer(true)}>{S.leaveBlank}</Button><Button disabled={saving||!selectedOption} onClick={()=>answer(false)}>{S.confirm}</Button></CardFooter>:null}
   </Card>;

@@ -1,4 +1,5 @@
 import { questionMetadataError, questionOptionsError } from "@/lib/question-validation";
+import { CLASSIFICATION_CONFIDENCES, CLASSIFICATION_METHODS, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES } from "@/lib/canonical-values";
 import { NextRequest, NextResponse } from "next/server";
 import { attachQuestionImages } from "@/lib/server/media";
 import { ensureDefaultDisciplines } from "@/db/defaults";
@@ -19,10 +20,10 @@ const QUESTION_FROM = "FROM questions q JOIN disciplines d ON d.id=q.discipline_
 
 export const dynamic = "force-dynamic";
 
-const commentOrigins = new Set(["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
-const commentStatuses = new Set(["Revisado", "Não revisado"]);
-const classificationMethods = new Set(["Automática", "Confirmada manualmente", "Manual"]);
-const classificationConfidences = new Set(["Alta", "Média", "Baixa"]);
+const commentOrigins = new Set<string>(COMMENT_ORIGINS);
+const commentStatuses = new Set<string>(COMMENT_REVIEW_STATUSES);
+const classificationMethods = new Set<string>(CLASSIFICATION_METHODS);
+const classificationConfidences = new Set<string>(CLASSIFICATION_CONFIDENCES);
 
 function clean(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null;

@@ -1,4 +1,5 @@
 import { questionMetadataError, questionOptionsError } from "@/lib/question-validation";
+import { CLASSIFICATION_CONFIDENCES, CLASSIFICATION_METHODS, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES } from "@/lib/canonical-values";
 import { NextRequest, NextResponse } from "next/server";
 import { parseQuestionYear } from "@/lib/year";
 import { getD1 } from "@/db";
@@ -12,10 +13,10 @@ import { answerKeyRegradeStatements, effectiveAnswerKey } from "@/lib/server/ans
 
 export const dynamic = "force-dynamic";
 
-const commentOrigins = new Set(["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
-const commentStatuses = new Set(["Revisado", "Não revisado"]);
-const classificationMethods = new Set(["Automática", "Confirmada manualmente", "Manual"]);
-const classificationConfidences = new Set(["Alta", "Média", "Baixa"]);
+const commentOrigins = new Set<string>(COMMENT_ORIGINS);
+const commentStatuses = new Set<string>(COMMENT_REVIEW_STATUSES);
+const classificationMethods = new Set<string>(CLASSIFICATION_METHODS);
+const classificationConfidences = new Set<string>(CLASSIFICATION_CONFIDENCES);
 
 type RouteContext = { params: Promise<{ id: string }> };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SOURCE_TYPES } from "@/lib/canonical-values";
 import {
   ArrowRight,
   BookOpenCheck,
@@ -216,7 +217,7 @@ export function ErrorNotebook() {
           <TextFilter label={N.subtopic} value={filters.subtopic} onChange={(value) => updateFilter("subtopic", value)} />
           <TextFilter label={N.board} value={filters.board} onChange={(value) => updateFilter("board", value)} />
           <TextFilter label={N.contest} value={filters.contest} onChange={(value) => updateFilter("contest", value)} />
-          <FilterSelect label={N.source} value={filters.sourceType} onChange={(value) => updateFilter("sourceType", value)} options={["all", "Oficial", "Material externo", "Manual", "Gerada por IA"].map((value) => ({ value, label: value === "all" ? N.allFemale : enumLabel(t, "sourceType", value) }))} />
+          <FilterSelect label={N.source} value={filters.sourceType} onChange={(value) => updateFilter("sourceType", value)} options={["all", ...SOURCE_TYPES].map((value) => ({ value, label: value === "all" ? N.allFemale : enumLabel(t, "sourceType", value) }))} />
           <FilterSelect label={N.period} value={filters.period} onChange={(value) => updateFilter("period", value)} options={[{ value: "all", label: N.general }, { value: "today", label: N.today }, { value: "7d", label: N.days7 }, { value: "30d", label: N.days30 }]} />
           <FilterSelect label={N.reason} value={filters.reason} onChange={(value) => updateFilter("reason", value)} options={["all", "Erro", "Dúvida", "Chute", "Manual"].map((value) => ({ value, label: value === "all" ? N.allMale : N.reasons[value] ?? value }))} />
           <FilterSelect label={N.progress} value={filters.status} onChange={(value) => updateFilter("status", value)} options={["all", "Em revisão", "Melhorando", "Dominada"].map((value) => ({ value, label: value === "all" ? N.allFemale : enumLabel(t, "reviewStatus", value) }))} />

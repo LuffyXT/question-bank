@@ -4,6 +4,7 @@
 // No "@/" alias: Node loads this module directly in the tests.
 
 import { classifyAttempt } from "../attempt-result.ts";
+import { ANSWER_CONFIDENCES, ATTEMPT_CONFIDENCES, CLASSIFICATION_CONFIDENCES, CLASSIFICATION_METHODS, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, QUESTION_STATUSES, SESSION_TYPES, TIMER_MODES, isOneOf } from "../canonical-values.ts";
 import { cleanEntityName, normalizeEntityName, slugifyEntity, type EntityKind } from "../entities.ts";
 import { classifyQuestionText } from "../import-parser.ts";
 import { MAX_IMAGE_BYTES, validateImage } from "../media-validation.ts";
@@ -21,10 +22,10 @@ import { IMPORT_ROUTES, refreshImportStatus, removeImportStaging } from "./works
 
 type Route = (ctx: WorkspaceContext, input: RouteInput) => Promise<WorkspaceResult> | WorkspaceResult;
 
-const commentOrigins = new Set(["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
-const commentStatuses = new Set(["Revisado", "Não revisado"]);
-const classificationMethods = new Set(["Automática", "Confirmada manualmente", "Manual"]);
-const classificationConfidences = new Set(["Alta", "Média", "Baixa"]);
+const commentOrigins = new Set<string>(COMMENT_ORIGINS);
+const commentStatuses = new Set<string>(COMMENT_REVIEW_STATUSES);
+const classificationMethods = new Set<string>(CLASSIFICATION_METHODS);
+const classificationConfidences = new Set<string>(CLASSIFICATION_CONFIDENCES);
 const CATALOG_KINDS = ["board", "organization", "contest", "role", "difficulty"] as const;
 type CatalogKind = (typeof CATALOG_KINDS)[number];
 const ENTITY_KINDS: EntityKind[] = ["discipline", "topic", "subtopic", ...CATALOG_KINDS];
@@ -328,7 +329,7 @@ const questionsBulk: Route = async (ctx, { body }) => {
   }
   const rows = state.questions.filter((row) => ids.includes(row.id));
   if (rows.length !== ids.length) return fail("Uma questão selecionada não está mais disponível. Atualize a seleção; nada foi alterado.", 409);
-  if (action === "status" && !["Ativa", "Anulada", "Desatualizada", "Sem gabarito", "Em revisão"].includes(String(body.value))) return fail("Status inválido.");
+  if (action === "status" && !isOneOf(QUESTION_STATUSES, String(body.value))) return fail("Status inválido.");
   if (action === "mark-review") state.reviewMarks = [...new Set([...state.reviewMarks, ...ids])];
   else if (action === "unmark-review") state.reviewMarks = state.reviewMarks.filter((id) => !ids.includes(id));
   else if (action === "status") {
@@ -359,8 +360,8 @@ const questionsBulk: Route = async (ctx, { body }) => {
 
 // ----------------------------------------------------------------- answers
 
-const allowedSessionTypes = new Set(["Estudo", "Caderno", "Revisão recomendada"]);
-const allowedConfidence = new Set(["Seguro", "Dúvida", "Chute", "Branco"]);
+const allowedSessionTypes = new Set<string>(SESSION_TYPES);
+const allowedConfidence = new Set<string>(ATTEMPT_CONFIDENCES);
 
 const attemptCreate: Route = (ctx, { body }) => {
   const { state } = ctx;
@@ -516,7 +517,7 @@ const simulationCreate: Route = (ctx, { body }) => {
   const insufficient = availability.filter((item) => item.available < item.quantity);
   if (insufficient.length && body.allowPartial !== true) return fail("Não há questões suficientes para a configuração escolhida.", 409, { insufficient, availability });
   if (!selected.length) return fail("Nenhuma questão atende aos filtros informados.", 400, { availability });
-  const timerModes = new Set(["Sem cronômetro", "Crescente", "Tempo limite"]);
+  const timerModes = new Set<string>(TIMER_MODES);
   const timerMode = timerModes.has(String(body.timerMode)) ? String(body.timerMode) : "Sem cronômetro";
   const timeLimitSeconds = timerMode === "Tempo limite" ? Math.min(Math.max(Number(body.timeLimitSeconds) || 0, 60), 86_400) : null;
   const id = nextId(state, "simulation");
@@ -544,7 +545,7 @@ const simulationUpdate: Route = (ctx, { body, id }) => {
     const row = state.questions.find((entry) => entry.id === item.questionId);
     const selectedOption = typeof body.selectedOption === "string" && body.selectedOption.trim() ? body.selectedOption.trim().toUpperCase() : null;
     if (selectedOption && !row?.options.some((option) => option.label === selectedOption)) return fail("Alternativa inválida.");
-    const confidence = selectedOption && ["Seguro", "Dúvida", "Chute"].includes(String(body.confidence)) ? String(body.confidence) : "Branco";
+    const confidence = selectedOption && isOneOf(ANSWER_CONFIDENCES, String(body.confidence)) ? String(body.confidence) : "Branco";
     item.selectedOption = selectedOption; item.confidence = confidence; item.answeredAt = now(ctx);
     simulation.currentPosition = Math.min(Math.max(Number(body.position ?? item.position), 0), simulation.totalQuestions - 1);
     return done({ answer: { simulationQuestionId, selectedOption, confidence, answered: true } });
@@ -938,7 +939,7 @@ function canUpload(state: DemoState, owner: DemoState["media"][number]["owner"],
   if (owner === "candidate") {
     const candidate = state.candidates.find((entry) => entry.id === id)!;
     const parent = state.imports.find((entry) => entry.id === candidate.importId);
-    return !!parent && !parent.isFinalized && !["Importada", "Descartada", "Removida"].includes(candidate.reviewState);
+    return !!parent && !parent.isFinalized && !isOneOf(CLOSED_CANDIDATE_STATES, candidate.reviewState);
   }
   if (owner === "importBaseText") {
     const base = state.importBaseTexts.find((entry) => entry.id === id)!;
@@ -1047,7 +1048,7 @@ const classificationUpdate: Route = (ctx, { body }) => {
       if (issues.length) throw new ClassificationError("A seleção contém classificações não resolvidas. Regularize os vínculos no editor da questão antes de confirmar.", 400, issues);
     } else if (!automatic) {
       const disciplineId = Number(body.disciplineId || 0), confidence = clean(body.classificationConfidence) || "Alta";
-      if (!disciplineId || !["Alta", "Média", "Baixa"].includes(confidence)) throw new ClassificationError("Informe disciplina e confiança válidas.");
+      if (!disciplineId || !isOneOf(CLASSIFICATION_CONFIDENCES, confidence)) throw new ClassificationError("Informe disciplina e confiança válidas.");
       const discipline = entity(state, "discipline", disciplineId);
       if (!discipline) throw new ClassificationError("Disciplina não encontrada.", 404);
       const stop = (message: string): never => { throw new ClassificationError(message, 400, ids.map((id) => ({ id, reason: message }))); };
