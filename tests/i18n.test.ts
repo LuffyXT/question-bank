@@ -56,7 +56,7 @@ test("i18n: en e pt-BR têm exatamente as mesmas chaves, sem textos vazios", () 
 test("i18n: inglês é o idioma nativo quando não há preferência salva", async () => {
   assert.equal(DEFAULT_LOCALE, "en");
   // Fora de um provider (sem preferência), o hook entrega inglês.
-  const { useI18n } = native<typeof import("../components/i18n-provider.tsx")>("components/i18n-provider.tsx");
+  const { useI18n } = native<typeof import("../components/providers/i18n-provider.tsx")>("components/providers/i18n-provider.tsx");
   function Probe() { const { locale, t } = useI18n(); return h("p", { "data-locale": locale }, t.nav.practice); }
   assert.equal(renderToStaticMarkup(h(Probe)), '<p data-locale="en">Practice</p>');
 
@@ -65,13 +65,13 @@ test("i18n: inglês é o idioma nativo quando não há preferência salva", asyn
   const layoutLoader = createUiLoader({
     "./globals.css": {},
     "next/headers": { cookies: async () => ({ get: (name: string) => (name === "locale" && cookie ? { value: cookie } : undefined) }) },
-    "@/components/app-shell": { AppShell: ({ children }: { children: React.ReactNode }) => h("main", null, children) },
+    "@/components/shell/app-shell": { AppShell: ({ children }: { children: React.ReactNode }) => h("main", null, children) },
     "@/components/ui/sonner": { Toaster: () => null },
-    "@/components/theme-provider": { ThemeProvider: ({ children }: { children: React.ReactNode }) => children },
+    "@/components/providers/theme-provider": { ThemeProvider: ({ children }: { children: React.ReactNode }) => children },
     "@/lib/server/session-user": { isDemoSession: async () => false },
   }, { locale: "native" });
   const layout = layoutLoader<typeof import("../app/layout.tsx")>("app/layout.tsx");
-  const layoutI18n = layoutLoader<typeof import("../components/i18n-provider.tsx")>("components/i18n-provider.tsx");
+  const layoutI18n = layoutLoader<typeof import("../components/providers/i18n-provider.tsx")>("components/providers/i18n-provider.tsx");
   function LayoutProbe() { const { locale, t } = layoutI18n.useI18n(); return h("p", { "data-locale": locale }, t.nav.practice); }
   const render = async () => renderToStaticMarkup(await layout.default({ children: h(LayoutProbe) }));
   assert.match(await render(), /^<html lang="en"><head><\/head><body class="antialiased"><main><p data-locale="en">Practice<\/p>/);

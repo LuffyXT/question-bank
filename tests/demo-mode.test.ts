@@ -339,7 +339,7 @@ test("Demo: faixa no AppShell só aparece em sessão demo, com Reset demo e Exit
     "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
     "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
   }, { locale: "en" });
-  const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
+  const { AppShell } = load<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
   const demo = renderToStaticMarkup(h(AppShell, { demoMode: true, children: "Content" }));
   const banner = demo.match(/<div class="shell-demo-banner"[\s\S]*?<\/form><\/div><\/div>/)?.[0] ?? "";
   assert.match(banner, /role="status"/);

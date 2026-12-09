@@ -13,7 +13,7 @@ const previous=new Map<string,PropertyDescriptor|undefined>();for(const key of [
 const cleanup=settingsEnv.cleanup;settingsEnv.cleanup=()=>{for(const[k,v]of previous){if(v)Object.defineProperty(globalThis,k,v);else Reflect.deleteProperty(globalThis,k);}cleanup();};
 const notices:Array<{kind:string;text:string}>=[];
 const load=createUiLoader({'./settings.css':{},'next/navigation':{usePathname:()=>'/settings',useSearchParams:()=>new URLSearchParams()},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:Object.fromEntries(['success','error','info','warning'].map(kind=>[kind,(text:string)=>notices.push({kind,text})]))}});
-const {SettingsPanel}=load<typeof import('../../components/settings-panel')>('components/settings-panel.tsx'),{AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx'),{ThemeProvider}=load<typeof import('../../components/theme-provider')>('components/theme-provider.tsx'),{I18nProvider}=load<typeof import('../../components/i18n-provider')>('components/i18n-provider.tsx');
+const {SettingsPanel}=load<typeof import('../../components/settings/settings-panel')>('components/settings/settings-panel.tsx'),{AppShell}=load<typeof import('../../components/shell/app-shell')>('components/shell/app-shell.tsx'),{ThemeProvider}=load<typeof import('../../components/providers/theme-provider')>('components/providers/theme-provider.tsx'),{I18nProvider}=load<typeof import('../../components/providers/i18n-provider')>('components/providers/i18n-provider.tsx');
 const require=createRequire(import.meta.url),{createRoot}=require('react-dom/client') as typeof import('react-dom/client');let root:Root|undefined;const originalFetch=globalThis.fetch;
 const proto=settingsEnv.window.Storage.prototype,get=proto.getItem,set=proto.setItem,remove=proto.removeItem;let restore=()=>{};
 const pause=()=>new Promise(resolve=>setTimeout(resolve,25));
@@ -46,7 +46,7 @@ export async function mountSettings(options:SettingsOptions={}){
  if(url==='/api/maintenance'&&method==='POST'){await hold('mutation');if(options.mutationError)return Response.json({error:options.mutationError},{status:409});if(body.action==='clear-logs')data.technicalLogCount=0;else data.temporaryImports=data.temporaryImports.filter(i=>i.id!==body.importId);return Response.json({ok:true,message:'Manutenção confirmada no ambiente local.'});}
  throw new Error(`Unexpected offline request: ${method} ${url}`);
  }) as typeof fetch;
- const Component=options.componentPath?load<typeof import('../../components/settings-panel')>(options.componentPath).SettingsPanel:SettingsPanel;root=createRoot(el('#test-root'));await act(async()=>{const tree=h(ThemeProvider,null,options.shell?h(AppShell,null,h(Component)):h(Component));root!.render(options.locale?h(I18nProvider,{initialLocale:options.locale,children:tree}):tree);await pause();});
+ const Component=options.componentPath?load<typeof import('../../components/settings/settings-panel')>(options.componentPath).SettingsPanel:SettingsPanel;root=createRoot(el('#test-root'));await act(async()=>{const tree=h(ThemeProvider,null,options.shell?h(AppShell,null,h(Component)):h(Component));root!.render(options.locale?h(I18nProvider,{initialLocale:options.locale,children:tree}):tree);await pause();});
  return {requests,writes,prompts,confirms,notices,events,data:()=>data,bases:()=>bases,media:()=>media,mutations:()=>requests.filter(r=>r.method!=='GET'),async release(name:string){await act(async()=>{pending.get(name)?.splice(0).forEach(f=>f());await pause();});}};
 }
 

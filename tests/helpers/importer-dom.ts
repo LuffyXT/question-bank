@@ -15,8 +15,8 @@ const cleanup=importEnv.cleanup;importEnv.cleanup=()=>{for(const[k,d]of extra){i
 const originalFetch=globalThis.fetch,originalConfirm=importEnv.window.confirm;const notices:string[]=[];
 let extraction:(file:File)=>Promise<ExtractedFile>;
 const load=createUiLoader({'./question-importer.css':{},'next/navigation':{usePathname:()=>'/import',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>importEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},'@/lib/client-file-extract':{extractFile:(file:File)=>extraction(file)},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
-const {QuestionImporter}=load<typeof import('../../components/question-importer')>('components/question-importer.tsx');
-const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
+const {QuestionImporter}=load<typeof import('../../components/import/question-importer')>('components/import/question-importer.tsx');
+const {AppShell}=load<typeof import('../../components/shell/app-shell')>('components/shell/app-shell.tsx');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');
 const require=createRequire(import.meta.url),{createRoot}=require('react-dom/client') as typeof import('react-dom/client');
 const pause=()=>new Promise(resolve=>setTimeout(resolve,20));let root:Root|undefined;
@@ -72,7 +72,7 @@ export async function mountImporter(options:ImportOptions={}){
   if(url.startsWith('/api/media?')){const u=new URL(url,'https://offline.test'),owner=u.searchParams.get('owner'),id=Number(u.searchParams.get('id'));return Response.json({images:(owner==='candidate'?detail.candidates.find(c=>c.id===id):detail.baseTexts.find(b=>b.id===id))?.images??[]});}
   throw new Error(`Unexpected offline request: ${method} ${url}`);
  }) as typeof fetch;
- const Component=options.componentPath?load<typeof import('../../components/question-importer')>(options.componentPath).QuestionImporter:QuestionImporter;
+ const Component=options.componentPath?load<typeof import('../../components/import/question-importer')>(options.componentPath).QuestionImporter:QuestionImporter;
  root=createRoot(el('#test-root'));await act(async()=>{root!.render(options.shell?h(AppShell,null,h(Component)):h(Component));await pause();});
  const openHistory=async()=>{const n=[...importDocument.querySelectorAll<HTMLButtonElement>('button')].find(n=>n.textContent?.includes(detail.originalName));assert.ok(n);await click(n);};
  if(options.open)await openHistory(); 

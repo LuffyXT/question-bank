@@ -14,8 +14,8 @@ const require=createRequire(import.meta.url),{createRoot}=require('react-dom/cli
 const originalFetch=globalThis.fetch,originalConfirm=bankEnv.window.confirm;
 const notices:string[]=[],confirmations:string[]=[];
 const load=createUiLoader({'./question-bank.css':{},'next/navigation':{usePathname:()=>'/bank',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>bankEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
-const {QuestionBank}=load<typeof import('../../components/question-bank')>('components/question-bank.tsx'),{I18nProvider}=load<typeof import('../../components/i18n-provider')>('components/i18n-provider.tsx');
-const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
+const {QuestionBank}=load<typeof import('../../components/bank/question-bank')>('components/bank/question-bank.tsx'),{I18nProvider}=load<typeof import('../../components/providers/i18n-provider')>('components/providers/i18n-provider.tsx');
+const {AppShell}=load<typeof import('../../components/shell/app-shell')>('components/shell/app-shell.tsx');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');
 const pause=()=>new Promise(resolve=>setTimeout(resolve,15));let root:Root|undefined;
 export const bankDocument=bankEnv.document;
@@ -60,7 +60,7 @@ export async function mountBank(options:BankOptions={}){
   if(url==='/api/review')return options.reviewError?Response.json({error:'Falha local de revisão'},{status:503}):Response.json({marked:body.marked});
   throw new Error(`Unexpected offline request: ${url}`);
  }) as typeof fetch;
- const Component=options.componentPath?load<typeof import('../../components/question-bank')>(options.componentPath).QuestionBank:QuestionBank;
+ const Component=options.componentPath?load<typeof import('../../components/bank/question-bank')>(options.componentPath).QuestionBank:QuestionBank;
  root=createRoot(el('#test-root'));await act(async()=>{const tree=options.shell?h(AppShell,null,h(Component)):h(Component);root!.render(options.locale?h(I18nProvider,{initialLocale:options.locale,children:tree}):tree);await pause();});
  return {requests,notices,confirmations,records:()=>records,lists:()=>requests.filter(r=>r.url.startsWith('/api/questions?')),async release(name:string){await act(async()=>{releases.get(name)?.();await pause();});},async releaseList(index:number,payload?:{questions:Question[];total:number},error?:string){await act(async()=>{pending[index](error?Response.json({error},{status:503}):Response.json(payload??list(requests.filter(r=>r.url.startsWith('/api/questions?'))[index].url)));await pause();});},setRecords(next:Question[]){records=structuredClone(next);}};
 }

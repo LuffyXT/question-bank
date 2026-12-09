@@ -26,7 +26,7 @@ test("título e conteúdo mudam juntos, sem novo ID",()=>{
 });
 
 test("editor exige confirmação para conteúdo e conserva o rascunho se o PATCH falhar",()=>{
-  const source=readFileSync("components/base-text-settings.tsx","utf8");
+  const source=readFileSync("components/settings/base-text-settings.tsx","utf8");
   assert.match(source,/change\.contentChanged&&!confirmContent\)\{setConfirmContent\(true\);return;\}/);
   assert.match(source,/editing\.original\.questionCount/);
   assert.match(source,/if\(!response\.ok\)throw new Error/);

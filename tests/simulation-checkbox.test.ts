@@ -8,10 +8,10 @@ import {createUiLoader} from './helpers/ui-module.ts';
 import {simEnv,simDocument as d,el,mountSimulation,closeSimulation,click,check} from './helpers/simulation-dom.ts';
 
 afterEach(closeSimulation);after(()=>simEnv.cleanup());
-const css=readFileSync('components/simulations.css','utf8');
+const css=readFileSync('components/mock-exams/simulations.css','utf8');
 type CssNode={type:string;selector?:string;nodes?:CssNode[];toString():string};
 function rules(root:CssNode):CssNode[]{return (root.type==='rule'?[root]:[]).concat((root.nodes??[]).flatMap(rules));}
-const local=await postcss([]).process(css,{from:'components/simulations.css'});
+const local=await postcss([]).process(css,{from:'components/mock-exams/simulations.css'});
 // Verify selectors against actual mounted Radix elements. This catches broad
 // button rules without pretending that JSDOM computes layout or paint.
 const geometry=(node:Element)=>rules(local.root).filter(r=>r.selector&&node.matches(r.selector)).flatMap(r=>(r.nodes??[]).filter(n=>n.type==='decl'&&/^(?:(?:min|max)-)?(?:height|width|block-size|inline-size):/.test(n.toString())).map(n=>n.toString()));

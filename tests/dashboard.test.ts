@@ -9,7 +9,7 @@ import { themeTokens, contrast, compiledDesignCss } from "./helpers/design-theme
 import { dashboardFixture as fixture, emptyDashboard, worstDashboard, longStatement, dashboardScenarios } from "./fixtures/dashboard.ts";
 import type { DashboardData } from "../lib/types";
 
-const { DashboardView } = loadUi<typeof import("../components/dashboard.tsx")>("components/dashboard.tsx");
+const { DashboardView } = loadUi<typeof import("../components/dashboard/dashboard.tsx")>("components/dashboard/dashboard.tsx");
 function render(data: DashboardData | null = fixture, error?: string) {
   const dom = new JSDOM(renderToStaticMarkup(h(DashboardView, { data, error })));
   return dom.window.document;
@@ -135,7 +135,7 @@ test("recomendações usam os objetos retornados sem nova prioridade ou filtros"
   assert.match(topics[0].textContent ?? "", /Regência verbal.*36% de domínio · 10 respostas/);
   assert.match(topics[1].textContent ?? "", /Concordância verbal.*86% de domínio · 20 respostas/);
   assert.equal(render({ ...fixture, needsReview: 1 }).querySelector(".dashboard-review-count")?.textContent, "1 questão na revisão");
-  const s = readFileSync("components/dashboard.tsx", "utf8");
+  const s = readFileSync("components/dashboard/dashboard.tsx", "utf8");
   assert.doesNotMatch(s, /\.sort\(|\.slice\(|Math\.|calculateMetrics|\.reduce\(|router\.|next\/link|onClick=|Progress|Skeleton|animate-/);
   assert.match(s, /fetch\("\/api\/dashboard", \{ cache: "no-store" \}\)/);
 });

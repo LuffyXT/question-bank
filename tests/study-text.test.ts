@@ -41,7 +41,7 @@ test("Texto de estudo: a questão #102 do demo mostra a busca binária como bloc
 });
 
 test("Texto de estudo: renderiza <pre><code> só com nós de texto, sem interpretar HTML", () => {
-  const { StudyText } = loadUi<typeof import("../components/study-text.tsx")>("components/study-text.tsx");
+  const { StudyText } = loadUi<typeof import("../components/shared/study-text.tsx")>("components/shared/study-text.tsx");
   const plain = renderToStaticMarkup(createElement(StudyText, { className: "study-prose", text: "<b>texto</b>" }));
   assert.equal(plain, '<p class="study-prose">&lt;b&gt;texto&lt;/b&gt;</p>');
   const html = renderToStaticMarkup(createElement(StudyText, { className: "study-prose study-statement", text: "Veja:\n\n    if a < b: <script>alert(1)</script>\n\nFim" }));

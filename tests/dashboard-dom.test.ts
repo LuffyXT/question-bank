@@ -15,8 +15,8 @@ const load = createUiLoader({
   "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
   "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
 });
-const { Dashboard } = load<typeof import("../components/dashboard.tsx")>("components/dashboard.tsx");
-const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
+const { Dashboard } = load<typeof import("../components/dashboard/dashboard.tsx")>("components/dashboard/dashboard.tsx");
+const { AppShell } = load<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
 const originalFetch = globalThis.fetch;
 let root: Root | undefined;
 const doc = env.document;

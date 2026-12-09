@@ -17,8 +17,8 @@ const load = createUiLoader({
   "next-themes": { useTheme: () => useContext(ThemeContext) },
   "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
 });
-const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
-const { ReadingSettings, useReadingPreferences } = load<typeof import("../components/reading-settings.tsx")>("components/reading-settings.tsx");
+const { AppShell } = load<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
+const { ReadingSettings, useReadingPreferences } = load<typeof import("../components/shared/reading-settings.tsx")>("components/shared/reading-settings.tsx");
 const { readingPreferencesStore, readingStorageKey } = load<typeof import("../lib/reading-preferences.ts")>("lib/reading-preferences.ts");
 const document = env.document;
 type ValueControl = HTMLElement & { value: string };

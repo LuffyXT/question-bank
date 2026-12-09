@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { compiledDesignCss, themeTokens, contrast } from "./helpers/design-theme.ts";
-const source = readFileSync("components/question-solver.tsx", "utf8");
+const source = readFileSync("components/practice/question-solver.tsx", "utf8");
 const css = readFileSync("app/globals.css", "utf8");
 
 

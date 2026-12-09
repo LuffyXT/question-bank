@@ -12,7 +12,7 @@ const extra=new Map<string,PropertyDescriptor|undefined>();for(const key of ['HT
 const cleanup=classEnv.cleanup;classEnv.cleanup=()=>{for(const[k,d]of extra){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k);}cleanup();};
 const originalFetch=globalThis.fetch,notices:string[]=[];
 const load=createUiLoader({'./classification-review.css':{},'next/navigation':{usePathname:()=>'/classify',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>classDocument.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),info:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
-const {ClassificationReview}=load<typeof import('../../components/classification-review')>('components/classification-review.tsx');const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');
+const {ClassificationReview}=load<typeof import('../../components/classify/classification-review')>('components/classify/classification-review.tsx');const {AppShell}=load<typeof import('../../components/shell/app-shell')>('components/shell/app-shell.tsx');const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');
 const require=createRequire(import.meta.url),{createRoot}=require('react-dom/client') as typeof import('react-dom/client');let root:Root|undefined;const pause=()=>new Promise(resolve=>setTimeout(resolve,20));
 export function el<T extends HTMLElement=HTMLElement>(selector:string):T{const n=classDocument.querySelector<T>(selector);assert.ok(n,selector);return n;}
 export async function click(n:HTMLElement){await act(async()=>{n.click();await pause();});}
@@ -44,7 +44,7 @@ export async function mountClassification(options:ClassOptions={}){
   }
   throw new Error(`Unexpected offline request: ${method} ${url}`);
  }) as typeof fetch;
- const Component=options.componentPath?load<typeof import('../../components/classification-review')>(options.componentPath).ClassificationReview:ClassificationReview;
+ const Component=options.componentPath?load<typeof import('../../components/classify/classification-review')>(options.componentPath).ClassificationReview:ClassificationReview;
  root=createRoot(el('#test-root'));await act(async()=>{root!.render(options.shell?h(AppShell,null,h(Component)):h(Component));await pause();});
  return {requests,notices,rows:()=>rows,mutations:()=>requests.filter(r=>r.method!=='GET'),async release(name:string){await act(async()=>{releases.get(name)?.();await pause();});}};
 }

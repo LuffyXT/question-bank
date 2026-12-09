@@ -131,8 +131,8 @@ test("adapter: o interceptador local do navegador só é montado em sessão demo
     "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
     "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
   }, { locale: "en" });
-  const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
-  const source = readFileSync("components/app-shell.tsx", "utf8");
+  const { AppShell } = load<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
+  const source = readFileSync("components/shell/app-shell.tsx", "utf8");
   // DemoRuntime (which patches fetch) lives only inside the demo banner branch.
   const branch = source.slice(source.indexOf("{demoMode ? ("), source.indexOf(") : null}", source.indexOf("{demoMode ? (")));
   assert.ok(branch.includes("<DemoRuntime />"));

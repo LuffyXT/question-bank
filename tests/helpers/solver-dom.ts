@@ -35,8 +35,8 @@ const load = createUiLoader({
 });
 export const { readingPreferencesStore } = load<typeof import("../../lib/reading-preferences.ts")>("lib/reading-preferences.ts");
 const { invalidateMeta } = load<typeof import("../../lib/client-meta.ts")>("lib/client-meta.ts");
-const { QuestionSolver } = load<typeof import("../../components/question-solver.tsx")>("components/question-solver.tsx");
-const { AppShell } = load<typeof import("../../components/app-shell.tsx")>("components/app-shell.tsx");
+const { QuestionSolver } = load<typeof import("../../components/practice/question-solver.tsx")>("components/practice/question-solver.tsx");
+const { AppShell } = load<typeof import("../../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
 const pause = () => new Promise(resolve => setTimeout(resolve, 15));
 let root: Root | undefined;
 export async function closeSolver() {

@@ -31,10 +31,10 @@ const load=createUiLoader({
   '@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},
   sonner:{toast:{success:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s)}},
 });
-const {SimulationBuilder}=load<typeof import('../../components/simulation-builder')>('components/simulation-builder.tsx');
-const {SimulationRunner}=load<typeof import('../../components/simulation-runner')>('components/simulation-runner.tsx');
-const {SimulationHistory}=load<typeof import('../../components/simulation-history')>('components/simulation-history.tsx');
-const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
+const {SimulationBuilder}=load<typeof import('../../components/mock-exams/simulation-builder')>('components/mock-exams/simulation-builder.tsx');
+const {SimulationRunner}=load<typeof import('../../components/mock-exams/simulation-runner')>('components/mock-exams/simulation-runner.tsx');
+const {SimulationHistory}=load<typeof import('../../components/mock-exams/simulation-history')>('components/mock-exams/simulation-history.tsx');
+const {AppShell}=load<typeof import('../../components/shell/app-shell')>('components/shell/app-shell.tsx');
 export const {readingPreferencesStore}=load<typeof import('../../lib/reading-preferences.ts')>('lib/reading-preferences.ts');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta.ts')>('lib/client-meta.ts');
 export const simDocument=simEnv.document;

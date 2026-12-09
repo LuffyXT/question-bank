@@ -26,7 +26,7 @@ test("controles de navegação são links e botões nativos declaram seu tipo",(
     visit(ast);
   }
   assert.deepEqual(problems,[]);
-  for(const component of ["app-shell","question-bank","question-importer","simulation-builder"]){
+  for(const component of ["shell/app-shell","bank/question-bank","import/question-importer","mock-exams/simulation-builder"]){
     const source=readFileSync(`components/${component}.tsx`,"utf8");
     assert.doesNotMatch(source,/from "next\/link"/,`${component} deve manter navegação nativa`);
   }

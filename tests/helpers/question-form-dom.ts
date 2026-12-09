@@ -13,8 +13,8 @@ const originalWindow=globalThis.window,originalFetch=globalThis.fetch,originalCo
 const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;
 const notices:string[]=[],confirmations:string[]=[],destinations:string[]=[];
 const load=createUiLoader({'./question-form.css':{},'next/navigation':{usePathname:()=>'/questions/new',useSearchParams:()=>new URLSearchParams()},'next-themes':{useTheme:()=>({theme:'light',setTheme:(t:string)=>formEnv.document.documentElement.classList.toggle('dark',t==='dark')})},'@/hooks/use-webmcp-tools':{useWebMcpTools:()=>{}},sonner:{toast:{info:(s:string)=>notices.push(s),success:(s:string)=>notices.push(s),error:(s:string)=>notices.push(s),warning:(s:string)=>notices.push(s)}}});
-const {QuestionForm}=load<typeof import('../../components/question-form')>('components/question-form.tsx');
-const {AppShell}=load<typeof import('../../components/app-shell')>('components/app-shell.tsx');
+const {QuestionForm}=load<typeof import('../../components/questions/question-form')>('components/questions/question-form.tsx');
+const {AppShell}=load<typeof import('../../components/shell/app-shell')>('components/shell/app-shell.tsx');
 const {invalidateMeta}=load<typeof import('../../lib/client-meta')>('lib/client-meta.ts');
 const require=createRequire(import.meta.url),{createRoot}=require('react-dom/client') as typeof import('react-dom/client');
 const pause=()=>new Promise(resolve=>setTimeout(resolve,15));let root:Root|undefined;
@@ -68,7 +68,7 @@ export async function mountForm(options:FormOptions={}){
   }
   throw new Error(`Unexpected offline request: ${method} ${url}`);
  }) as typeof fetch;
- const Component=options.componentPath?load<typeof import('../../components/question-form')>(options.componentPath).QuestionForm:QuestionForm;
+ const Component=options.componentPath?load<typeof import('../../components/questions/question-form')>(options.componentPath).QuestionForm:QuestionForm;
  root=createRoot(el('#test-root'));await act(async()=>{root!.render(options.shell?h(AppShell,null,h(Component,{editId:options.edit?question.id:undefined})):h(Component,{editId:options.edit?question.id:undefined}));await pause();});
  return {requests,notices,confirmations,destinations,mutations:()=>requests.filter(r=>r.method!=='GET'),saves:()=>requests.filter(r=>r.url.startsWith('/api/questions')&&r.method!=='GET'),async release(name:string){await act(async()=>{releases.get(name)?.();await pause();});}};
 }

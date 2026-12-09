@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {themeTokens,contrast,postcss} from './helpers/design-theme.ts';
 test('Simulados: estilos locais compilam, só usam tokens existentes e não bloqueiam leitura/rolagem',async()=>{
- const css=readFileSync('components/simulations.css','utf8'),global=readFileSync('app/globals.css','utf8')+readFileSync('components/simulation-history.tsx','utf8');
- await postcss([]).process(css,{from:'components/simulations.css'});
+ const css=readFileSync('components/mock-exams/simulations.css','utf8'),global=readFileSync('app/globals.css','utf8')+readFileSync('components/mock-exams/simulation-history.tsx','utf8');
+ await postcss([]).process(css,{from:'components/mock-exams/simulations.css'});
  for(const [,token] of css.matchAll(/var\(--([\w-]+)\)/g))assert.ok(global.includes(`--${token}:`),token);
  assert.doesNotMatch(css,/#[a-f\d]{3,8}\b|68ch|position:\s*(fixed|sticky)|transition-all|animation:\s*(?!none)[a-z]/);
  assert.match(css,/\[data-simulation-runner\] \{ max-width: 100%/);assert.match(css,/max-height: 13rem; overflow-y: auto/);

@@ -1,4 +1,4 @@
-// Workspace demo no navegador. Em uma sessão demo, components/demo-runtime.tsx
+// Workspace demo no navegador. Em uma sessão demo, components/demo/demo-runtime.tsx
 // instala installDemoInterceptor: todo fetch para /api/* da própria origem é
 // respondido aqui, pelo mesmo lib/demo/workspace.ts que o servidor usa, sobre
 // o estado salvo no IndexedDB deste navegador (lib/demo/storage.ts). Cada

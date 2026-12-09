@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {postcss,themeTokens,contrast} from './helpers/design-theme.ts';
-const source=readFileSync('components/question-bank.tsx','utf8'),css=readFileSync('components/question-bank.css','utf8');
+const source=readFileSync('components/bank/question-bank.tsx','utf8'),css=readFileSync('components/bank/question-bank.css','utf8');
 // Etapa 7 authorizes the form: keep the Etapa 6 isolation assertion at its approved checkpoint.
 test('Banco: CSS local compila, mantém tokens e não impõe geometria de ação aos checkboxes',async()=>{
- const r=await postcss([]).process(css,{from:'components/question-bank.css'});assert.ok(r.css);const global=readFileSync('app/globals.css','utf8')+source;
+ const r=await postcss([]).process(css,{from:'components/bank/question-bank.css'});assert.ok(r.css);const global=readFileSync('app/globals.css','utf8')+source;
  for(const [,token] of css.matchAll(/var\(--([\w-]+)\)/g))assert.ok(global.includes(`--${token}:`),token);
  assert.doesNotMatch(css,/#[a-f\d]{3,8}\b|max-width:\s*68ch|position:\s*sticky|transition-all/);assert.doesNotMatch(css,/\[data-question-bank\] button\s*\{/);
  assert.match(css,/label:has\(> \[data-slot=checkbox\]\) \{ min-height: var\(--control-touch-height\)/);

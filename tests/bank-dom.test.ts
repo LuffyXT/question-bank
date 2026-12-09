@@ -102,7 +102,7 @@ test('Banco: erro de resposta obsoleta é descartado e unmount aborta pesquisa p
  const h=await mountBank({holdList:true});await h.releaseList(0);await select('Filtrar por status','Ativa');await select('Filtrar por status','Anulada');await h.releaseList(2,{questions:[bankQuestion],total:1});await h.releaseList(1,undefined,'Erro obsoleto');assert.equal(d.querySelector('[role=alert]'),null);await select('Filtrar por status','Em revisão');const signal=h.lists().at(-1)!.init?.signal;await closeBank();assert.equal(signal?.aborted,true);
 });
 test('Banco: checkboxes reais ficam quadrados e rótulos preservam alvo ampliado',async()=>{
- await mountBank();await check('Língua Portuguesa');const {readFileSync}=await import('node:fs'),{postcss}=await import('./helpers/design-theme.ts');const parsed=await postcss([]).process(readFileSync('components/question-bank.css','utf8'),{from:'components/question-bank.css'});
+ await mountBank();await check('Língua Portuguesa');const {readFileSync}=await import('node:fs'),{postcss}=await import('./helpers/design-theme.ts');const parsed=await postcss([]).process(readFileSync('components/bank/question-bank.css','utf8'),{from:'components/bank/question-bank.css'});
  function walk(n:{type:string;selector?:string;nodes?:typeof parsed.root.nodes;toString():string}):void{
   if(n.type==='rule'&&n.selector&&n.nodes?.some(child=>child.type==='decl'&&/^(height|min-height):/.test(child.toString())))for(const checkbox of d.querySelectorAll('[role=checkbox]'))assert.equal(checkbox.matches(n.selector),false,`${n.selector} não deve impor altura de ação ao checkbox`);
   for(const child of n.nodes??[])walk(child);

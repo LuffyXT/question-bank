@@ -21,8 +21,8 @@ const load=createUiLoader({
  "@/hooks/use-webmcp-tools":{useWebMcpTools:()=>{}},
  sonner:{toast:Object.fromEntries(["success","error","info"].map(kind=>[kind,(text:string)=>notices.push({kind,text})]))},
 });
-const {HistoryTable}=load<typeof import("../../components/history-table")>("components/history-table.tsx");
-const {AppShell}=load<typeof import("../../components/app-shell")>("components/app-shell.tsx");
+const {HistoryTable}=load<typeof import("../../components/history/history-table")>("components/history/history-table.tsx");
+const {AppShell}=load<typeof import("../../components/shell/app-shell")>("components/shell/app-shell.tsx");
 const {invalidateMeta}=load<typeof import("../../lib/client-meta")>("lib/client-meta.ts");
 const require=createRequire(import.meta.url),{createRoot}=require("react-dom/client") as typeof import("react-dom/client");
 let root:Root|undefined;
@@ -58,7 +58,7 @@ export async function mountHistory(options:HistoryOptions={}){
   }
   throw new Error(`Unexpected offline request: ${method} ${url}`);
  }) as typeof fetch;
- const Component=options.componentPath?load<typeof import("../../components/history-table")>(options.componentPath).HistoryTable:HistoryTable;
+ const Component=options.componentPath?load<typeof import("../../components/history/history-table")>(options.componentPath).HistoryTable:HistoryTable;
  root=createRoot(el("#test-root"));await act(async()=>{root!.render(options.shell?h(AppShell,null,h(Component)):h(Component));await pause();});
  return {requests,notices,rows:()=>rows,loads:()=>loads,mutations:()=>requests.filter(r=>r.method!=="GET"),async release(name:string){await act(async()=>{releases.get(name)?.();await pause();});}};
 }

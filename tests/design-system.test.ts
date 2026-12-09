@@ -100,7 +100,7 @@ test("títulos usam escala editorial com fontes auto-hospedadas, sem CDN nem sel
   assert.equal(faces.filter((face) => /unicode-range: U\+0000-00FF/.test(face)).length, 4);
   for (const family of ["Source Serif 4", "Source Sans 3", "Source Code Pro"])
     assert.match(designCss, new RegExp(`--font-[a-z]+: "${family}"`));
-  assert.match(readFileSync("components/page-heading.tsx", "utf8"), /<h1 className="heading-editorial"/);
+  assert.match(readFileSync("components/shell/page-heading.tsx", "utf8"), /<h1 className="heading-editorial"/);
 });
 
 test("primitives modificados não reintroduzem delays, transition-all ou animações por teclado", () => {

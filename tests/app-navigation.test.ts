@@ -13,8 +13,8 @@ const load = createUiLoader({
   "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
   "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
 });
-const { navigationGroups, isNavigationActive, navigationContext } = load<typeof import("../components/app-navigation.ts")>("components/app-navigation.ts");
-const { AppShell } = load<typeof import("../components/app-shell.tsx")>("components/app-shell.tsx");
+const { navigationGroups, isNavigationActive, navigationContext } = load<typeof import("../components/shell/app-navigation.ts")>("components/shell/app-navigation.ts");
+const { AppShell } = load<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
 
 test("navegação mantém exatamente os 12 destinos e três grupos da Etapa 1", () => {
   assert.deepEqual(navigationGroups.flatMap((group) => group.items.map((item) => item.href)), expected);
@@ -67,7 +67,7 @@ test("todas as rotas renderizam só um item ativo, inclusive as subpáginas", ()
 });
 
 test("navegação não instala listeners globais nem handlers de clique em links", () => {
-  const shell = readFileSync("components/app-shell.tsx", "utf8");
+  const shell = readFileSync("components/shell/app-shell.tsx", "utf8");
   const sidebar = readFileSync("components/ui/sidebar.tsx", "utf8");
   assert.doesNotMatch(shell, /router\.|next\/link|addEventListener|onClick=/);
   assert.doesNotMatch(sidebar, /window\.addEventListener|document\.addEventListener|SIDEBAR_KEYBOARD_SHORTCUT/);
