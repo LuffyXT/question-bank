@@ -52,10 +52,6 @@ export type AggregateMetrics = {
   masteryPercent: number;
 };
 
-export function isSafeCorrect(attempt: AttemptForMetrics) {
-  return Boolean(attempt.isCorrect) && attempt.confidence === "Seguro";
-}
-
 export function masteryWeight(attempt: AttemptForMetrics) {
   if (!attempt.isCorrect) return 0;
   if (attempt.confidence === "Dúvida") return MASTERY_WEIGHTS.doubtCorrect;

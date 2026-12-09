@@ -219,13 +219,6 @@ export function demoMediaAsset(item: DemoMediaDefinition) {
   };
 }
 
-/** Same contract as listOwnerMedia: active images of one owner, by sort order. */
-export function listDemoMedia(owner: string | null, ownerId: number) {
-  return DEMO_MEDIA.filter((item) => item.owner === owner && item.ownerId === ownerId)
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map(demoMediaAsset);
-}
-
 /** Binary response for GET /api/media/:id, or null when the id is unknown. */
 export function demoMediaResponse(id: number): Response | null {
   const bytes = demoMediaBytes(id);

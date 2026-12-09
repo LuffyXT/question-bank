@@ -24,8 +24,6 @@ export function setDemoMediaResolver(next: Resolver | null) {
   notify();
 }
 
-export const hasDemoMediaResolver = () => resolver !== null;
-
 export function subscribeMedia(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

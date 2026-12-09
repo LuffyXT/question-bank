@@ -126,31 +126,6 @@ export async function getQuestionById(id: number) {
   return question;
 }
 
-export async function findOrCreateTopic(
-  disciplineId: number,
-  topicName?: string | null,
-) {
-  const name = topicName?.trim();
-  if (!name) return null;
-
-  const db = getD1();
-  const existing = await db
-    .prepare("SELECT id FROM topics WHERE discipline_id = ? AND normalized_name = ? LIMIT 1")
-    .bind(disciplineId, name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g," ").toLocaleLowerCase("pt-BR"))
-    .first<{ id: number }>();
-
-  if (existing) return Number(existing.id);
-
-  const inserted = await db
-    .prepare(
-      "INSERT INTO topics (discipline_id, name, normalized_name, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP) RETURNING id",
-    )
-    .bind(disciplineId, name, name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g," ").toLocaleLowerCase("pt-BR"))
-    .first<{ id: number }>();
-
-  return inserted ? Number(inserted.id) : null;
-}
-
 export async function questionHierarchyError(disciplineId:number, topicId:number|null, subtopicId:number|null, previous?:{disciplineId:number;topicId?:number|null;subtopicId?:number|null}) {
   const db=getD1();
   const discipline=await db.prepare("SELECT id,active FROM disciplines WHERE id=?").bind(disciplineId).first<{id:number;active:number}>();
@@ -165,18 +140,4 @@ export async function questionHierarchyError(disciplineId:number, topicId:number
     if (!subtopic || Number(subtopic.topicId)!==topicId || (!subtopic.active && previous?.subtopicId!==subtopicId)) return "O subassunto não pertence ao assunto selecionado ou está inativo.";
   }
   return null;
-}
-
-export async function createBaseText(title?: string, content?: string) {
-  const cleanContent = content?.trim();
-  if (!cleanContent) return null;
-
-  const inserted = await getD1()
-    .prepare(
-      "INSERT INTO base_texts (title, content) VALUES (?, ?) RETURNING id",
-    )
-    .bind(title?.trim() || null, cleanContent)
-    .first<{ id: number }>();
-
-  return inserted ? Number(inserted.id) : null;
 }
