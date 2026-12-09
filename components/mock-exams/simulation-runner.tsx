@@ -80,7 +80,7 @@ export function SimulationRunner({ simulationId }: { simulationId: number }) {
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : R.unavailableError))
       .finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [simulationId]);
 
   const question = simulation?.questions[position] || null;

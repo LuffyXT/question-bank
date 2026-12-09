@@ -48,11 +48,11 @@ export async function PATCH(request:NextRequest){
 }
 
 /**
- * Exclui um texto-base definitivo. As questões e as importações temporárias vinculadas
- * são desvinculadas (base_text_id/confirmed_base_text_id = NULL), nunca apagadas.
- * As imagens pertencem ao próprio texto-base (media_assets.base_text_id é ON DELETE RESTRICT
- * e o CHECK media_one_owner impede deixá-las sem dono), então são removidas do R2 e do D1
- * antes do batch atômico que desvincula e exclui o registro.
+ * Deletes a saved passage. Linked questions and staged imports are unlinked
+ * (base_text_id/confirmed_base_text_id = NULL), never deleted.
+ * The images belong to the passage itself (media_assets.base_text_id is ON DELETE RESTRICT
+ * and the media_one_owner CHECK forbids leaving them without an owner), so they are removed
+ * from R2 and D1 before the atomic batch that unlinks and deletes the row.
  */
 export async function DELETE(request:NextRequest){
   const id=Number(request.nextUrl.searchParams.get("id"));
@@ -78,7 +78,7 @@ export async function DELETE(request:NextRequest){
     const unlinkedQuestions=Number(questions.meta?.changes??0),unlinkedImportBaseTexts=Number(importBaseTexts.meta?.changes??0);
     return NextResponse.json({ok:true,id,unlinkedQuestions,unlinkedImportBaseTexts,removedImages,message:unlinkedQuestions?`Texto-base excluído; ${unlinkedQuestions} questão(ões) ficaram sem texto-base.`:"Texto-base excluído."});
   }catch(error){
-    // O batch do D1 é atômico: em falha (ex.: imagem anexada durante a exclusão), nada foi desvinculado.
+    // The D1 batch is atomic: on failure (e.g. an image attached during the deletion), nothing was unlinked.
     console.error("base_text_delete_failed",error);
     return NextResponse.json({error:"Não foi possível excluir o texto-base. Nenhuma questão foi desvinculada; tente novamente."},{status:503});
   }

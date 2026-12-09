@@ -67,8 +67,8 @@ async function extractDocx(file: File) {
     owner=docxStructuralOwner(marker)??owner;
     for(const image of Array.from(node.querySelectorAll("img"))){
       const src=image.getAttribute("src")||"";
-      // Só anexa figuras isoladas dentro de um bloco explicitamente delimitado.
-      // Imagens em alternativas ou parágrafos mistos continuam na revisão manual.
+      // Only attach standalone figures inside an explicitly delimited block.
+      // Images inside options or mixed paragraphs stay in manual review.
       if(owner && !marker && /^data:image\/(png|jpeg|webp);base64,/i.test(src) && src.length<=11_200_000){
         visuals.push({...owner,dataUrl:src});
       }

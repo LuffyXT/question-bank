@@ -1,4 +1,4 @@
-# Copied Sites are standalone projects and cannot inherit the monorepo policy.
+# Install policy: only versions published at least 7 days ago, build scripts only for the allowlist below.
 minimumReleaseAge: 10080
 minimumReleaseAgeIgnoreMissingTime: false
 trustLockfile: false
@@ -12,9 +12,9 @@ allowBuilds:
 storeDir: ${SITES_PNPM_SHARED_STORE:-.sites-runtime/pnpm-store}
 cacheDir: ${SITES_PNPM_SHARED_STORE:-.sites-runtime/pnpm-store}/policy-cache
 enableGlobalVirtualStore: false
-# A later project-only session must not mutate a shared-store inode through node_modules.
+# Copy packages into node_modules instead of linking them, so changes there never reach the shared store.
 packageImportMethod: clone-or-copy
-# The explicit installer owns dependency setup, including restored workspaces.
+# Scripts do not check or install dependencies: run the install explicitly.
 verifyDepsBeforeRun: false
 optimisticRepeatInstall: false
 overrides:

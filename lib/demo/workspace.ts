@@ -1,11 +1,11 @@
-// Workspace do Modo Demo: atende /api/* com os mesmos contratos JSON da API
-// real (worker/domain/api/**), lendo e alterando um DemoState em memória.
-// É lógica pura e compartilhada: o servidor a usa com um estado novo e
-// descartável (somente leitura), e o navegador do visitante com o estado salvo
-// no IndexedDB dele (lib/demo/client.ts). Nunca chama rede, D1 ou R2.
-// As mensagens seguem o texto em português do Worker; quem chama aplica
-// localizePayload, exatamente como worker/index.ts faz.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Demo mode workspace: serves /api/* with the same JSON contracts as the real
+// API (worker/domain/api/**), reading and changing an in-memory DemoState.
+// It is pure, shared logic: the server uses it with a fresh, throwaway state
+// (read-only), and the visitor's browser with the state saved in its IndexedDB
+// (lib/demo/client.ts). Never calls the network, D1 or R2.
+// Messages follow the Worker's Portuguese text; the caller applies
+// localizePayload, exactly as worker/index.ts does.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import { normalizeEntityName } from "../entities.ts";
 import { normalizeSearchText, searchTerms } from "../settings-search.ts";

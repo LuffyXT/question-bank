@@ -1,13 +1,13 @@
-// Camada /api/* do Modo Demo no servidor. É a segunda linha de defesa: no
-// navegador, lib/demo/client.ts intercepta /api/* e roda o workspace local
-// (lib/demo/workspace.ts) sobre o IndexedDB do visitante, então em uso normal
-// nenhuma requisição demo chega aqui. Quando chega (JavaScript ainda não
-// carregado, fetch direto, curl com o cookie demo), o servidor responde as
-// leituras com o acervo inicial recém-criado em memória e recusa as escritas
-// com 403 DEMO_READ_ONLY, porque o servidor não guarda o estado de ninguém.
-// A única exceção é POST /api/attempts, corrigida sem gravar nada.
-// Nunca chama o API Worker, o D1 ou o R2.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Server-side /api/* layer of demo mode. It is the second line of defence: in
+// the browser, lib/demo/client.ts intercepts /api/* and runs the local workspace
+// (lib/demo/workspace.ts) over the visitor's IndexedDB, so in normal use no demo
+// request gets here. When one does (JavaScript not loaded yet, a direct fetch,
+// curl with the demo cookie), the server answers reads from a freshly seeded
+// in-memory dataset and refuses writes with 403 DEMO_READ_ONLY, because the
+// server keeps nobody's state. The only exception is POST /api/attempts, which
+// is graded without saving anything.
+// Never calls the API Worker, D1 or R2.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import type { Locale } from "../i18n/config.ts";
 import { localizePayload } from "../i18n/server-messages.ts";

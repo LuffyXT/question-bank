@@ -5,8 +5,8 @@ import type { EntityKind } from "@/lib/entities";
 
 export type Dependency = { label: string; count: number; consequence: string };
 /**
- * preservesQuestions: a exclusão só desvincula (= NULL) as questões e candidatas; nenhuma questão é apagada.
- * Fica false para Disciplina, obrigatória em questions.discipline_id (NOT NULL, ON DELETE RESTRICT).
+ * preservesQuestions: the deletion only unlinks (= NULL) questions and candidates; no question is deleted.
+ * It is false for disciplines, which questions.discipline_id requires (NOT NULL, ON DELETE RESTRICT).
  */
 export type DeletionImpact = { name: string; dependencies: Dependency[]; requiresPermanent: boolean; preservesQuestions?: boolean };
 
@@ -206,9 +206,9 @@ export async function entityImpact(kind:EntityKind,id:number):Promise<DeletionIm
 }
 
 /**
- * Exclui um cadastro. Disciplina segue o fluxo permanente (as questões não podem ficar sem disciplina).
- * As demais categorias são opcionais nas questões: um único batch atômico do D1 desvincula questões e
- * candidatas (= NULL, incluindo o texto legado correspondente) e exclui o cadastro; nenhuma questão é apagada.
+ * Deletes a catalog entry. A discipline follows the permanent flow (questions cannot be left without one).
+ * The other kinds are optional on questions: a single atomic D1 batch unlinks questions and candidates
+ * (= NULL, including the matching legacy text column) and deletes the entry; no question is deleted.
  */
 export async function deleteEntity(kind:EntityKind,id:number,permanent:boolean){
   const impact=await entityImpact(kind,id);
@@ -228,7 +228,7 @@ export async function deleteEntity(kind:EntityKind,id:number,permanent:boolean){
       statements.push(db.prepare("UPDATE questions SET subtopic_id=NULL,subtopic=NULL,classification_review_required=1,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id=?").bind(id));
       statements.push(db.prepare(`UPDATE import_candidates SET subtopic_id=NULL,${candidateBackToReview} WHERE subtopic_id=?`).bind(id));
     }else{
-      // questions.difficulty é NOT NULL DEFAULT 'Média': mesmo padrão usado ao salvar uma questão sem dificuldade cadastrada.
+      // questions.difficulty is NOT NULL DEFAULT 'Média': the same default used when saving a question without a difficulty entry.
       const legacy=catalogLegacyColumns[kind], cleared=kind==="difficulty"?"'Média'":"NULL";
       statements.push(db.prepare(`UPDATE questions SET ${scope.column}=NULL,${legacy}=${cleared},updated_at=CURRENT_TIMESTAMP WHERE ${scope.column}=?`).bind(id));
       statements.push(db.prepare(`UPDATE import_candidates SET ${scope.column}=NULL,${candidateBackToReview} WHERE ${scope.column}=?`).bind(id));

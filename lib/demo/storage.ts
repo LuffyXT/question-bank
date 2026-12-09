@@ -1,18 +1,17 @@
-// Armazenamento local do workspace demo, só no navegador do visitante.
+// Local storage of the demo workspace, only in the visitor's browser.
 //
-// IndexedDB e não localStorage: o estado (questões, tentativas, simulados,
-// importações) passa fácil de alguns MB, e as imagens enviadas são Blobs
-// binários. O localStorage tem ~5 MB por origem, só guarda strings (Base64
-// incha as imagens em 33%) e é síncrono, travando a página a cada gravação.
-// O IndexedDB guarda objetos estruturados e Blobs nativamente, de forma
-// assíncrona, com cota proporcional ao disco.
+// IndexedDB rather than localStorage: the state (questions, attempts, mock
+// exams, imports) easily grows past a few MB, and uploaded images are binary
+// Blobs. localStorage holds about 5 MB per origin, stores only strings (Base64
+// inflates images by 33%) and is synchronous, blocking the page on every write.
+// IndexedDB stores structured objects and Blobs natively, asynchronously, with
+// a quota proportional to the disk.
 //
-// Banco "banco-demo-workspace", duas stores:
-//   state  chave "workspace" → DemoState (JSON estruturado)
-//   blobs  chave = id da mídia → Blob de uma imagem enviada pelo visitante
-// Quando o IndexedDB não existe ou falha ao abrir (modo privado restrito,
-// política do navegador), cai para memória: a demo funciona, mas some ao
-// recarregar a página.
+// Database "banco-demo-workspace", two stores:
+//   state  key "workspace" → DemoState (structured JSON)
+//   blobs  key = media id → Blob of an image uploaded by the visitor
+// When IndexedDB is missing or fails to open (restricted private mode, browser
+// policy), it falls back to memory: the demo works but is lost on reload.
 
 import type { DemoBlobStore } from "./workspace-core.ts";
 

@@ -1,8 +1,8 @@
 import type { Locale } from "@/lib/i18n/config";
 
 /**
- * Idioma usado quando não há preferência salva (cookie ou localStorage).
- * Os testes de regressão anteriores ao i18n fixam "pt-BR" pelo carregador de UI
- * (tests/helpers/ui-module.ts); a aplicação real usa sempre inglês.
+ * Locale used when no preference is saved (cookie or localStorage).
+ * Regression tests older than i18n pin "pt-BR" through the UI loader
+ * (tests/helpers/ui-module.ts); the real application always uses English.
  */
 export const DEFAULT_LOCALE: Locale = "en";

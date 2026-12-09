@@ -2,7 +2,7 @@ import { getD1 } from "@/db";
 import { classifyAttempt } from "@/lib/attempt-result";
 import { calculateMetrics } from "@/lib/study-metrics";
 
-/** Gabarito que de fato classifica tentativas: questão anulada (ou gabarito "ANULADA") não tem gabarito. */
+/** Answer key that actually grades attempts: an annulled question (or key "ANULADA") has none. */
 export function effectiveAnswerKey(status: string | null | undefined, answerKey: string | null | undefined) {
   if (status === "Anulada") return null;
   const key = answerKey?.trim().toUpperCase() || null;
@@ -11,9 +11,9 @@ export function effectiveAnswerKey(status: string | null | undefined, answerKey:
 
 export type AnswerKeyChange = { questionId: number; answerKey: string | null };
 
-// Espelho exato de classifyAttempt (lib/attempt-result.ts) em SQL. K é o gabarito efetivo novo de cada
-// questão (maiúsculas ou NULL), lido da lista de mudanças. Rodar no próprio UPDATE evita perder
-// tentativas gravadas entre a leitura e o batch.
+// Exact SQL mirror of classifyAttempt (lib/attempt-result.ts). K is each question's new effective
+// answer key (uppercase or NULL), read from the list of changes. Running inside the UPDATE itself
+// avoids missing attempts saved between the read and the batch.
 const K = "json_extract(c.value,'$.answerKey')";
 const RESULT_SQL = `CASE WHEN ${K} IS NULL THEN 'SEM GABARITO'
   WHEN selected_option IS NULL OR selected_option='' THEN 'BRANCO'
@@ -29,11 +29,11 @@ const changedQuestion = (table: string) => `${table}.question_id=json_extract(c.
 type SimulationRow = { id: number; simulationId: number; questionId: number; selectedOption: string | null; confidence: string; result: string | null; isCorrect: number | null };
 
 /**
- * Comandos que reclassificam o histórico de questões cujo gabarito efetivo mudou, sem apagar nada:
- * todas as tentativas (estudo e simulado), as respostas dos simulados finalizados e os totais
- * desses simulados. Simulados em andamento são corrigidos ao finalizar, com o gabarito vigente.
- * Usa um número fixo de consultas, qualquer que seja o tamanho da lista (limite por invocação do D1).
- * Os comandos devem entrar no mesmo db.batch da alteração das questões.
+ * Statements that regrade the history of questions whose effective answer key changed, deleting
+ * nothing: every attempt (practice and mock exam), the answers of finished mock exams and those
+ * mock exams' totals. Mock exams in progress are graded when finished, with the key in force then.
+ * Uses a fixed number of queries whatever the list size (D1 per-invocation limit).
+ * The statements must go into the same db.batch as the question changes.
  */
 export async function answerKeyRegradeForChanges(changes: AnswerKeyChange[]) {
   if (!changes.length) return { statements: [] as D1PreparedStatement[], attempts: 0, simulations: 0 };
@@ -51,7 +51,7 @@ export async function answerKeyRegradeForChanges(changes: AnswerKeyChange[]) {
   const bySimulation = new Map<number, SimulationRow[]>();
   for (const row of finished.results ?? []) bySimulation.set(row.simulationId, [...(bySimulation.get(row.simulationId) ?? []), row]);
 
-  // Mesma regra de PATCH /simulations/:id (finish): resposta em branco conta com confiança "Branco".
+  // Same rule as PATCH /simulations/:id (finish): a blank answer counts with confidence "Branco".
   const totals = [...bySimulation].map(([id, rows]) => {
     const graded = rows.map((row) => {
       const confidence = row.selectedOption ? row.confidence : "Branco";
@@ -70,7 +70,7 @@ export async function answerKeyRegradeForChanges(changes: AnswerKeyChange[]) {
     statements.push(
       db.prepare(`UPDATE simulation_questions SET result=${RESULT_SQL}, is_correct=${CORRECT_SQL} FROM json_each(?) AS c
         WHERE ${changedQuestion("simulation_questions")} AND simulation_questions.simulation_id IN (SELECT id FROM simulations WHERE status='Finalizado')`).bind(changesJson),
-      // Uma única instrução para todos os simulados afetados.
+      // A single statement for every affected mock exam.
       db.prepare(`UPDATE simulations SET
           correct_count=json_extract(t.value,'$.correct'), error_count=json_extract(t.value,'$.errors'), blank_count=json_extract(t.value,'$.blanks'),
           safe_correct_count=json_extract(t.value,'$.safe'), doubt_correct_count=json_extract(t.value,'$.doubt'), guess_correct_count=json_extract(t.value,'$.guess'),
@@ -81,7 +81,7 @@ export async function answerKeyRegradeForChanges(changes: AnswerKeyChange[]) {
   return { statements, attempts: Number(attempts?.n ?? 0), simulations: totals.length };
 }
 
-/** Atalho para uma única questão (edição individual). */
+/** Shortcut for a single question (individual edit). */
 export function answerKeyRegradeStatements(questionId: number, answerKey: string | null) {
   return answerKeyRegradeForChanges([{ questionId, answerKey }]);
 }

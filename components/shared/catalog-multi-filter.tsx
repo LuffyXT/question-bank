@@ -9,8 +9,8 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { filterKeepingSelected } from "@/lib/settings-search";
 
 /**
- * Filtro de múltipla escolha (Banco, Resolver e Simulados) com busca local que ignora acentos e
- * maiúsculas (filterBySearch). Itens marcados continuam visíveis mesmo fora da busca.
+ * Multiple-choice filter (Bank, Practice and Mock exams) with a local search that ignores accents
+ * and case (filterBySearch). Checked items stay visible even when they do not match.
  */
 export function CatalogMultiFilter({label,items,selected,onChange,empty}: {
   label:string;items:Array<{id:number;name:string}>;selected:number[];

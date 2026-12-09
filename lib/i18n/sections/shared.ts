@@ -1,13 +1,13 @@
 import type { Widen } from "@/lib/i18n/widen";
 
-/** Cadastros do catálogo, filtros, busca, exclusão de questão e ajustes de leitura (componentes compartilhados). */
+/** Catalog entries, filters, search, question deletion and reading settings (shared components). */
 export const en = {
   catalog: {
     subjects: "Subjects", topics: "Topics", subtopics: "Subtopics", boards: "Exam Boards", organizations: "Institutions",
     contests: "Exams", roles: "Roles", difficulties: "Difficulties", years: "Years", passages: "Passages",
     subject: "Subject", topic: "Topic", subtopic: "Subtopic", board: "Exam board", organization: "Institution",
     contest: "Exam", role: "Role", difficulty: "Difficulty", year: "Year", passage: "Passage",
-    // Substantivos em minúsculas para buscas e mensagens ("Search exam boards").
+    // Lowercase nouns for searches and messages ("Search exam boards").
     subjectNoun: "subject", topicNoun: "topic", subtopicNoun: "subtopic", boardNoun: "exam board", organizationNoun: "institution",
     contestNoun: "exam", roleNoun: "role", difficultyNoun: "difficulty", passageNoun: "passage",
     unknownTopic: "Topic not provided",

@@ -1,4 +1,4 @@
-/* Local presentation only; contracts and calculation remain in the existing service. */
+/* Analytics page. */
 [data-statistics] { container: statistics / inline-size; min-width: 0; max-width: 100%; }
 [data-statistics] :is(p,h2,h3,dt,dd,label,summary,caption,th,td,strong) { overflow-wrap: anywhere; }
 [data-statistics] .statistics-heading { display: grid; gap: .5rem; }

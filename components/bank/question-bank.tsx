@@ -119,7 +119,7 @@ export function QuestionBank() {
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, status, commentFilter, page]);
 
   useEffect(() => {
@@ -130,8 +130,8 @@ export function QuestionBank() {
 
   useEffect(()=>{
     let active=true;
-    // Ao mudar o catálogo (bank-meta-changed), descarta filtros de cadastros excluídos ou desativados:
-    // a API recusa filtro inativo. O array só muda (e só recarrega) se algum ID saiu.
+    // When the catalog changes (bank-meta-changed), drop filters on deleted or deactivated entries:
+    // the API rejects inactive filters. The array only changes (and reloads) if some ID was removed.
     const prune=(ids:number[],items:Array<{id:number}>)=>{const kept=keepValidIds(ids,items);return kept.length===ids.length?ids:kept;};
     const refresh=()=>{getMeta().then((meta)=>{if(active){setDisciplines(meta.disciplines);setTopics(meta.topics??[]);setSubtopics(meta.subtopics??[]);setCatalog(meta);
       setBoardIds((ids)=>prune(ids,meta.boards??[]));setOrganizationIds((ids)=>prune(ids,meta.organizations??[]));setContestIds((ids)=>prune(ids,meta.contests??[]));
@@ -188,7 +188,7 @@ export function QuestionBank() {
     }
   }
 
-  // Fecha o detalhe (se aberto) e abre o diálogo de exclusão, que consulta o impacto no servidor.
+  // Close the detail (if open) and open the delete dialog, which asks the server for the impact.
   function inspectDeletion(id:number){ setDetail(null); setDeleteId(id); }
   async function questionDeleted(){
     setDeleteId(null);

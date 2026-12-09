@@ -52,7 +52,7 @@ export function SimulationHistory() {
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : H.unavailable); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [page, revision]);
 
   async function inspect(id: number) {

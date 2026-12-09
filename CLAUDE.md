@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Test names, code comments and docs stay in pt-BR. Every new user-facing string goes into both catalogs (see *Internationalization* below).
+"Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Code comments are in English; existing test names and the docs stay in pt-BR. Every new user-facing string goes into both catalogs (see *Internationalization* below).
 
 It was exported from ChatGPT Sites and is being moved to the owner's own Cloudflare account (free plan), with Google OAuth instead of ChatGPT sign-in. `docs/infrastructure.md` lists every secret, binding and resource. Reports, guides and metadata from the ChatGPT Sites era (the vinext starter README, the self-hosting guide, the old Worker README, the "P3" step reports, the export origin) are kept for reference in `docs/archive/` and are out of date.
 

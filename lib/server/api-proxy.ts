@@ -4,7 +4,7 @@ import { LOCALE_HEADER, localeFromCookieHeader, type Locale } from "@/lib/i18n/c
 import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
 import { handleDemoRequest } from "@/lib/demo/handler";
 
-// Mensagens do próprio proxy, no idioma do cookie (inglês por padrão).
+// The proxy's own messages, in the cookie's locale (English by default).
 const PROXY_MESSAGES: Record<Locale, { unauthorized: string; upstreamAuth: string; timeout: string; transport: string }> = {
   en: {
     unauthorized: "Unauthorized access.",

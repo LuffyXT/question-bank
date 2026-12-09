@@ -1,7 +1,7 @@
 /**
- * Forma de um catálogo derivada do inglês: textos viram string e funções (interpolação,
- * plurais) mantêm a assinatura. Cada seção declara `ptBR: Widen<typeof en>`, então o
- * português precisa ter exatamente as mesmas chaves do inglês.
+ * Shape of a catalog derived from English: texts become string and functions (interpolation,
+ * plurals) keep their signature. Each section declares `ptBR: Widen<typeof en>`, so the
+ * Portuguese catalog must have exactly the same keys as the English one.
  */
 export type Widen<T> = T extends string
   ? string

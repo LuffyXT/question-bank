@@ -1,10 +1,10 @@
-// Workspace demo no navegador. Em uma sessão demo, components/demo/demo-runtime.tsx
-// instala installDemoInterceptor: todo fetch para /api/* da própria origem é
-// respondido aqui, pelo mesmo lib/demo/workspace.ts que o servidor usa, sobre
-// o estado salvo no IndexedDB deste navegador (lib/demo/storage.ts). Cada
-// navegador/perfil tem o seu próprio workspace; nada é enviado ao servidor.
-// Sessões owner nunca renderizam o DemoRuntime, então nunca chegam aqui.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Demo workspace in the browser. In a demo session, components/demo/demo-runtime.tsx
+// installs installDemoInterceptor: every same-origin fetch to /api/* is answered
+// here, by the same lib/demo/workspace.ts the server uses, over the state saved
+// in this browser's IndexedDB (lib/demo/storage.ts). Each browser profile has its
+// own workspace; nothing is sent to the server.
+// Owner sessions never render DemoRuntime, so they never get here.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import { localeFromCookieHeader, type Locale } from "../i18n/config.ts";
 import { DEFAULT_LOCALE } from "../i18n/default-locale.ts";

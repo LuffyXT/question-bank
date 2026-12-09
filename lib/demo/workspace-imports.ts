@@ -1,8 +1,8 @@
-// Importação no workspace demo: o mesmo fluxo de staging da API real
-// (worker/domain/api/imports/**, import-candidates/**): o texto é analisado
-// por lib/import-parser.ts, as candidatas ficam em revisão e, confirmadas,
-// viram questões do workspace local. Nada sai do navegador do visitante.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Import in the demo workspace: the same staging flow as the real API
+// (worker/domain/api/imports/**, import-candidates/**): lib/import-parser.ts
+// parses the text, candidates wait in review and, once confirmed, become
+// questions of the local workspace. Nothing leaves the visitor's browser.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import { cleanEntityName, isCatalogKind, normalizeEntityName, slugifyEntity } from "../entities.ts";
 import { IMPORT_BATCH_SIZE } from "../import-batch.ts";

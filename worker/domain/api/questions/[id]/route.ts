@@ -154,7 +154,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       if (!existing) return NextResponse.json({error:"Texto-base não encontrado."},{status:400});
       baseTextId = Number(existing.id);
     } else if (requestedBaseTextId && requestedBaseTextId === baseTextId && !baseTextContent) {
-      // Mesmo ID sem conteúdo: mantém o vínculo atual. Desvincular exige baseTextId vazio/null.
+      // Same ID without content: keep the current link. Unlinking needs an empty or null baseTextId.
     } else if (baseTextContent) {
       // Copy on edit: another question may use the same original base text.
       if (baseTextContent !== current.baseTextContent || baseTextTitle !== current.baseTextTitle) {
@@ -228,7 +228,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         ...(baseInsert ? [baseInsert] : []),
         updateQuestion,
         db.prepare("DELETE FROM question_options WHERE question_id = ?").bind(id),
-        // Uma instrução para até 26 alternativas: o D1 Free limita consultas por invocação.
+        // One statement for up to 26 options: D1 Free limits queries per invocation.
         db.prepare("INSERT INTO question_options (question_id, label, content, position) SELECT ?, json_extract(value,'$.label'), json_extract(value,'$.content'), json_extract(value,'$.position') FROM json_each(?) ORDER BY key")
           .bind(id, JSON.stringify(options.map((option: { label: string; content: string; position: number }) => ({ label: option.label, content: option.content, position: option.position })))),
         ...(regrade?.statements ?? []),

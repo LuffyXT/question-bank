@@ -25,7 +25,7 @@ type BaseTextDetail=BaseTextSummary&{content:string;images?:MediaAsset[]};
 type EditDraft={original:BaseTextDetail;title:string;content:string};
 type SearchIndexState="idle"|"loading"|"ready"|"error";
 
-/** Limite da listagem completa existente em GET /api/base-texts (usada só para a busca no conteúdo). */
+/** Cap of the full listing in GET /api/base-texts (used only for searching inside the content). */
 const SEARCH_INDEX_LIMIT=500;
 const baseTextFields=(item:BaseTextSummary&{content?:string},untitled:string)=>[item.title||untitled,item.content,item.id,`#${item.id}`];
 
@@ -43,7 +43,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
   const [editing,setEditing]=useState<EditDraft|null>(null);
   const [confirmContent,setConfirmContent]=useState(false);
   const [viewing,setViewing]=useState<BaseTextDetail|null>(null);
-  // Imagens salvas durante a edição (o upload/remoção no R2 é imediato, independente do botão Salvar).
+  // Images saved while editing (R2 upload and removal happen immediately, regardless of the Save button).
   const [editImages,setEditImages]=useState<MediaAsset[]|null>(null);
   const [searchIndex,setSearchIndex]=useState<BaseTextDetail[]>([]);
   const [indexState,setIndexState]=useState<SearchIndexState>("idle");
@@ -68,7 +68,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
     void load();
   },[load]);
 
-  // A listagem paginada traz só título e ID; o conteúdo é carregado uma única vez, na primeira busca.
+  // The paginated listing carries only title and ID; the content is loaded once, on the first search.
   const loadSearchIndex=useCallback(async()=>{
     setIndexState("loading");
     try{
@@ -85,9 +85,9 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
   const indexedHaystacks=useMemo(()=>searchIndex.map((item)=>({item:item as BaseTextSummary,haystack:searchHaystack(baseTextFields(item,T.untitled))})),[searchIndex,T]);
   const results=useMemo(()=>{
     if(!searching)return items;
-    // Enquanto o conteúdo não chega (ou se falhar), filtra a página atual por título e ID.
+    // Until the content arrives (or if it fails), filter the current page by title and ID.
     const pool=indexState==="ready"?indexedHaystacks:items.map((item)=>({item,haystack:searchHaystack(baseTextFields(item,T.untitled))}));
-    // O texto em edição continua visível mesmo que deixe de corresponder à busca.
+    // The passage being edited stays visible even if it no longer matches the search.
     return pool.filter(({item,haystack})=>item.id===editing?.original.id||matchesSearch(haystack,terms)).map(({item})=>item);
   },[searching,items,indexState,indexedHaystacks,terms,editing,T]);
 

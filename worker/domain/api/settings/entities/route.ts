@@ -209,8 +209,8 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (action !== "update") return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
-    // Edição completa em uma operação: nome, status, ordem de exibição e, em Assuntos/Subassuntos, o pai.
-    // Campos omitidos mantêm o valor atual (um cliente antigo que só renomeia não zera a ordem nem o status).
+    // Full edit in one operation: name, status, display order and, for topics and subtopics, the parent.
+    // Omitted fields keep their current value (an older client that only renames does not reset order or status).
     const name = cleanEntityName(body.name ?? source.name);
     const normalized = normalizeEntityName(name);
     if (name.length < 2 || !normalized) return NextResponse.json({ error: "Informe um nome válido, com pelo menos 2 caracteres." }, { status: 400 });
@@ -237,15 +237,15 @@ export async function PATCH(request: NextRequest) {
     else duplicate = await db.prepare("SELECT id FROM catalog_entities WHERE kind=? AND normalized_name=? AND id<>?").bind(kind, normalized, id).first();
     if (duplicate) return NextResponse.json({ error: kind === "topic" ? "Já existe um assunto com este nome nesta disciplina." : kind === "subtopic" ? "Já existe um subassunto com este nome neste assunto." : "Já existe uma entidade cadastrada com este nome." }, { status: 409 });
     const statements: D1PreparedStatement[] = [];
-    // Índices dos statements que movem questões, para informar quantas foram atualizadas.
+    // Indexes of the statements that move questions, to report how many were updated.
     const questionMoves: number[] = [];
     if (kind === "discipline") {
       statements.push(db.prepare("UPDATE disciplines SET name=?,slug=?,normalized_name=?,active=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name, slugifyEntity(name), normalized, active, sortOrder, id));
     } else if (kind === "topic") {
       const children = "SELECT id FROM subtopics WHERE topic_id=?";
       statements.push(db.prepare("UPDATE topics SET discipline_id=?,name=?,normalized_name=?,active=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(parentId, name, normalized, active, sortOrder, id));
-      // Os subassuntos acompanham o assunto pela FK topic_id; questões e candidatas recebem a nova disciplina
-      // (inclusive as ligadas só pelo subassunto) para não haver disciplina/assunto/subassunto incoerentes.
+      // Subtopics follow the topic through the topic_id FK; questions and candidates get the new discipline
+      // (including those linked only through the subtopic) so discipline, topic and subtopic never disagree.
       questionMoves.push(statements.push(db.prepare("UPDATE questions SET discipline_id=?,updated_at=CURRENT_TIMESTAMP WHERE topic_id=? AND discipline_id<>?").bind(parentId, id, parentId)) - 1);
       questionMoves.push(statements.push(db.prepare(`UPDATE questions SET discipline_id=?,topic_id=?,updated_at=CURRENT_TIMESTAMP WHERE subtopic_id IN (${children}) AND (topic_id IS NULL OR topic_id<>? OR discipline_id<>?)`).bind(parentId, id, id, id, parentId)) - 1);
       statements.push(db.prepare("UPDATE import_candidates SET discipline_id=?,topic_name=?,updated_at=CURRENT_TIMESTAMP WHERE topic_id=?").bind(parentId, name, id));

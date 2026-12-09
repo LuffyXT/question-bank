@@ -491,7 +491,7 @@ export const mediaAssets = sqliteTable(
     index("idx_media_base_order").on(table.baseTextId, table.sortOrder),
     index("idx_media_candidate_order").on(table.candidateId, table.sortOrder),
     index("idx_media_import_base_order").on(table.importBaseTextId, table.sortOrder),
-    // Exatamente um responsável: uma questão, texto-base, candidata ou texto-base temporário.
+    // Exactly one owner: a question, passage, import candidate or staged import passage.
     check("media_one_owner", sql`(
       (CASE WHEN ${table.questionId} IS NOT NULL THEN 1 ELSE 0 END) +
       (CASE WHEN ${table.baseTextId} IS NOT NULL THEN 1 ELSE 0 END) +

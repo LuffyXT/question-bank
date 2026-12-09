@@ -272,7 +272,7 @@ function loginPath(returnTo: string, error?: string): string {
   return `/auth/login${query ? `?${query}` : ""}`;
 }
 
-/** Idioma salvo no cookie (inglês por padrão), para o login e as respostas de /auth/*. */
+/** Locale saved in the cookie (English by default), for the login page and the /auth/* responses. */
 export function requestLocale(request: Request): Locale {
   return localeFromCookieHeader(request.headers.get("cookie")) ?? DEFAULT_LOCALE;
 }
@@ -399,7 +399,7 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
       if (!isGet) break;
       // Only an owner session skips the login page; a demo visitor may still sign in with Google.
       if ((await sessionIdentity(request, env, resolved.now()))?.role === "owner") return redirect(safeReturnTo(url.searchParams.get("return_to")));
-      // ?lang=en|pt-BR troca o idioma do login e grava a preferência (mesmo cookie da aplicação).
+      // ?lang=en|pt-BR switches the login locale and saves the preference (same cookie as the app).
       const chosen = resolveLocale(url.searchParams.get("lang"));
       const pageLocale = chosen ?? locale;
       return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined), 200, chosen ? [localeCookie(chosen, url.protocol === "https:")] : [], pageLocale, requestTheme(request));
@@ -483,7 +483,7 @@ export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, 
 <title>${escapeHtml(text.title)} · ${escapeHtml(text.appName)}</title>
 <link rel="icon" href="/favicon.svg">
 <style>
-/* Same values and self-hosted fonts as app/globals.css (Archival Paper, Carbon & Slate). */
+/* Same values and self-hosted fonts as app/globals.css (Paper, Carbon & Slate). */
 @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:400 600;font-display:swap;src:url("/fonts/source-serif-4-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 @font-face{font-family:"Source Serif 4";font-style:italic;font-weight:400 600;font-display:swap;src:url("/fonts/source-serif-4-italic-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 @font-face{font-family:"Source Sans 3";font-style:normal;font-weight:400 600;font-display:swap;src:url("/fonts/source-sans-3-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}

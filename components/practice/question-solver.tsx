@@ -86,8 +86,8 @@ export function QuestionSolver() {
   const [subtopicIds, setSubtopicIds] = useState<number[]>([]);
   const [sessionIds, setSessionIds] = useState("");
   const [available, setAvailable] = useState<number|null>(null);
-  // Busca de questões (enunciado, texto-base ou #ID): o texto digitado vai direto para a sessão;
-  // a contagem prévia espera uma pausa na digitação para não consultar a cada tecla.
+  // Question search (statement, passage or #ID): the typed text goes straight to the session;
+  // the preview count waits for a pause in typing so it does not query on every keystroke.
   const [questionSearch, setQuestionSearch] = useState("");
   const [countedSearch, setCountedSearch] = useState("");
   const [disciplineSearch, setDisciplineSearch] = useState("");
@@ -112,8 +112,8 @@ export function QuestionSolver() {
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState("");
-  // Exclusão durante o estudo: questões removidas saem do total da sessão; o resultado de cada
-  // questão respondida é lembrado para desfazer seu efeito no placar.
+  // Deleting during practice: removed questions leave the session total; each answered question's
+  // result is remembered so its effect on the score can be undone.
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [removedIds, setRemovedIds] = useState<number[]>([]);
   const outcomes = useRef(new Map<number, boolean>());
@@ -127,7 +127,7 @@ export function QuestionSolver() {
         setCatalog(payload);
       })
       .catch((reason) => setError(reason.message || S.filtersFailed));
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
   useEffect(() => {
@@ -144,7 +144,7 @@ export function QuestionSolver() {
       setAvailable(Number(payload.total)||0);setError("");
     }).catch((reason)=>{if(!controller.signal.aborted)setError(reason.message||S.countFailed);});
     return ()=>controller.abort();
-  // Os filtros são lidos na função abaixo, somente enquanto a configuração está aberta.
+  // The filters are read in the function below, only while the setup is open.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, reviewOnly, officialOnly, commentFilter, requestedIds, countedSearch]);
 
@@ -152,7 +152,7 @@ export function QuestionSolver() {
     if (!autoStart || autoStarted.current || sessionStarted) return;
     autoStarted.current = true;
     void startSession();
-  // A fila é definida pela URL no primeiro carregamento.
+  // The queue comes from the URL on the first load.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, sessionStarted]);
 
@@ -240,7 +240,7 @@ export function QuestionSolver() {
     },{rootMargin:"300px"});
     observer.observe(node);
     return ()=>observer.disconnect();
-  // A lista e a função de carga são intencionalmente derivadas do estado atual.
+  // The list and the load function are derived from the current state on purpose.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[sessionStarted,viewMode,loading,continuousDone,continuousQuestions,total]);
 
@@ -317,7 +317,7 @@ export function QuestionSolver() {
   async function questionDeleted(id: number) {
     setDeletingId(null);
     window.dispatchEvent(new Event("bank-meta-changed"));
-    // A tentativa da questão excluída também foi apagada: ela sai do placar e do total.
+    // The deleted question's attempt was deleted too: it leaves the score and the total.
     if (outcomes.current.has(id)) {
       if (outcomes.current.get(id)) setCorrect((value) => Math.max(0, value - 1));
       else setWrong((value) => Math.max(0, value - 1));
@@ -557,7 +557,7 @@ export function QuestionSolver() {
   );
 }
 
-/** Acesso discreto à edição e à exclusão da questão em estudo (ícones; rótulos visíveis em telas largas). */
+/** Low-key access to editing and deleting the current question (icons; labels visible on wide screens). */
 function SolverQuestionTools({ questionId, onDelete }: { questionId: number; onDelete: () => void }) {
   const S = useI18n().t.solver;
   return <CardAction className="solver-question-tools">

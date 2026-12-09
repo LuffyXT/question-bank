@@ -1,6 +1,6 @@
 import type { Widen } from "@/lib/i18n/widen";
 
-/** Aplicativo, títulos de página, navegação, sidebar, tema, idioma, termos comuns e valores canônicos. */
+/** App, page titles, navigation, sidebar, theme, language, common terms and canonical values. */
 export const en = {
   app: {
     name: "Question Bank",

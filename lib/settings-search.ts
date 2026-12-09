@@ -1,7 +1,7 @@
 /**
- * Busca local das abas de Configurações → Organização do banco.
- * Ignora maiúsculas/minúsculas e acentos (NFD) e exige que todos os termos
- * digitados apareçam em algum dos campos do item, em qualquer ordem.
+ * Local search for the catalog tabs in Settings.
+ * Ignores case and accents (NFD) and requires every typed term to appear in
+ * one of the item's fields, in any order.
  */
 
 export type SearchField = string | number | null | undefined;
@@ -22,7 +22,7 @@ export function searchTerms(query: string) {
   return normalized ? normalized.split(" ") : [];
 }
 
-/** Texto normalizado de um item; pré-calcule para listas grandes (ex.: conteúdo de textos-base). */
+/** Normalised text of an item; precompute it for large lists (e.g. passage content). */
 export function searchHaystack(fields: SearchField[]) {
   return fields
     .filter((field) => field !== null && field !== undefined && field !== "")
@@ -40,7 +40,7 @@ export function filterBySearch<T>(items: readonly T[], query: string, fields: (i
   return items.filter((item) => matchesSearch(searchHaystack(fields(item)), terms));
 }
 
-/** Como filterBySearch, mas os itens já marcados continuam na lista (primeiro), mesmo fora da busca. */
+/** Like filterBySearch, but already checked items stay in the list (first), even when they do not match. */
 export function filterKeepingSelected<T extends { id: number }>(items: readonly T[], query: string, fields: (item: T) => SearchField[], selected: readonly number[]) {
   const found = filterBySearch(items, query, fields);
   const kept = items.filter((item) => selected.includes(item.id) && !found.includes(item));

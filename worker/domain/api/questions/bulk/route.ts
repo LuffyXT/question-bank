@@ -40,8 +40,8 @@ export async function PATCH(request:NextRequest){
       if(action==="mark-review") await db.batch(ids.map((id)=>db.prepare("INSERT OR IGNORE INTO question_review_marks (question_id,updated_at) VALUES (?,CURRENT_TIMESTAMP)").bind(id)));
       else await db.prepare(`DELETE FROM question_review_marks WHERE question_id IN (${placeholders})`).bind(...idBindings).run();
     } else if(action==="status"){
-      // Anular (ou desanular) muda o gabarito efetivo: o histórico é reclassificado no mesmo batch,
-      // como na edição individual. O gabarito gravado é mantido, então desanular restaura a correção.
+      // Annulling (or un-annulling) changes the effective answer key: history is regraded in the same
+      // batch, as in the individual edit. The stored key is kept, so un-annulling restores the grading.
       const status=String(body.value);
       const current=await db.prepare(`SELECT id,status,answer_key AS answerKey FROM questions WHERE id IN (${placeholders})`).bind(...idBindings).all<{id:number;status:string;answerKey:string|null}>();
       const changes=(current.results??[])

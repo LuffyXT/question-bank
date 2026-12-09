@@ -1,9 +1,9 @@
-// Acervo do Modo Demo: 15 questões originais (Ciência da Computação, Cálculo,
-// Matemática Discreta e Física), 2 textos-base, cadastros, histórico de
-// tentativas e 1 simulado finalizado. Todo o conteúdo é em inglês; só os
-// valores canônicos da API (Ativa, Seguro, ACERTO, Finalizado...) ficam em
-// português. Nada aqui toca o D1 ou o R2: é tudo memória do Site Worker.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Demo mode content: 15 original questions (Computer Science, Calculus,
+// Discrete Mathematics and Physics), 2 passages, catalog entries, an attempt
+// history and 1 finished mock exam. All content is in English; only the
+// canonical API values (Ativa, Seguro, ACERTO, Finalizado...) stay in
+// Portuguese. Nothing here touches D1 or R2: it all lives in memory.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import { classifyAttempt } from "../attempt-result.ts";
 import { calculateMetrics } from "../study-metrics.ts";

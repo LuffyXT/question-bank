@@ -24,7 +24,7 @@ function GalleryImage({ image }: { image: MediaAsset }) {
   const className = "block max-w-full rounded-lg border bg-card p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   if (!src) return <span className={className} aria-label={label} role="img" style={{ minHeight: "5rem", minWidth: "5rem" }} aria-busy="true" />;
   return <a href={src} target="_blank" rel="noopener noreferrer" className={className} aria-label={label}>
-    {/* O otimizador remoto não pode buscar um endpoint privado sem a sessão do navegador. */}
+    {/* The remote image optimiser cannot fetch a private endpoint without the browser session. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img data-figure-paper src={src} alt={image.altText} loading="lazy" className="block max-h-80 max-w-full rounded object-contain" style={{ minHeight: "5rem" }} />
   </a>;

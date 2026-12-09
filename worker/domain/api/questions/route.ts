@@ -14,7 +14,7 @@ import { balancedCounts, selectedIds } from "@/lib/study-selection";
 import { parseQuestionYear } from "@/lib/year";
 import { questionSearchCondition } from "@/lib/server/question-search";
 
-// Mesmos aliases de questionSelect: a busca usa q, t (assunto) e bt (texto-base).
+// Same aliases as questionSelect: the search uses q, t (topic) and bt (passage).
 const QUESTION_FROM = "FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id LEFT JOIN base_texts bt ON bt.id=q.base_text_id";
 
 export const dynamic = "force-dynamic";
@@ -54,8 +54,8 @@ export async function GET(request: NextRequest) {
     const boardIds=idsFor("boardIds"), organizationIds=idsFor("organizationIds"), contestIds=idsFor("contestIds"), roleIds=idsFor("roleIds"), difficultyIds=idsFor("difficultyIds"), years=idsFor("years");
     if(!boardIds||!organizationIds||!contestIds||!roleIds||!difficultyIds||!years||years.some((year)=>year<1000||year>9999))return NextResponse.json({error:"Filtros de catálogo inválidos."},{status:400});
     const catalogFilters=[["board","board_id",boardIds],["organization","organization_id",organizationIds],["contest","contest_id",contestIds],["role","role_id",roleIds],["difficulty","difficulty_id",difficultyIds]] as const;
-    // Uma consulta por tipo de cadastro (não por ID): até 100 IDs em cada um dos cinco filtros caberiam
-    // mal no limite de consultas por invocação do D1.
+    // One query per catalog kind (not per ID): up to 100 IDs in each of the five filters would not fit
+    // D1's per-invocation query limit.
     for(const [kind,,ids] of catalogFilters){
       if(ids.length && Number((await db.prepare("SELECT COUNT(*) AS n FROM catalog_entities WHERE kind=? AND active=1 AND id IN (SELECT value FROM json_each(?))").bind(kind,JSON.stringify(ids)).first<{n:number}>())?.n)!==ids.length)
         return NextResponse.json({error:"Um filtro de catálogo está inativo ou não existe."},{status:400});
@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
     const page = Math.max(Number(params.get("page") || 1), 1);
 
     if (search) {
-      // Enunciado, texto-base (título e conteúdo), banca, cargo, assunto, comentário ou #ID.
+      // Statement, passage (title and content), exam board, role, topic, comment or #ID.
       conditions.push(search.sql);
       bindings.push(...search.bindings);
     }
@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
     }
     if (topicId) { conditions.push("q.topic_id = ?"); bindings.push(topicId); }
     if (subtopicId) { conditions.push("q.subtopic_id = ?"); bindings.push(subtopicId); }
-    // Lista em JSON (um parâmetro por filtro): o D1 aceita no máximo 100 parâmetros por consulta.
+    // JSON list (one parameter per filter): D1 accepts at most 100 parameters per query.
     for(const [column,ids] of [...catalogFilters.map(([,column,ids])=>[column,ids] as const),["year",years] as const]){
       if(ids.length){conditions.push(`q.${column} IN (SELECT value FROM json_each(?))`);bindings.push(JSON.stringify(ids));}
     }

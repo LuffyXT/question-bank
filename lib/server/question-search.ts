@@ -1,13 +1,13 @@
 import { searchTerms } from "@/lib/settings-search";
 
 /**
- * Busca de questões no servidor (Banco e Resolver), com a mesma regra da busca local
- * (lib/settings-search.ts): ignora maiúsculas e acentos e exige todos os termos, em qualquer ordem.
- * "#123" procura só o ID; um número sem "#" procura o ID ou o número no texto.
+ * Server-side question search (Bank and Practice), with the same rule as the local search
+ * (lib/settings-search.ts): ignores case and accents and requires every term, in any order.
+ * "#123" searches only the ID; a number without "#" searches the ID or the number in the text.
  *
- * O SQLite do D1 não remove acentos nem converte maiúsculas fora do ASCII, então o texto
- * pesquisado passa por lower() e por uma troca das letras acentuadas do português.
- * As consultas precisam dos aliases q (questions), t (topics) e bt (base_texts).
+ * D1's SQLite neither strips accents nor folds case outside ASCII, so the searched text goes
+ * through lower() and a replacement of the Portuguese accented letters.
+ * The queries need the aliases q (questions), t (topics) and bt (base_texts).
  */
 
 const ACCENTED: Array<[string, string]> = [
@@ -19,7 +19,7 @@ const ACCENTED: Array<[string, string]> = [
   ["ç", "c"], ["Ç", "c"], ["ñ", "n"], ["Ñ", "n"], ["ý", "y"], ["ÿ", "y"], ["Ý", "y"],
 ];
 
-/** Expressão SQL que normaliza `expression` como normalizeSearchText (minúsculas, sem acentos). */
+/** SQL expression that normalises `expression` like normalizeSearchText (lowercase, no accents). */
 export function normalizedSql(expression: string) {
   return ACCENTED.reduce((sql, [from, to]) => `replace(${sql},'${from}','${to}')`, `lower(${expression})`);
 }
@@ -28,7 +28,7 @@ const SEARCHED_TEXT = normalizedSql([
   "q.statement", "bt.title", "bt.content", "q.board", "q.role", "t.name", "COALESCE(q.comment, q.explanation)",
 ].map((column) => `COALESCE(${column},'')`).join(" || ' ' || "));
 
-/** Limite de termos: cada um vira uma condição, e o D1 aceita no máximo 100 parâmetros por consulta. */
+/** Term cap: each term becomes a condition, and D1 accepts at most 100 parameters per query. */
 export const MAX_SEARCH_TERMS = 8;
 
 const likeEscaped = (term: string) => term.replace(/[\\%_]/g, (char) => `\\${char}`);

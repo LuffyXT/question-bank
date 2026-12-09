@@ -9,7 +9,7 @@ import { messagesFor, type Messages } from "@/lib/i18n/messages";
 export type I18nValue = {
   locale: Locale;
   t: Messages;
-  /** Troca o idioma na hora; devolve false se o navegador recusou gravar a preferência. */
+  /** Switches the locale immediately; returns false if the browser refused to store the preference. */
   setLocale: (locale: Locale) => boolean;
   formatDate: (value: string | number | Date | null | undefined, options?: Intl.DateTimeFormatOptions) => string;
   formatDateTime: (value: string | number | Date | null | undefined) => string;
@@ -29,7 +29,7 @@ function valueFor(locale: Locale, setLocale: (locale: Locale) => boolean): I18nV
   };
 }
 
-// Fora do provider (ex.: testes que montam um componente isolado) vale o idioma padrão, sem troca.
+// Outside the provider (e.g. tests that mount a single component) the default locale applies, with no switching.
 const I18nContext = createContext<I18nValue>(valueFor(DEFAULT_LOCALE, () => false));
 
 function readStoredLocale(): Locale | null {
@@ -37,23 +37,23 @@ function readStoredLocale(): Locale | null {
 }
 
 function writeLocaleCookie(locale: Locale) {
-  try { document.cookie = localeCookie(locale, window.location.protocol === "https:"); } catch { /* cookie bloqueado: vale a sessão */ }
+  try { document.cookie = localeCookie(locale, window.location.protocol === "https:"); } catch { /* cookie blocked: the in-memory choice still applies */ }
 }
 
 /**
- * Idioma da interface. O servidor já renderiza no idioma do cookie (sem "flash" de outro
- * idioma); o localStorage sincroniza abas via StorageEvent. Montar não grava preferência.
+ * Interface locale. The server already renders in the cookie's locale (no flash of another
+ * language); localStorage keeps tabs in sync through StorageEvent. Mounting stores nothing.
  */
 export function I18nProvider({ initialLocale, children }: { initialLocale?: Locale; children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale ?? DEFAULT_LOCALE);
 
   useEffect(() => {
-    // Preferência salva só no localStorage (cookie apagado): adota e regrava o cookie.
-    // Lido depois da hidratação (o servidor não vê o localStorage), por isso o setState aqui.
+    // Preference saved only in localStorage (cookie cleared): adopt it and write the cookie again.
+    // Read after hydration (the server cannot see localStorage), hence the setState here.
     const stored = readStoredLocale();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (stored && stored !== locale) { setLocaleState(stored); writeLocaleCookie(stored); }
-    // Só na montagem: depois, a fonte é a escolha do usuário e o StorageEvent.
+    // On mount only: afterwards the source is the user's choice and the StorageEvent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

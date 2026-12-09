@@ -1,6 +1,6 @@
-// Rotas canônicas da interface (em inglês) e redirecionamento das rotas
-// legadas em português. Módulo puro: usado pelo gate do Site (site/auth.ts),
-// pela navegação e pelos componentes. Não altera /api/* nem /auth/*.
+// Canonical interface routes (in English) and redirects from the legacy
+// Portuguese routes. Pure module: used by the Site gate (site/auth.ts), the
+// navigation and the components. It does not touch /api/* or /auth/*.
 
 export const routes = {
   dashboard: "/",
@@ -20,14 +20,14 @@ export const routes = {
   settings: "/settings",
 } as const;
 
-/** Rota de edição de questão (`/questions/<id>/edit`). */
+/** Question edit route (`/questions/<id>/edit`). */
 export const EDIT_QUESTION_PATTERN = /^\/questions\/[^/]+\/edit\/?$/;
-/** Execução/revisão de um simulado (`/mock-exams/<id>`), exceto o histórico. */
+/** Taking or reviewing a mock exam (`/mock-exams/<id>`), except the history page. */
 export const MOCK_EXAM_PATTERN = /^\/mock-exams\/(?!history\/?$)[^/]+\/?$/;
 
 type LegacyRule = { pattern: RegExp; target: (match: RegExpMatchArray) => string };
 
-// A ordem importa: /simulados/historico vem antes de /simulados/[id].
+// Order matters: /simulados/historico comes before /simulados/[id].
 const LEGACY_RULES: readonly LegacyRule[] = [
   { pattern: /^\/resolver\/?$/, target: () => routes.practice },
   { pattern: /^\/simulados\/?$/, target: () => routes.mockExams },
@@ -45,7 +45,7 @@ const LEGACY_RULES: readonly LegacyRule[] = [
   { pattern: /^\/configuracoes\/?$/, target: () => routes.settings },
 ];
 
-/** Caminho canônico para uma rota legada em português, ou null se não for legada. */
+/** Canonical path for a legacy Portuguese route, or null if it is not legacy. */
 export function canonicalPathFor(pathname: string): string | null {
   for (const rule of LEGACY_RULES) {
     const match = pathname.match(rule.pattern);
@@ -55,8 +55,8 @@ export function canonicalPathFor(pathname: string): string | null {
 }
 
 /**
- * Destino do redirecionamento de uma URL legada (caminho canônico + querystring
- * + hash originais), ou null quando a URL já é canônica.
+ * Redirect target of a legacy URL (canonical path plus the original query string
+ * and hash), or null when the URL is already canonical.
  */
 export function legacyRedirectTarget(url: URL): string | null {
   const canonical = canonicalPathFor(url.pathname);

@@ -31,7 +31,7 @@ const inventory = [
   ]},
 ] as const satisfies ReadonlyArray<{ key: NavKey; items: ReadonlyArray<{ href: string; key: NavKey; icon: unknown }> }>;
 
-/** Grupos e itens com os rótulos do idioma informado. */
+/** Groups and items with labels in the given locale. */
 export function navigationFor(t: Messages) {
   return inventory.map((group) => ({
     key: group.key,
@@ -40,12 +40,12 @@ export function navigationFor(t: Messages) {
   }));
 }
 
-/** Rótulos no idioma padrão (sem provider). A interface usa navigationFor(t) com o idioma ativo. */
+/** Labels in the default locale (no provider). The interface uses navigationFor(t) with the active locale. */
 export const navigationGroups = navigationFor(messagesFor(DEFAULT_LOCALE));
 
 export function isNavigationActive(href: string, pathname: string) {
   if (href === routes.dashboard) return pathname === "/";
-  // /questions/new tem item próprio; a edição de questão pertence ao Banco.
+  // /questions/new has its own item; editing a question belongs to the Bank.
   if (href === routes.bank && EDIT_QUESTION_PATTERN.test(pathname)) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -59,7 +59,7 @@ export function navigationContext(pathname: string, t: Messages = messagesFor(DE
   return { section: group ? t.nav[group.key] : t.app.name, detail };
 }
 
-/** Título da página (aba do navegador) para a rota, no idioma informado. */
+/** Page title (browser tab) for the route, in the given locale. */
 export function pageTitleFor(pathname: string, t: Messages) {
   const titles = t.titles;
   if (EDIT_QUESTION_PATTERN.test(pathname)) return titles.editQuestion;

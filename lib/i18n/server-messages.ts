@@ -1,18 +1,18 @@
 import type { Locale } from "@/lib/i18n/config";
 
 /**
- * Mensagens que o servidor devolve ao usuário (erros, avisos, impacto de exclusão).
+ * Messages the server returns to the user (errors, warnings, deletion impact).
  *
- * O código do servidor continua escrevendo as mensagens em português, que é como elas
- * são comparadas e testadas internamente. Na saída, o Worker (worker/index.ts) passa a
- * resposta JSON por localizePayload com o idioma do cabeçalho x-locale: em inglês, só as
- * mensagens conhecidas são trocadas, e só em campos de mensagem (MESSAGE_KEYS). Valores
- * canônicos gravados no D1 (status, certeza, resultados) e conteúdo do usuário (nomes,
- * enunciados, textos-base) nunca passam por aqui. tests/i18n-server-messages.test.ts
- * confere que toda mensagem em português do servidor tem tradução.
+ * Server code keeps writing messages in Portuguese, which is how they are compared and
+ * tested internally. On the way out, the Worker (worker/index.ts) runs the JSON response
+ * through localizePayload with the locale from the x-locale header: in English, only known
+ * messages are replaced, and only in message fields (MESSAGE_KEYS). Canonical values stored
+ * in D1 (statuses, confidence, results) and user content (names, statements, passages)
+ * never pass through here. tests/i18n-server-messages.test.ts checks that every Portuguese
+ * server message has a translation.
  */
 const EXACT: Array<[string, string]> = [
-  // Genéricas e infraestrutura
+  // Generic and infrastructure
   ["Operação não encontrada.", "Operation not found."],
   ["Não encontrado.", "Not found."],
   ["A operação não pôde ser concluída. Tente novamente.", "The operation could not be completed. Please try again."],
@@ -36,7 +36,7 @@ const EXACT: Array<[string, string]> = [
   ["O Worker demorou além do limite para responder. Confira o estado salvo antes de tentar novamente.", "The API Worker took too long to respond. Check the saved state before trying again."],
   ["A comunicação entre Site e Worker falhou. Confira o estado salvo antes de tentar novamente.", "Communication between the Site and the API Worker failed. Check the saved state before trying again."],
   ["Sessão expirada. Entre novamente.", "Your session expired. Please sign in again."],
-  // Tentativas e histórico
+  // Attempts and history
   ["Não foi possível carregar o histórico.", "Could not load your history."],
   ["Resposta inválida.", "Invalid answer."],
   ["Questão não encontrada.", "Question not found."],
@@ -50,7 +50,7 @@ const EXACT: Array<[string, string]> = [
   ["A exclusão falhou e foi revertida. Atualize o Histórico antes de confirmar novamente.", "The deletion failed and was rolled back. Refresh History before confirming again."],
   ["Não foi possível confirmar o resultado da exclusão. Atualize o Histórico e confira os registros antes de enviar novamente.", "Could not confirm the result of the deletion. Refresh History and check the records before sending again."],
   ["Não foi possível validar a exclusão. Nenhuma tentativa foi excluída por esta solicitação.", "Could not validate the deletion. No attempt was deleted by this request."],
-  // Textos-base
+  // Passages
   ["Texto-base inválido.", "Invalid passage."],
   ["Texto-base não encontrado.", "Passage not found."],
   ["Não foi possível carregar os textos-base.", "Could not load passages."],
@@ -63,7 +63,7 @@ const EXACT: Array<[string, string]> = [
   ["As imagens do texto-base não foram removidas, então ele não foi excluído nem desvinculado. Alguma imagem pode já ter sido removida; tente novamente.", "The passage images were not removed, so the passage was neither deleted nor unlinked. Some image may already have been removed; please try again."],
   ["Texto-base excluído.", "Passage deleted."],
   ["Não foi possível excluir o texto-base. Nenhuma questão foi desvinculada; tente novamente.", "Could not delete the passage. No question was unlinked; please try again."],
-  // Classificação
+  // Classification
   ["Não foi possível carregar as classificações pendentes.", "Could not load pending classifications."],
   ["A classificação foi salva, mas houve falha ao preparar a resposta. Atualize a fila antes de enviar novamente.", "The classification was saved, but preparing the response failed. Refresh the queue before sending again."],
   ["A seleção ou o catálogo mudou durante a operação. Nenhuma alteração deste lote foi salva. Atualize a fila e revise os vínculos.", "The selection or the catalog changed during the operation. No change in this batch was saved. Refresh the queue and review the links."],
@@ -88,12 +88,12 @@ const EXACT: Array<[string, string]> = [
   ["A sugestão não identifica uma disciplina ativa inequívoca.", "The suggestion does not identify a single active subject."],
   ["O assunto sugerido está ambíguo ou inativo.", "The suggested topic is ambiguous or inactive."],
   ["Subassunto sugerido sem vínculo ativo inequívoco. Use o editor da questão para selecionar ou criar o cadastro.", "The suggested subtopic has no single active match. Use the question editor to select or create it."],
-  // Dashboard, estatísticas, caderno
+  // Dashboard, analytics, notebook
   ["Não foi possível carregar seu resumo de estudo.", "Could not load your study summary."],
   ["Não foi possível calcular as estatísticas.", "Could not calculate analytics."],
   ["Não foi possível carregar o caderno de erros.", "Could not load the error notebook."],
   ["Não foi possível alterar a marcação de revisão.", "Could not change the review mark."],
-  // Importação: candidatas e entidades
+  // Import: candidates and entities
   ["Candidato não encontrado.", "Candidate not found."],
   ["Este candidato não está mais em revisão.", "This candidate is no longer under review."],
   ["Esta pendência já foi resolvida. Atualize a revisão.", "This pending item was already resolved. Refresh the review."],
@@ -124,7 +124,7 @@ const EXACT: Array<[string, string]> = [
   ["Escolha um status válido para a questão.", "Choose a valid status for the question."],
   ["Não foi possível salvar a revisão desta questão.", "Could not save this question's review."],
   ["Classificação automática requer revisão.", "Automatic classification needs review."],
-  // Importação: lotes
+  // Import: batches
   ["Não foi possível carregar as importações.", "Could not load imports."],
   ["Envie no máximo 10 documentos por vez. Nenhum documento deste lote foi processado.", "Send at most 10 documents at a time. No document in this batch was processed."],
   ["Envie pelo menos um arquivo ou um texto para importar.", "Send at least one file or text to import."],
@@ -152,7 +152,7 @@ const EXACT: Array<[string, string]> = [
   ["Ação de importação inválida.", "Invalid import action."],
   ["Não foi possível atualizar a importação. Reabra a revisão para conferir o estado salvo antes de tentar novamente.", "Could not update the import. Reopen the review to check the saved state before trying again."],
   ["O assunto ou subassunto não pertence à hierarquia selecionada ou está inativo.", "The topic or subtopic does not belong to the selected hierarchy or is inactive."],
-  // Avisos do leitor de importação (lib/import-parser.ts)
+  // Import parser warnings (lib/import-parser.ts)
   ["Texto-base explícito não encontrado — revisão necessária.", "Explicit passage not found — needs review."],
   ["Enunciado não identificado.", "Question text not identified."],
   ["O gabarito não corresponde a uma alternativa — revisão necessária.", "The answer key does not match any option — needs review."],
@@ -165,14 +165,14 @@ const EXACT: Array<[string, string]> = [
   ["Nenhum gabarito foi encontrado no documento.", "No answer key was found in the document."],
   ["Há números de questão repetidos no documento. Use um número único por questão.", "The document has repeated question numbers. Use a unique number for each question."],
   ["Há identificadores de texto-base repetidos. Use um identificador único por texto-base.", "The document has repeated passage identifiers. Use a unique identifier for each passage."],
-  // Manutenção
+  // Maintenance
   ["Registros técnicos removidos. O histórico de estudo foi preservado.", "Technical logs removed. Your study history was kept."],
   ["Importação temporária não encontrada.", "Temporary import not found."],
   ["Esta importação já possui questões efetivadas e não pode ser tratada como staging temporário.", "This import already has confirmed questions and cannot be treated as temporary staging."],
   ["Importação temporária e seus candidatos foram removidos.", "The temporary import and its candidates were removed."],
   ["Ação de manutenção inválida.", "Invalid maintenance action."],
   ["Não foi possível concluir a manutenção.", "Could not complete maintenance."],
-  // Mídia
+  // Media
   ["A auditoria de mídia não pôde ser concluída. Nenhum dado foi alterado.", "The media audit could not be completed. No data was changed."],
   ["Seleção de imagens inválida.", "Invalid image selection."],
   ["A lista de imagens mudou. Atualize antes de ordenar.", "The image list changed. Refresh before reordering."],
@@ -209,7 +209,7 @@ const EXACT: Array<[string, string]> = [
   ["Muitas imagens para uma única auditoria; execute em lotes.", "Too many images for a single audit; run it in batches."],
   ["Configuração do R2 inválida.", "Invalid R2 configuration."],
   ["Não foi possível consultar objetos no R2.", "Could not query objects in R2."],
-  // Catálogo e Configurações
+  // Catalog and Settings
   ["Não foi possível carregar as configurações do banco agora.", "Could not load the bank settings right now."],
   ["Informe um nome válido para a disciplina.", "Enter a valid subject name."],
   ["Já existe uma entidade cadastrada com este nome.", "An entry with this name already exists."],
@@ -235,7 +235,7 @@ const EXACT: Array<[string, string]> = [
   ["Cadastro excluído.", "Entry deleted."],
   ["Confira os relacionamentos antes de excluir permanentemente.", "Review the relationships before deleting permanently."],
   ["A exclusão não foi concluída. Se havia imagens, consulte os relacionamentos antes de tentar novamente.", "The deletion was not completed. If there were images, review the relationships before trying again."],
-  // Questões
+  // Questions
   ["Seleção de questões inválida.", "Invalid question selection."],
   ["Selecione pelo menos uma questão.", "Select at least one question."],
   ["Selecione no máximo 500 questões por operação. Nenhuma questão foi alterada.", "Select at most 500 questions per operation. No question was changed."],
@@ -277,7 +277,7 @@ const EXACT: Array<[string, string]> = [
   ["A exclusão não foi concluída. Se havia imagens, alguma remoção pode ter sido realizada; consulte os relacionamentos e tente novamente.", "The deletion was not completed. If there were images, some may have been removed; review the relationships and try again."],
   ["Informe de 2 a 26 alternativas (A a Z).", "Enter 2 to 26 options (A to Z)."],
   ["Cada alternativa deve ter uma letra de A a Z e conteúdo não vazio.", "Each option needs a letter from A to Z and non-empty content."],
-  // Simulados
+  // Mock exams
   ["Não foi possível carregar os simulados.", "Could not load mock exams."],
   ["Seleção de filtros inválida.", "Invalid filter selection."],
   ["Seleção de disciplinas inválida.", "Invalid subject selection."],
@@ -298,7 +298,7 @@ const EXACT: Array<[string, string]> = [
   ["Alternativa inválida.", "Invalid option."],
   ["Ação de simulado inválida.", "Invalid mock exam action."],
   ["Não foi possível atualizar o simulado.", "Could not update the mock exam."],
-  // Impacto de exclusão (lib/server/deletion.ts): rótulos e consequências
+  // Deletion impact (lib/server/deletion.ts): labels and consequences
   ["Questões vinculadas", "Linked questions"],
   ["Respostas salvas", "Saved answers"],
   ["Tentativas do simulado", "Mock exam attempts"],
@@ -338,7 +338,7 @@ const EXACT: Array<[string, string]> = [
   ["Serão removidas do R2 e do D1.", "They will be removed from R2 and D1."],
   ["Serão removidos com esta disciplina.", "They will be removed with this subject."],
   ["Serão removidos com os assuntos desta disciplina.", "They will be removed with this subject's topics."],
-  // Lotes de importação no cliente (lib/import-batch.ts)
+  // Client-side import batches (lib/import-batch.ts)
   ["Falha não identificada.", "Unidentified failure."],
   ["A comunicação do sublote falhou; a gravação pode ter ocorrido. Atualize e confira antes de tentar novamente.", "The sub-batch request failed; it may have been saved. Refresh and check before trying again."],
   // Mensagens geradas no navegador (lib/client-file-extract.ts)
@@ -354,7 +354,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 const plural = (count: string, one: string, many: string) => (count === "1" ? one : many);
 
-/** Mensagens com valores interpolados: padrão em português → inglês. */
+/** Messages with interpolated values: Portuguese pattern → English. */
 const PATTERNS: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^(\d+) de (\d+) selecionadas processadas\. ([\s\S]+)$/, (done, total, reason) => `${done} of ${total} selected processed. ${localizeMessage(reason, "en")}`],
   [/^A exclusão de (\d+) tentativa\(s\) foi gravada, mas houve falha ao preparar a resposta\. Atualize o Histórico antes de enviar novamente\.$/, (n) => `Deleting ${n} ${plural(n, "attempt", "attempts")} was saved, but preparing the response failed. Refresh History before sending again.`],
@@ -383,21 +383,21 @@ const PATTERNS: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^O sublote não retornou resultado \(HTTP (\d+)\)\. Verifique o estado salvo antes de tentar novamente\.$/, (status) => `The sub-batch returned no result (HTTP ${status}). Check the saved state before trying again.`],
 ];
 
-/** Nomes gerados pelo servidor (não pelo usuário) que podem aparecer no campo name. */
+/** Names generated by the server (not by the user) that can appear in the name field. */
 const GENERATED_NAMES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^Simulado #(\d+)$/, (id) => `Mock exam #${id}`],
 ];
 
 const exact = new Map(EXACT);
 
-/** Campos que carregam mensagens do servidor. Nunca inclui conteúdo do usuário. */
+/** Fields that carry server messages. Never includes user content. */
 export const MESSAGE_KEYS = new Set(["error", "message", "reason", "warning", "warnings", "label", "consequence", "notice", "detail", "issues"]);
 
 export function hasServerTranslation(text: string) {
   return exact.has(text) || PATTERNS.some(([pattern]) => pattern.test(text));
 }
 
-/** Traduz uma mensagem conhecida do servidor; desconhecidas voltam como vieram. */
+/** Translates a known server message; unknown ones come back unchanged. */
 export function localizeMessage(text: string, locale: Locale): string {
   if (locale !== "en" || !text) return text;
   const direct = exact.get(text);
@@ -406,7 +406,7 @@ export function localizeMessage(text: string, locale: Locale): string {
     const match = pattern.exec(text);
     if (match) return render(...match.slice(1));
   }
-  // Mensagens compostas pelo cliente ("Erro X Detalhe Y") — traduz cada frase conhecida.
+  // Messages composed by the client ("Error X Detail Y"): translate each known sentence.
   const sentences = text.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú])/);
   if (sentences.length > 1) {
     const translated = sentences.map((sentence) => localizeMessage(sentence, locale));
@@ -423,7 +423,7 @@ function localizeName(text: string) {
   return text;
 }
 
-/** Percorre um JSON e traduz só as mensagens conhecidas nos campos de mensagem. */
+/** Walks a JSON value and translates only the known messages in message fields. */
 export function localizePayload<T>(value: T, locale: Locale, key?: string): T {
   if (locale !== "en") return value;
   if (typeof value === "string") {

@@ -30,7 +30,7 @@ export function Dashboard() {
         setData(payload);
       })
       .catch((reason) => setError(reason.message || loadFailed));
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
   return <DashboardView data={data} error={error} />;

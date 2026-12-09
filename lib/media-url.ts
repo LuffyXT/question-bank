@@ -1,11 +1,11 @@
-// Endereço de uma imagem para <img src> e para o link de ampliar.
+// Address of an image for <img src> and for the enlarge link.
 //
-// Fora da demo é sempre /api/media/:id (o navegador busca no servidor com o
-// cookie da sessão). Na demo, as imagens moram no IndexedDB do visitante, e um
-// <img> não passa pelo fetch interceptado: o DemoRuntime registra um resolvedor
-// que lê o binário pelo workspace local, e cada imagem vira um Object URL
-// (blob:) guardado aqui. IDs de mídia nunca são reaproveitados, então o cache
-// por ID não fica desatualizado.
+// Outside the demo it is always /api/media/:id (the browser fetches it from the
+// server with the session cookie). In the demo, images live in the visitor's
+// IndexedDB, and an <img> does not go through the intercepted fetch: DemoRuntime
+// registers a resolver that reads the binary through the local workspace, and
+// each image becomes an Object URL (blob:) cached here. Media IDs are never
+// reused, so the per-ID cache never goes stale.
 
 export const mediaPath = (id: number) => `/api/media/${id}`;
 

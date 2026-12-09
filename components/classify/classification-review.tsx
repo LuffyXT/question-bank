@@ -67,7 +67,7 @@ export function ClassificationReview() {
       .catch((reason) => active && setError(reason.message || K.loadFailed))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
   async function patch(body: Record<string, unknown>, success: string) {

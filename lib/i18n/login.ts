@@ -1,8 +1,8 @@
 import type { Locale } from "./config.ts";
 import type { Widen } from "./widen.ts";
 
-// Textos da tela de login e das respostas de /auth/* (site/auth.ts). Sem alias "@/":
-// site/auth.ts é carregado direto pelo Node nos testes.
+// Text of the login page and the /auth/* responses (site/auth.ts). No "@/" alias:
+// Node loads site/auth.ts directly in the tests.
 const en = {
   title: "Sign in",
   appName: "Question Bank",

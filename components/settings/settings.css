@@ -1,4 +1,4 @@
-/* Settings route only. Shared persistence, BaseTextSettings and foundation stay intact. */
+/* Settings page. */
 [data-settings] { container: settings / inline-size; min-width: 0; max-width: 100%; }
 [data-settings] :is(p,h2,h3,h4,label,strong,summary,li), [data-settings-dialog] :is(h2,p,li,button) { overflow-wrap: anywhere; }
 [data-settings] h2 { font: 500 1.35rem/1.35 var(--font-editorial); color: var(--foreground); }
@@ -55,7 +55,7 @@
 [data-settings] .settings-merge [data-slot=select-trigger] { flex: 1 1 16rem; }
 [data-settings] .settings-merge [data-searchable-select] { flex: 1 1 16rem; }
 [data-settings] .settings-base > [data-slot=card] { border: 0; border-radius: 0; background: none; padding: 0; gap: 0; box-shadow: none; margin-top: .75rem; }
-/* Duplicate title only: the panel h3 of the Textos-base tab already names the section. */
+/* Hide the duplicate title: the Passages tab's panel h3 already names the section. */
 [data-settings] .settings-base > [data-slot=card] > [data-slot=card-header] { display: none; }
 [data-settings] .settings-base [data-slot=card-content] { padding: 0; min-width: 0; }
 [data-settings] .settings-base [data-slot=card-content] > .rounded-xl { border: 0; border-radius: 0; border-top: 1px solid var(--border); padding: 1rem 0; min-width: 0; }

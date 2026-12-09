@@ -50,7 +50,7 @@ function eligibility(filters: SimulationFilters, allocation: Allocation, exclude
   } else if (filters.sourceMode === "official-external") {
     conditions.push("q.source_type IN ('Oficial', 'Material externo')");
   }
-  // Lista em JSON (um parâmetro por filtro): o D1 aceita no máximo 100 parâmetros por consulta.
+  // JSON list (one parameter per filter): D1 accepts at most 100 parameters per query.
   for(const [column,ids] of [["board_id",filters.boardIds],["organization_id",filters.organizationIds],["contest_id",filters.contestIds],["role_id",filters.roleIds],["difficulty_id",filters.difficultyIds],["year",filters.years]] as const){
     if(ids?.length){conditions.push(`q.${column} IN (SELECT value FROM json_each(?))`);bindings.push(JSON.stringify(ids));}
   }
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       if(raw!==undefined){
         const ids=Array.isArray(raw)?selectedIds(raw.map(String)):null;
         if(!ids||kind==="year"&&ids.some((year)=>year<1000||year>9999))return NextResponse.json({error:"Seleção de filtros inválida."},{status:400});
-        // Uma consulta por tipo de cadastro, não por ID (limite de consultas por invocação do D1).
+        // One query per catalog kind, not per ID (D1 per-invocation query limit).
         if(kind!=="year"&&ids.length&&Number((await db.prepare("SELECT COUNT(*) AS n FROM catalog_entities WHERE kind=? AND active=1 AND id IN (SELECT value FROM json_each(?))").bind(kind,JSON.stringify(ids)).first<{n:number}>())?.n)!==ids.length)
           return NextResponse.json({error:"Um filtro de catálogo está inativo ou não existe."},{status:400});
         filters[key]=ids;

@@ -3,7 +3,7 @@ import { en } from "@/lib/i18n/en";
 import { ptBR } from "@/lib/i18n/pt-BR";
 import type { Widen } from "@/lib/i18n/widen";
 
-/** Forma do catálogo, derivada do inglês (fonte primária dos tipos). */
+/** Shape of the catalog, derived from English (the primary source of the types). */
 
 export type Messages = Widen<typeof en>;
 

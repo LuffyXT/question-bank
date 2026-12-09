@@ -1,6 +1,6 @@
-// Tipos e helpers compartilhados pelo roteador do workspace demo
-// (lib/demo/workspace.ts) e pelos módulos de escrita e importação.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Types and helpers shared by the demo workspace router (lib/demo/workspace.ts)
+// and the write and import modules.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import { sqlTimestamp } from "./dataset.ts";
 import { entity, nextId, toQuestion, type DemoMediaOwner, type DemoSimulationRow, type DemoState } from "./state.ts";

@@ -1,8 +1,8 @@
-// Estado do workspace do Modo Demo: um objeto serializável (structured clone /
-// JSON) com as mesmas tabelas lógicas do D1. O navegador guarda uma cópia por
-// perfil em IndexedDB (lib/demo/storage.ts); o servidor cria uma cópia nova e
-// descartável a cada pedido. Nada aqui toca rede, D1 ou R2.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Demo workspace state: a serialisable object (structured clone / JSON) with the
+// same logical tables as D1. The browser keeps one copy per profile in IndexedDB
+// (lib/demo/storage.ts); the server builds a fresh, throwaway copy per request.
+// Nothing here touches the network, D1 or R2.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import type { EntityKind } from "../entities.ts";
 import type { MediaAsset, Question, QuestionOption } from "../types.ts";

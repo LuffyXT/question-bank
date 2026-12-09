@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-location-assign-relative-destination -- preserve the v24 direct navigation after save */
+/* eslint-disable @next/next/no-location-assign-relative-destination -- a full page load after saving shows the Bank with fresh server data */
 
 import "./question-form.css";
 
@@ -130,7 +130,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
   const [entityName,setEntityName]=useState("");
   const [entityBusy,setEntityBusy]=useState(false);
   const [entityError,setEntityError]=useState("");
-  // Estado salvo da questão em edição: base do aviso de troca de gabarito com tentativas registradas.
+  // Saved state of the question being edited: the basis for the warning about changing an answer key that already has attempts.
   const [original,setOriginal]=useState<{answerKey:string|null;attemptCount:number}|null>(null);
   const [deleting,setDeleting]=useState<number|null>(null);
 
@@ -172,7 +172,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
     return () => {
       active = false;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [editId]);
 
   const availableLabels = useMemo(() => form.options.map((option) => option.label), [form.options]);
@@ -610,7 +610,7 @@ function EntitySelect({label,noun,id,value,items,onChange,onCreate}:{label:strin
   return <Field label={label} htmlFor={id}><div className="qf-entity-controls"><SearchableSelect id={id} label={noun} value={value} items={items} noneLabel={t.form.notProvided} contentProps={{"data-question-form-select":""}} onChange={onChange} /><Button type="button" size="sm" variant="ghost" className="qf-entity-create" aria-label={create} title={create} onClick={onCreate}><Plus/><span className="sr-only">{create}</span></Button></div></Field>;
 }
 
-/** Gabarito que classifica as tentativas (mesma regra do servidor): anulada não tem gabarito. */
+/** Answer key that grades attempts (same rule as the server): an annulled question has none. */
 function effectiveKey(status: string, answerKey: string | null | undefined) {
   if (status === "Anulada") return null;
   const key = answerKey?.trim().toUpperCase() || null;

@@ -26,8 +26,8 @@ type Props = {
 };
 
 /**
- * Diálogo de edição completa de um cadastro de Organização do banco: nome, status, ordem de exibição e,
- * para Assuntos e Subassuntos, o pai. O componente é remontado a cada abertura (key no pai).
+ * Full edit dialog for a catalog entry in Settings: name, status, display order and, for topics and
+ * subtopics, the parent. The component is remounted on every opening (key in the parent).
  */
 export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSave }: Props) {
   const { t } = useI18n();
@@ -41,7 +41,7 @@ export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSa
   const [disciplineId, setDisciplineId] = useState(initialDiscipline);
   const [topicId, setTopicId] = useState(entity.kind === "subtopic" ? String(entity.parentId ?? "") : "");
 
-  // Só pais ativos podem receber cadastros, mas o pai atual continua listado mesmo se estiver inativo.
+  // Only active parents can receive entries, but the current parent stays listed even when inactive.
   const disciplines = useMemo(() => entities.filter((entry) => entry.kind === "discipline" && (entry.active || String(entry.id) === initialDiscipline)), [entities, initialDiscipline]);
   const topics = useMemo(() => entities.filter((entry) => entry.kind === "topic" && String(entry.parentId) === disciplineId && (entry.active || entry.id === entity.parentId)), [entities, disciplineId, entity.parentId]);
 

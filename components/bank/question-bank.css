@@ -1,4 +1,4 @@
-/* Banco only. Administrative density without changing shared components. */
+/* Bank page: administrative density. */
 [data-question-bank] { min-width: 0; container: bank / inline-size; }
 [data-question-bank] :is(h1,h2,p,label,summary), [data-bank-detail] :is(h2,h3,p,span) { overflow-wrap: anywhere; }
 .bank-search { padding-block: .25rem 1rem; border-block-end: 1px solid var(--border); margin-bottom: 1rem; }

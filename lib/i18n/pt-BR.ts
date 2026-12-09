@@ -12,7 +12,7 @@ import * as shared from "@/lib/i18n/sections/shared";
 import * as simulations from "@/lib/i18n/sections/simulations";
 import * as solver from "@/lib/i18n/sections/solver";
 
-/** Catálogo em português (pt-BR), com exatamente as mesmas chaves do inglês. */
+/** Portuguese (pt-BR) catalog, with exactly the same keys as English. */
 export const ptBR = {
   ...core.ptBR,
   ...bank.ptBR,

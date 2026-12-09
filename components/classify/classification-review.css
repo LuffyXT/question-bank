@@ -1,4 +1,4 @@
-/* Classification route only: no changes to catalog, saving or shared geometry. */
+/* Classify page. */
 [data-classification-review] { container: classification / inline-size; min-width: 0; max-width: 100%; }
 [data-classification-review] :is(p,h2,h3,h4,dt,dd,label,summary,li) { overflow-wrap: anywhere; }
 [data-classification-review] h2 { font: 500 1.35rem/1.35 var(--font-editorial); color: var(--foreground); }

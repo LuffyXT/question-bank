@@ -1,4 +1,4 @@
-/* Simulados. Local presentation only; shared reading and shell rules stay intact. */
+/* Mock exam pages (builder, runner and history). */
 [data-simulation-builder], [data-simulation-runner], [data-simulation-history] { min-width: 0; container-type: inline-size; }
 [data-simulation-builder] :is(h1,h2,p,a,label), [data-simulation-runner] :is(h1,h2,p,span), [data-simulation-history] :is(h1,h2,td) { overflow-wrap: anywhere; }
 .sim-loading { padding-block: 2rem; color: var(--muted-foreground); font-size: .875rem; }

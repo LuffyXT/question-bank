@@ -9,32 +9,32 @@ import { filterBySearch, type SearchField } from "@/lib/settings-search";
 export type SearchableOption = { id: number | string; name: string };
 
 type Props<T extends SearchableOption> = {
-  /** id do gatilho do Select (alvo do <Label htmlFor>). */
+  /** id of the Select trigger (target of <Label htmlFor>). */
   id?: string;
-  /** Nome do campo em minúsculas, usado na busca e nas mensagens ("banca", "disciplina"). */
+  /** Lowercase field name used in the search and messages ("exam board", "discipline"). */
   label: string;
   value: string;
   items: readonly T[];
   onChange: (value: string) => void;
-  /** Rótulo da opção que limpa o campo (campos opcionais). Sem ele, o campo não pode ser limpo. */
+  /** Label of the option that clears the field (optional fields). Without it the field cannot be cleared. */
   noneLabel?: string;
   placeholder?: string;
   disabled?: boolean;
-  /** Campos pesquisados; padrão: o nome. */
+  /** Fields searched; defaults to the name. */
   fields?: (item: T) => SearchField[];
-  /** Texto exibido para cada item; padrão: o nome. */
+  /** Text shown for each item; defaults to the name. */
   itemLabel?: (item: T) => string;
   searchId?: string;
   searchPlaceholder?: string;
   triggerProps?: Omit<ComponentProps<typeof SelectTrigger>, "id" | "children">;
-  /** Atributos do menu (ex.: data-question-form-select), mantidos para estilos e testes. */
+  /** Menu attributes (e.g. data-question-form-select), kept for styles and tests. */
   contentProps?: Record<string, string>;
 };
 
 /**
- * Seletor com busca local (ignora acentos e maiúsculas via filterBySearch): um campo de busca
- * filtra as opções do Select do projeto, que mantém o comportamento de teclado e o visual.
- * O item selecionado continua sempre na lista, mesmo fora do filtro.
+ * Select with a local search (ignores accents and case through filterBySearch): a search field
+ * filters the options of the project's Select, which keeps its keyboard behaviour and look.
+ * The selected item always stays in the list, even when it does not match.
  */
 export function SearchableSelect<T extends SearchableOption>({ id, label, value, items, onChange, noneLabel, placeholder, disabled, fields, itemLabel, searchId, searchPlaceholder, triggerProps, contentProps }: Props<T>) {
   const [query, setQuery] = useState("");

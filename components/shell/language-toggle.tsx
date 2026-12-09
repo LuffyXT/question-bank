@@ -7,7 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 
 const OPTIONS: Array<{ locale: Locale; short: string }> = [{ locale: "en", short: "EN" }, { locale: "pt-BR", short: "PT" }];
 
-/** Alternador discreto EN / PT da sidebar. A troca é imediata, sem recarregar a página. */
+/** Low-key EN / PT switch in the sidebar. The change is immediate, without reloading the page. */
 export function LanguageToggle() {
   const { locale, setLocale, t } = useI18n();
   const names: Record<Locale, string> = { en: t.language.english, "pt-BR": t.language.portuguese };

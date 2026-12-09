@@ -1,4 +1,4 @@
-/* Import route only. Actions never impose geometry on Radix checkboxes. */
+/* Import page. Actions never impose geometry on Radix checkboxes. */
 [data-question-importer] { container: importer / inline-size; min-width: 0; max-width: 100%; }
 [data-question-importer] :is(h2,h3,h4,p,label,summary) { overflow-wrap: anywhere; }
 [data-question-importer] :is(h2,h3,h4) { color: var(--foreground); }

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-/** Campo de busca local das abas de Organização do banco (Configurações). */
+/** Local search field for the catalog tabs in Settings. */
 export function SettingsSearch({query,onQueryChange,label,placeholder,summary}:{query:string;onQueryChange:(value:string)=>void;label:string;placeholder:string;summary?:string}){
   const { t } = useI18n();
   return <div className="settings-search" role="search">
@@ -20,7 +20,7 @@ export function SettingsSearch({query,onQueryChange,label,placeholder,summary}:{
   </div>;
 }
 
-/** Estado vazio da busca: diferente de "nenhum cadastro", oferece limpar o filtro. */
+/** Empty search result: unlike "no entries", it offers to clear the filter. */
 export function SettingsSearchEmpty({query,onClear,noun}:{query:string;onClear:()=>void;noun?:string}){
   const { t } = useI18n();
   return <div className="settings-empty settings-search-empty" role="status"><p>{t.settingsSearch.empty(noun ?? t.settingsSearch.defaultNoun, query.trim())}</p><Button type="button" size="sm" variant="outline" onClick={onClear}><X aria-hidden="true" /> {t.settingsSearch.clear}</Button></div>;

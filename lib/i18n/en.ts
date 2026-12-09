@@ -12,7 +12,7 @@ import * as shared from "@/lib/i18n/sections/shared";
 import * as simulations from "@/lib/i18n/sections/simulations";
 import * as solver from "@/lib/i18n/sections/solver";
 
-/** Catálogo em inglês, idioma nativo e fonte das chaves (lib/i18n/messages.ts). */
+/** English catalog: the native language and the source of the keys (lib/i18n/messages.ts). */
 export const en = {
   ...core.en,
   ...bank.en,

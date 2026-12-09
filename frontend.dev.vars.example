@@ -1,11 +1,11 @@
-# MODELO do .dev.vars LOCAL do Site (raiz do repo). Sem valores reais; não é carregado automaticamente.
-# Em produção nada disto existe: os secrets vão por `wrangler secret put` e a API é o Service Binding.
+# Template for the Site's local, git-ignored .dev.vars (repo root). No real values; it is not loaded automatically.
+# None of this exists in production: secrets go through `wrangler secret put` and the API is the Service Binding.
 BANCO_QUESTOES_API_URL="http://127.0.0.1:8787/"
-BANCO_QUESTOES_API_SECRET="MESMO_VALOR_DE_API_SHARED_SECRET_EM_worker/.dev.vars"
-SESSION_SECRET="GERE_64_CARACTERES_ALEATORIOS"
+BANCO_QUESTOES_API_SECRET="SAME_VALUE_AS_API_SHARED_SECRET_IN_worker/.dev.vars"
+SESSION_SECRET="GENERATE_64_RANDOM_CHARACTERS"
 LOCAL_MOCK_AUTH="1"
-# Opcional, só para testar o Google de verdade em localhost (cadastre também
-# http://localhost:5173/auth/google/callback no Google Cloud Console):
+# Optional, only to test real Google sign-in on localhost (also register
+# http://localhost:5173/auth/google/callback in the Google Cloud Console):
 # GOOGLE_CLIENT_ID="..."
 # GOOGLE_CLIENT_SECRET="..."
 # ALLOWED_GOOGLE_EMAIL="..."

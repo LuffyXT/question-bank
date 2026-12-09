@@ -5,8 +5,8 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { Input } from "@/components/ui/input";
 
 /**
- * Campo de busca local compacto (seletores e filtros): ícone, botão de limpar e Esc para limpar.
- * Esc só é consumido quando há texto, para não fechar diálogos ou menus sem necessidade.
+ * Compact local search field (selects and filters): icon, clear button and Esc to clear.
+ * Esc is consumed only when there is text, so it does not close dialogs or menus needlessly.
  */
 export function FilterSearchInput({ id, label, value, onChange, placeholder, className = "" }: {
   id?: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string; className?: string;
@@ -26,8 +26,8 @@ export function FilterSearchInput({ id, label, value, onChange, placeholder, cla
 }
 
 /**
- * Para onEscapeKeyDown de diálogos Radix: o diálogo escuta Esc antes do campo, então, com texto na
- * busca, Esc só limpa a busca e o diálogo continua aberto.
+ * For onEscapeKeyDown of Radix dialogs: the dialog hears Esc before the field, so while the search
+ * has text, Esc only clears it and the dialog stays open.
  */
 export function keepEscapeForSearch(event: KeyboardEvent) {
   const target = event.target as HTMLInputElement | null;

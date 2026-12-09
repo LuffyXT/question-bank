@@ -1,7 +1,7 @@
-// Escritas do workspace demo. Cada rota repete as validações, as regras de
-// integridade e o formato de resposta da rota real em worker/domain/api/**,
-// mas altera o DemoState em memória em vez do D1/R2.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Writes of the demo workspace. Each route repeats the validation, integrity
+// rules and response shape of the real route in worker/domain/api/**, but
+// changes the in-memory DemoState instead of D1/R2.
+// No "@/" alias: Node loads this module directly in the tests.
 
 import { classifyAttempt } from "../attempt-result.ts";
 import { cleanEntityName, normalizeEntityName, slugifyEntity, type EntityKind } from "../entities.ts";
@@ -189,7 +189,7 @@ const questionUpdate: Route = async (ctx, { body, id }) => {
     if (!state.baseTexts.some((entry) => entry.id === requestedBaseTextId)) return fail("Texto-base não encontrado.");
     baseTextId = requestedBaseTextId;
   } else if (requestedBaseTextId && requestedBaseTextId === baseTextId && !baseTextContent) {
-    // Mesmo ID sem conteúdo: mantém o vínculo atual.
+    // Same ID without content: keep the current link.
   } else if (baseTextContent) {
     // Copy on edit: another question may use the same original base text.
     if (baseTextContent !== current.baseTextContent || baseTextTitle !== current.baseTextTitle) {

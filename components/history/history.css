@@ -1,4 +1,4 @@
-/* Histórico only. Keep global navigation, Radix controls and data contracts intact. */
+/* History page. */
 [data-history] { container: history / inline-size; min-width: 0; max-width: 100%; }
 [data-history] :is(p,h2,h3,dt,dd,label,summary,time) { overflow-wrap: anywhere; }
 [data-history] .history-section-heading { display: grid; gap: .5rem; }

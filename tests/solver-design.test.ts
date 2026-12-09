@@ -20,7 +20,7 @@ test("Resolver preserva largura v38, espaçamento v35, alinhamento e isolamento 
   assert.doesNotMatch(css,/\[data-solver-session\]\.study-page \{ max-width: 100%;/);
   assert.match(css,/\[data-solver-session\] \.study-base:first-child \{ padding-top: 0; border-top: 0;/);
   assert.match(css,/grid-template-columns: auto 1.75rem minmax\(0,1fr\)/);
-  const added=css.split("/* Resolver only:")[1].split("/* Dashboard composition.")[0];
+  const added=css.split("/* Practice page reading layout.")[1].split("/* Dashboard composition.")[0];
   assert.doesNotMatch(added, /#[a-f\d]{3,8}\b|max-width: 68ch|animation|transition-all/);
   const compiled=(await compiledDesignCss()).css;
   assert.match(compiled,/\[data-solver-session\] \.solver-progress > div[^}]*transition: none/);

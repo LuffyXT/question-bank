@@ -119,7 +119,7 @@ export function QuestionImporter() {
     const previous = currentImport.current;
     let saved: { preparationIds?: number[]; selectedCandidateIds?: number[]; stage?: "review"|"conference"|"conclusion"; conferenceVisited?: boolean } | null = null;
     if (previous?.id !== next.id) {
-      try { saved = JSON.parse(sessionStorage.getItem(`import-selection:${next.id}`) || "null"); } catch { /* Sessão antiga inválida. */ }
+      try { saved = JSON.parse(sessionStorage.getItem(`import-selection:${next.id}`) || "null"); } catch { /* An old, invalid saved selection is ignored. */ }
     }
     setSelectedCandidateIds((ids) => previous?.id === next.id
       ? conferenceVisited ? preserveConferenceSelection(next.candidates, ids) : reconcileImportSelection(previous.candidates, next.candidates, ids)
@@ -167,7 +167,7 @@ export function QuestionImporter() {
       window.removeEventListener("bank-meta-changed", refreshMeta);
       active = false;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
   async function startImport(event: FormEvent) {

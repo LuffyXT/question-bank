@@ -1,8 +1,8 @@
-// Figuras do Modo Demo: SVG gerado aqui mesmo, sem R2. Cada figura tem fundo
-// claro próprio ("papel") e traço escuro, legível nos temas claro e escuro.
-// As coordenadas são calculadas a partir dos mesmos números dos enunciados
-// (lib/demo/dataset.ts); os testes conferem rótulos e valores.
-// Sem alias "@/": o módulo é carregado direto pelo Node nos testes.
+// Demo mode figures: SVG generated right here, without R2. Each figure has its
+// own light "paper" background and dark strokes, readable in light and dark themes.
+// The coordinates come from the same numbers as the statements
+// (lib/demo/dataset.ts); the tests check labels and values.
+// No "@/" alias: Node loads this module directly in the tests.
 
 export type DemoMediaOwner = "question" | "baseText";
 
@@ -38,7 +38,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 
 // ------------------------------------------------------------ graph (passage 1)
 
-/** Arestas do grafo G do texto-base de Algoritmos: origem, destino e peso. */
+/** Edges of graph G in the Algorithms passage: source, target and weight. */
 export const DEMO_GRAPH_EDGES: ReadonlyArray<readonly [string, string, number]> = [
   ["S", "A", 2], ["S", "B", 5], ["B", "A", -4], ["A", "C", 4], ["C", "T", 1], ["B", "T", 9],
 ];

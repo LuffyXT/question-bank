@@ -35,7 +35,7 @@ export function AppShell({ children, demoMode = false }: { children: React.React
   const context = navigationContext(pathname, t);
   const navigationGroups = navigationFor(t);
   useWebMcpTools();
-  // Ao trocar de idioma sem recarregar, a aba do navegador acompanha (o SSR já vem no idioma do cookie).
+  // When the locale changes without a reload, the browser tab follows (SSR already uses the cookie's locale).
   useEffect(() => {
     const title = pageTitleFor(pathname, t);
     document.title = title ? `${title} · ${t.app.name}` : t.app.name;

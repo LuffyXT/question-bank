@@ -2,8 +2,8 @@ import type {MetaCatalog} from "@/lib/types";
 
 const entries=new Map<string,{until:number;promise:Promise<MetaCatalog>}>();
 const ttl=45_000;
-// Sem imports (tests/client-meta.test.ts executa este arquivo isolado): o idioma vem do
-// <html lang> que o I18nProvider mantém; fora do navegador vale o português original.
+// No imports (tests/client-meta.test.ts runs this file on its own): the locale comes from the
+// <html lang> that I18nProvider maintains; outside the browser the original Portuguese applies.
 function loadFailedMessage(){return typeof document!=="undefined"&&document.documentElement.lang==="en"?"Could not load the catalog entries.":"Não foi possível carregar os cadastros.";}
 export function invalidateMeta(){entries.clear();}
 if(typeof window!=="undefined")window.addEventListener("bank-meta-changed",invalidateMeta);

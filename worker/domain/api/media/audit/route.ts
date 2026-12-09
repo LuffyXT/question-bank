@@ -6,7 +6,7 @@ import { listMediaObjectKeys } from "@/lib/server/r2-media";
 
 export const dynamic="force-dynamic";
 
-// Consulta explícita, sem alterar nenhum objeto ou dado real.
+// Explicit read-only check: no object or real data is changed.
 export async function GET(){
   if(!await getSessionUser())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
   try{

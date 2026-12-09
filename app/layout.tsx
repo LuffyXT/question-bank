@@ -14,7 +14,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-// Idioma do cookie (ou inglês): o SSR já sai no idioma certo, sem "flash" de outro idioma.
+// Locale from the cookie (or English): SSR already renders in the right language, with no flash of another one.
 export async function generateMetadata(): Promise<Metadata> {
   const t = messagesFor(await serverLocale());
   return {

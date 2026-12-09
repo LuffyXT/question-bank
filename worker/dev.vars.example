@@ -1,2 +1,2 @@
-# MODELO: usar somente no ambiente local apropriado do Worker.
-API_SHARED_SECRET="SUBSTITUA_LOCALMENTE_PELO_MESMO_SEGREDO_DO_FRONTEND"
+# Template for the API Worker's local, git-ignored worker/.dev.vars. No real values here.
+API_SHARED_SECRET="SAME_VALUE_AS_BANCO_QUESTOES_API_SECRET_IN_.dev.vars"

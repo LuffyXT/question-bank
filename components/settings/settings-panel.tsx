@@ -32,17 +32,17 @@ type SettingsPayload = {
   error?: string;
 };
 
-/** Tipo de cadastro e a chave do rótulo traduzido em t.catalog. */
+/** Catalog kind and the key of its translated label in t.catalog. */
 const kinds = [
   ["discipline", "subjects"], ["topic", "topics"], ["subtopic", "subtopics"],
   ["board", "boards"], ["organization", "organizations"], ["contest", "contests"],
   ["role", "roles"], ["difficulty", "difficulties"],
 ] as const;
 
-/** Abas do menu lateral: os cadastros acima e, por último, os textos-base definitivos. */
+/** Side menu tabs: the catalog kinds above and, last, the saved passages. */
 const BASE_TEXT_TAB = "base-text";
 const tabs = [...kinds, [BASE_TEXT_TAB, "passages"]] as const;
-/** Cadastros por requisição de exclusão em lote: cada um consome várias consultas (limite de 50 por invocação no D1 Free). */
+/** Entries per bulk delete request: each one costs several queries (D1 Free allows 50 per invocation). */
 const BULK_ENTITY_BATCH = 5;
 
 export function SettingsPanel() {
@@ -232,7 +232,7 @@ export function SettingsPanel() {
             {selected.length>1 ? <details className="settings-merge"><summary>{S.mergeSummary}</summary><div><GitMerge className="size-4 text-muted-foreground" aria-hidden="true"/><SearchableSelect id={`settings-merge-${entity.id}`} label={S.mergeNoun} value={mergeTargets[entity.id]||""} items={selected.filter((entry)=>entry.id!==entity.id)} placeholder={S.mergeInto} fields={(entry)=>[entry.name,entry.parentName]} itemLabel={(entry)=>entry.parentName?`${entry.name} · ${entry.parentName}`:entry.name} searchPlaceholder={S.mergeSearch} triggerProps={{"aria-label":S.mergeTarget(entity.name)}} contentProps={{"data-settings-select":""}} onChange={(value)=>setMergeTargets((current)=>({...current,[entity.id]:value}))}/><Button size="sm" variant="secondary" onClick={()=>merge(entity)} disabled={busy||!mergeTargets[entity.id]}><Check aria-hidden="true" /> {S.confirmMergeButton}</Button></div></details>:null}
           </article>)}</div>
           </>}
-          {/* Sempre montado (oculto fora da aba) para preservar rascunhos ao alternar entre as abas. */}
+          {/* Always mounted (hidden outside its tab) so drafts survive switching tabs. */}
           <div className="settings-base" hidden={!isBaseTextTab}><BaseTextSettings query={isBaseTextTab?query:""} onClearQuery={()=>setQuery("")} /></div>
         </div>
       </div>

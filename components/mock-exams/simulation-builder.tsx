@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-location-assign-relative-destination -- preserve the v24 direct navigation */
+/* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-location-assign-relative-destination -- plain links and a full page load open mock exams with fresh server data */
 
 import "./simulations.css";
 
@@ -72,7 +72,7 @@ export function SimulationBuilder() {
       setCatalog(meta);
       setSimulations(history.simulations || []);
     }).catch(() => toast.error(B.loadFailed)).finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- só o texto de erro depende do idioma; trocar o idioma não recarrega os dados
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
   function changeAllocation(key: number, field: "disciplineId" | "topicId" | "subtopicId" | "quantity", value: string) {

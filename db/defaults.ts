@@ -2,7 +2,7 @@ import { getD1 } from "./index";
 import { normalizeEntityName } from "@/lib/entities";
 
 // Legacy rows may predate normalized names. Never seed or delete user categories
-// while loading pages: categories are managed exclusively in Configurações.
+// while loading pages: categories are managed only in Settings.
 export async function ensureDefaultDisciplines() {
   const db = getD1();
   const [disciplineRows, topicRows] = await db.batch<{ id: number; name: string }>([

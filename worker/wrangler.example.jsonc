@@ -1,16 +1,16 @@
 {
-  // Modelo para uma NOVA instalação. Copie para projeto/worker/wrangler.novo.jsonc.
-  // Os placeholders precisam ser preenchidos; não use este modelo sem edição.
-  "name": "SEU-NOME-DE-WORKER",
+  // Template for a new installation of the API Worker (the real config is worker/wrangler.jsonc).
+  // Fill in every placeholder before using it.
+  "name": "YOUR-WORKER-NAME",
   "main": "./dist/index.js",
   "compatibility_date": "2026-05-22",
   "d1_databases": [{
     "binding": "DB",
-    "database_name": "SEU-NOME-DE-BANCO",
-    "database_id": "SEU-UUID-D1"
+    "database_name": "YOUR-D1-DATABASE-NAME",
+    "database_id": "YOUR-D1-DATABASE-UUID"
   }],
   "r2_buckets": [{
     "binding": "MEDIA",
-    "bucket_name": "SEU-NOME-DE-BUCKET"
+    "bucket_name": "YOUR-R2-BUCKET-NAME"
   }]
 }

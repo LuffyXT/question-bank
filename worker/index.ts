@@ -76,9 +76,9 @@ function authorized(request: Request, secret: string): boolean {
 }
 
 /**
- * Idioma da resposta: cabeçalho x-locale enviado pelo proxy do Site (inglês por padrão).
- * As mensagens são escritas em português no código e traduzidas aqui, na saída, só nos
- * campos de mensagem (lib/i18n/server-messages.ts). Valores canônicos não mudam.
+ * Response locale: the x-locale header sent by the Site proxy (English by default).
+ * Messages are written in Portuguese in the code and translated here, on the way out, only in
+ * message fields (lib/i18n/server-messages.ts). Canonical values never change.
  */
 function responseLocale(request: Request): Locale {
   return resolveLocale(request.headers.get(LOCALE_HEADER)) ?? DEFAULT_LOCALE;
