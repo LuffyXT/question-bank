@@ -18,7 +18,7 @@ npm run dev            # vinext dev server with HMR, port 5173 (portable profile
 npm run build          # Site build -> dist/client + dist/server (dist/server/wrangler.json)
 node worker/build.mjs  # API Worker build -> worker/dist/index.js
 npm run lint
-npx tsc --noEmit       # must report 0 errors; treat any error as a regression
+npm run typecheck      # tsc --noEmit; must report 0 errors; treat any error as a regression
 npm test               # = test:site: every tests/*.test.ts except worker-integration
 npm run test:worker    # builds the API Worker and runs it in Miniflare with throwaway D1/R2
 npm run db:generate    # drizzle-kit migration after editing db/schema.ts
