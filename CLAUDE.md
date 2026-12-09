@@ -150,7 +150,7 @@ The gate (`gateRequest` in `site/auth.ts`) answers a legacy GET/HEAD with a 308 
 - migrations or SQL against a remote D1: `wrangler d1 execute` / `d1 migrations apply` / `d1 export` without `--local`, or any `--remote`;
 - seeds, data imports or bulk writes or deletes against a live API;
 - resets or cleanups of D1 or R2, including `scripts/production-reset*.sql`;
-- the remote QA and verification scripts (`scripts/qa-worker-remote.mjs`, `scripts/verify-remote-worker.mjs`);
+- any script or ad-hoc request that calls the deployed API Worker or Site (remote QA, smoke or verification runs);
 - changing secrets or vars (`wrangler secret put/delete`).
 
 Approval for one of these actions doesn't carry over to the next one. When unsure whether a command touches production, ask first. Local work (`npm run dev`, Miniflare tests, `--local` D1 commands) needs no confirmation. The Cloudflare MCP connection is read-only by choice; keep it that way.
