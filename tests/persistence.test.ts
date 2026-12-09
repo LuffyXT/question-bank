@@ -17,9 +17,12 @@ function fixture() {
   for (const file of readdirSync("drizzle").filter((file)=>file.endsWith(".sql")).sort()) sqlite.exec(readFileSync(`drizzle/${file}`,"utf8"));
   let failure: RegExp | null = null;
   let queryCount = 0;
+  // D1 bills a db.batch() as one query against the 50-per-invocation limit: count those separately.
+  let d1Queries = 0, inBatch = false;
   function prepare(sql: string, args: unknown[] = []) {
     function execute() {
       queryCount++;
+      if(!inBatch) d1Queries++;
       if(failure?.test(sql)) { failure=null; throw new Error("QA injected storage failure"); }
       // Match D1's SQL-error boundary (including errors deliberately raised by
       // transactional guards); a raw node:sqlite error has a different envelope.
@@ -32,9 +35,11 @@ function fixture() {
     return {bind:(...values:unknown[])=>prepare(sql,values), first:async()=>execute().results[0]??null, all:async()=>execute(), run:async()=>execute(), execute};
   }
   const d1 = {prepare, batch:async(statements:ReturnType<typeof prepare>[])=>{
+    d1Queries++;inBatch=true;
     sqlite.exec("BEGIN");
     try { const result=statements.map((statement)=>statement.execute());sqlite.exec("COMMIT");return result; }
     catch(error){sqlite.exec("ROLLBACK");throw error;}
+    finally{inBatch=false;}
   }};
   const cache = new Map<string,unknown>();
   const nativeRequire = createRequire(import.meta.url);
@@ -57,10 +62,10 @@ function fixture() {
     return compiledModule.exports;
   }
   async function call(route:string,method:string,body?:unknown,id?:number,query="") {
-    queryCount=0;
+    queryCount=0;d1Queries=0;
     const handler=load(route)[method];
     const response=await handler({json:async()=>body,nextUrl:new URL(`http://qa.local/${id??""}${query}`)},{params:Promise.resolve({id:String(id)})});
-    return {status:response.status,body:await response.json() as ApiBody,queries:queryCount};
+    return {status:response.status,body:await response.json() as ApiBody,queries:queryCount,d1Queries};
   }
   async function entity(kind:string,name:string,parentId?:number) {
     const result=await call("app/api/settings/entities/route.ts","POST",{kind,name,parentId});
@@ -704,7 +709,14 @@ test("finalização de simulado reverte tudo em falha e é idempotente",async(t)
 
 test("importação com 130 candidatas abre inteira e lote só altera IDs selecionados",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
-  const imp=await f.imported(Array.from({length:130},(_,i)=>block(i+1)).join("\n"));
+  // One request stages at most 40 questions; stage 40+40+40+10 and gather them into one import.
+  const parts:number[]=[];
+  for(let start=1;start<=130;start+=40){
+    const staged=await f.call("app/api/imports/route.ts","POST",{items:[{name:"QA.txt",type:"text/plain",text:Array.from({length:Math.min(40,131-start)},(_,i)=>block(start+i)).join("\n")}]});
+    assert.equal(staged.status,201,JSON.stringify(staged.body));parts.push(Number(staged.body.imports[0].id));
+  }
+  for(const id of parts.slice(1)){f.sqlite.prepare("UPDATE import_candidates SET import_id=? WHERE import_id=?").run(parts[0],id);f.sqlite.prepare("DELETE FROM imports WHERE id=?").run(id);}
+  const imp=(await f.call(importRoute,"GET",undefined,parts[0])).body.import;
   assert.equal(imp.candidates.length,130);assert.equal(imp.candidates[129].options.length,2);
   const a=await f.question(d);const b=await f.question(d);
   const result=await f.call("app/api/questions/bulk/route.ts","PATCH",{ids:[a.id],action:"status",value:"Desatualizada"});
@@ -799,4 +811,18 @@ test("Simulado automático compensa disciplina curta e relatório preserva disci
   f.sqlite.prepare("UPDATE disciplines SET active=0 WHERE id=?").run(a);
   assert.equal((await f.call(path,"POST",body)).status,400);
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
+});
+
+test("staging: 40 questões em um documento ou em 10 documentos cabem no orçamento de consultas do D1 Free",async(t)=>{
+  const { stagingQueryBudget, MAX_STAGED_QUESTIONS } = await import("../lib/import-batch.ts");
+  const f=fixture();t.after(()=>f.sqlite.close());
+  const text=(from:number,count:number)=>"# TEXTO-BASE 1\nTexto compartilhado.\n"+Array.from({length:count},(_,i)=>block(from+i,"TEXTO-BASE: 1")).join("\n");
+  const one=await f.call("app/api/imports/route.ts","POST",{items:[{name:"QA.txt",type:"text/plain",text:text(1,MAX_STAGED_QUESTIONS)}]});
+  assert.equal(one.status,201,JSON.stringify(one.body));assert.equal(one.body.imports[0].candidates.length,40);
+  assert.ok(one.d1Queries<=stagingQueryBudget(1),`1 documento: ${one.d1Queries} consultas`);
+  const small=await f.call("app/api/imports/route.ts","POST",{items:[{name:"QA.txt",type:"text/plain",text:text(1,1)}]});
+  assert.equal(small.d1Queries,one.d1Queries,"o custo não cresce com o número de questões");
+  const ten=await f.call("app/api/imports/route.ts","POST",{items:Array.from({length:10},(_,i)=>({name:`QA-${i}.txt`,type:"text/plain",text:text(i*4+1,4)}))});
+  assert.equal(ten.status,201,JSON.stringify(ten.body));assert.equal(ten.body.imports.length,10);
+  assert.ok(ten.d1Queries<=stagingQueryBudget(10)&&stagingQueryBudget(10)<=50,`10 documentos: ${ten.d1Queries} consultas`);
 });

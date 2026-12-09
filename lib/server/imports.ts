@@ -100,7 +100,8 @@ export async function getImportById(id: number): Promise<ImportDetail | null> {
     .first<ImportRow>();
   if (!row) return null;
 
-  const [baseTextResponse, candidateResponse] = await db.batch([
+  // One batch for every list of the import (D1 counts a batch as one query per invocation).
+  const [baseTextResponse, candidateResponse, optionResponse, mediaRows] = await db.batch<Record<string, unknown>>([
     db
       .prepare(`
         SELECT b.id, b.import_id AS importId,
@@ -120,24 +121,20 @@ export async function getImportById(id: number): Promise<ImportDetail | null> {
         WHERE c.import_id = ? ORDER BY CAST(c.detected_number AS INTEGER), c.id
       `)
       .bind(id),
+    db
+      .prepare(`
+        SELECT o.id, o.candidate_id, o.label, o.content, o.position
+        FROM import_candidate_options o JOIN import_candidates c ON c.id=o.candidate_id
+        WHERE c.import_id = ?
+        ORDER BY candidate_id, position
+      `)
+      .bind(id),
+    db.prepare(`SELECT m.id,m.candidate_id AS candidateId,m.import_base_text_id AS importBaseTextId,m.question_id AS questionId,m.base_text_id AS baseTextId,m.original_name AS originalName,m.mime_type AS mimeType,m.size_bytes AS sizeBytes,m.sort_order AS sortOrder,m.alt_text AS altText FROM media_assets m WHERE m.state='active' AND (m.candidate_id IN (SELECT id FROM import_candidates WHERE import_id=?) OR m.import_base_text_id IN (SELECT id FROM import_base_texts WHERE import_id=?) OR m.question_id IN (SELECT confirmed_question_id FROM import_candidates WHERE import_id=?) OR m.base_text_id IN (SELECT confirmed_base_text_id FROM import_base_texts WHERE import_id=?)) ORDER BY m.sort_order,m.id`).bind(id,id,id,id),
   ]);
 
   const candidateRows = (candidateResponse.results ?? []) as Array<Record<string, unknown>>;
-  const candidateIds = candidateRows.map((candidate) => Number(candidate.id));
-  const optionResponse = candidateIds.length
-    ? await db
-        .prepare(`
-          SELECT o.id, o.candidate_id, o.label, o.content, o.position
-          FROM import_candidate_options o JOIN import_candidates c ON c.id=o.candidate_id
-          WHERE c.import_id = ?
-          ORDER BY candidate_id, position
-        `)
-        .bind(id)
-        .all<Record<string, unknown>>()
-    : { results: [] };
   const optionsByCandidate = new Map<number, QuestionOption[]>();
-  const mediaRows = await db.prepare(`SELECT m.id,m.candidate_id AS candidateId,m.import_base_text_id AS importBaseTextId,m.question_id AS questionId,m.base_text_id AS baseTextId,m.original_name AS originalName,m.mime_type AS mimeType,m.size_bytes AS sizeBytes,m.sort_order AS sortOrder,m.alt_text AS altText FROM media_assets m WHERE m.state='active' AND (m.candidate_id IN (SELECT id FROM import_candidates WHERE import_id=?) OR m.import_base_text_id IN (SELECT id FROM import_base_texts WHERE import_id=?) OR m.question_id IN (SELECT confirmed_question_id FROM import_candidates WHERE import_id=?) OR m.base_text_id IN (SELECT confirmed_base_text_id FROM import_base_texts WHERE import_id=?)) ORDER BY m.sort_order,m.id`).bind(id,id,id,id).all<MediaAsset & {candidateId:number|null;importBaseTextId:number|null;questionId:number|null;baseTextId:number|null}>();
-  const media = mediaRows.results??[];
+  const media = (mediaRows.results ?? []) as Array<MediaAsset & {candidateId:number|null;importBaseTextId:number|null;questionId:number|null;baseTextId:number|null}>;
   for (const option of optionResponse.results ?? []) {
     const candidateId = Number(option.candidate_id);
     const collection = optionsByCandidate.get(candidateId) ?? [];

@@ -6,7 +6,7 @@
 
 import { cleanEntityName, isCatalogKind, normalizeEntityName, slugifyEntity } from "../entities.ts";
 import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, DUPLICATE_DECISIONS, QUESTION_STATUSES, SOURCE_TYPES, isOneOf } from "../canonical-values.ts";
-import { IMPORT_BATCH_SIZE } from "../import-batch.ts";
+import { IMPORT_BATCH_SIZE, MAX_IMPORT_DOCUMENTS, MAX_STAGED_QUESTIONS } from "../import-batch.ts";
 import { ImportFormatError, normalizeComparableText, parseImportText, parseStandaloneAnswerKey } from "../import-parser.ts";
 import { questionMetadataError, questionOptionsError } from "../question-validation.ts";
 import type { ImportCandidate, ImportDetail, ImportSummary } from "../types.ts";
@@ -114,7 +114,7 @@ type ImportInput = { name?: string; type?: string; size?: number; hash?: string;
 const importCreate: Route = async (ctx, { body }) => {
   const { state } = ctx;
   const items = Array.isArray(body?.items) ? body!.items as ImportInput[] : [];
-  if (items.length > 10) return fail("Envie no máximo 10 documentos por vez. Nenhum documento deste lote foi processado.");
+  if (items.length > MAX_IMPORT_DOCUMENTS) return fail("Envie no máximo 10 documentos por vez. Nenhum documento deste lote foi processado.");
   if (!items.length) return fail("Envie pelo menos um arquivo ou um texto para importar.");
   let parsedItems: ReturnType<typeof parseImportText>[];
   try {
@@ -123,6 +123,8 @@ const importCreate: Route = async (ctx, { body }) => {
     if (error instanceof ImportFormatError) return fail(error.message);
     throw error;
   }
+  const stagedQuestions = parsedItems.reduce((total, parsed) => total + parsed.candidates.length, 0);
+  if (stagedQuestions > MAX_STAGED_QUESTIONS) return fail(`Este lote tem ${stagedQuestions} questões; envie no máximo ${MAX_STAGED_QUESTIONS} por vez. Divida o arquivo e importe as partes separadamente. Nenhum documento deste lote foi processado.`);
   const at = now(ctx);
   const existing = state.questions.map((row) => ({ ...row, normalized: normalizeComparableText(row.statement) }));
   const created: number[] = [];

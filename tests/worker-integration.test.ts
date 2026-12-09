@@ -668,6 +668,43 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual(detail.simulation.questions.map((x)=>x.id).sort((a,b)=>a-b),ids);
   });
 
+  await t.test("Staging de 40 questões: um batch por documento, textos-base e alternativas ligados, limite validado antes de gravar e rollback integral",async()=>{
+    const question=(n:number,extra="")=>`# QUESTÃO ${n}\nDISCIPLINA: Matemática\nBANCA: QA Banca Staging\nANO: 2031\n${extra}ENUNCIADO:\nQA staging enunciado único número ${n} sobre conjuntos ${"xyz".repeat(n%7)}\nALTERNATIVAS:\nA) Opção ${n}-a\nB) Opção ${n}-b\nC) Opção ${n}-c\nD) Opção ${n}-d\nE) Opção ${n}-e\nGABARITO: C\n`;
+    const passages="# TEXTO-BASE 1\nTÍTULO: QA Passagem 1\nTexto da primeira passagem.\n\n# TEXTO-BASE 2\nTÍTULO: QA Passagem 2\nTexto da segunda passagem.\n\n";
+    const doc=(from:number,to:number,head="")=>head+Array.from({length:to-from+1},(_,i)=>question(from+i,from+i===1?"TEXTO-BASE: TEXTO-BASE 1\n":from+i===2?"TEXTO-BASE: TEXTO-BASE 2\n":"")).join("\n");
+    const imports=async()=>Number((await localDb.prepare("SELECT COUNT(*) AS n FROM imports").first<{n:number}>())!.n);
+    const before=await imports();
+    const over=await invoke("imports","POST",{items:[{name:"qa-41.txt",type:"text/plain",text:doc(1,41,passages)}]});
+    assert.equal(over.status,400);assert.match((await over.json() as {error:string}).error,/Este lote tem 41 questões; envie no máximo 40 por vez/);
+    const split=await invoke("imports","POST",{items:[{name:"a.txt",type:"text/plain",text:doc(1,21,passages)},{name:"b.txt",type:"text/plain",text:doc(22,41)}]},true,null);
+    assert.equal(split.status,400);assert.match((await split.json() as {error:string}).error,/^This batch has 41 questions; send at most 40 at a time\./);
+    assert.equal(await imports(),before,"nothing is written when the cap is exceeded");
+    const staged=await invoke("imports","POST",{items:[{name:"qa-40.txt",type:"text/plain",text:doc(1,40,passages)}]});
+    assert.equal(staged.status,201,await staged.clone().text());
+    const [detail]=(await staged.json() as {imports:Array<{id:number;status:string;detectedQuestionCount:number;progressProcessed:number;progressTotal:number;baseTexts:Array<{id:number;title:string}>;candidates:Array<{detectedNumber:string;baseTextCandidateId:number|null;answerKey:string;options:Array<{label:string;content:string;position:number}>}>}>}).imports;
+    assert.equal(detail.candidates.length,40);assert.equal(detail.detectedQuestionCount,40);
+    assert.deepEqual([detail.progressProcessed,detail.progressTotal],[40,40]);
+    assert.deepEqual(detail.baseTexts.map((b)=>b.title),["QA Passagem 1","QA Passagem 2"]);
+    for(const [index,candidate] of detail.candidates.entries()){
+      const n=index+1;assert.equal(candidate.detectedNumber,String(n));assert.equal(candidate.answerKey,"C");
+      assert.deepEqual(candidate.options.map((o)=>[o.label,o.content,o.position]),["a","b","c","d","e"].map((l,i)=>[l.toUpperCase(),`Opção ${n}-${l}`,i]),`options of question ${n}`);
+      assert.equal(candidate.baseTextCandidateId,n===1?detail.baseTexts[0].id:n===2?detail.baseTexts[1].id:null,`passage of question ${n}`);
+    }
+    const two=await invoke("imports","POST",{items:[{name:"c.txt",type:"text/plain",text:doc(1,20,passages)},{name:"d.txt",type:"text/plain",text:doc(21,40)}]});
+    assert.equal(two.status,201);const pair=(await two.json() as {imports:Array<{candidates:unknown[];baseTexts:unknown[]}>}).imports;
+    assert.deepEqual(pair.map((i)=>[i.candidates.length,i.baseTexts.length]),[[20,2],[20,0]],"each document keeps its own staging");
+    await localDb.prepare("CREATE TRIGGER qa_staging_abort BEFORE INSERT ON import_candidate_options WHEN NEW.content='Opção 30-e' BEGIN SELECT RAISE(ABORT,'qa'); END").run();
+    try{
+      const failed=await invoke("imports","POST",{items:[{name:"qa-falha.txt",type:"text/plain",text:doc(1,40,passages)}]});
+      assert.equal(failed.status,201);const [broken]=(await failed.json() as {imports:Array<{id:number;status:string;candidates:unknown[];baseTexts:unknown[];extractedText:string|null}>}).imports;
+      assert.equal(broken.status,"Falhou");assert.deepEqual([broken.candidates.length,broken.baseTexts.length],[0,0],"the batch rolled back as a whole");
+      assert.ok(broken.extractedText?.includes("QUESTÃO 40"),"the extracted text is preserved");
+      const orphans=await localDb.prepare("SELECT (SELECT COUNT(*) FROM import_candidates WHERE import_id=?1)+(SELECT COUNT(*) FROM import_base_texts WHERE import_id=?1) AS n").bind(broken.id).first<{n:number}>();
+      assert.equal(orphans!.n,0);
+      assert.equal(Number((await localDb.prepare("SELECT COUNT(*) AS n FROM import_candidate_options o LEFT JOIN import_candidates c ON c.id=o.candidate_id WHERE c.id IS NULL").first<{n:number}>())!.n),0,"no orphan options");
+    }finally{await localDb.prepare("DROP TRIGGER qa_staging_abort").run();}
+  });
+
   await t.test("Busca de questões: ignora acentos e maiúsculas, procura no texto-base e por #ID, e vale para contagem, sessão e lote",async()=>{
     const created=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Busca de Questões"});const discipline=(await created.json() as {entity:{id:number}}).entity.id;
     const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
@@ -975,9 +1012,18 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
   });
   for(const total of [53,130])await t.test(`${total} revisões e confirmações atravessam sublotes reais sem duplicar`,async()=>{
     const text=Array.from({length:total},(_,i)=>`# QUESTÃO ${i+1}\nDISCIPLINA: Matemática\nEnunciado exclusivo do lote grande ${total}-${i+1}\nA) Certo\nB) Errado\nGABARITO: A`).join("\n\n");
-    const staged=await invoke("imports","POST",{items:[{name:`${total}.txt`,type:"text/plain",text}]});
-    assert.equal(staged.status,201,await staged.clone().text());
-    const detail=(await staged.json() as {imports:Array<{id:number;candidates:Array<{id:number;reviewState:string}>}>}).imports[0];
+    // One request stages at most MAX_STAGED_QUESTIONS (40): stage the parts through the real route,
+    // then gather their candidates into the first import, as one large staging to review and confirm.
+    const blocks=text.split("\n\n"),importIds:number[]=[];
+    for(let start=0;start<blocks.length;start+=40){
+      const part=await invoke("imports","POST",{items:[{name:`${total}-${start}.txt`,type:"text/plain",text:blocks.slice(start,start+40).join("\n\n")}]});
+      assert.equal(part.status,201,await part.clone().text());importIds.push((await part.json() as {imports:Array<{id:number}>}).imports[0].id);
+    }
+    for(const id of importIds.slice(1)){
+      await localDb.batch([localDb.prepare("UPDATE import_candidates SET import_id=? WHERE import_id=?").bind(importIds[0],id),localDb.prepare("DELETE FROM imports WHERE id=?").bind(id)]);
+    }
+    await localDb.prepare("UPDATE imports SET detected_question_count=?,progress_processed=?,progress_total=? WHERE id=?").bind(total,total,total,importIds[0]).run();
+    const detail=(await (await invoke(`imports/${importIds[0]}`)).json() as {import:{id:number;candidates:Array<{id:number;reviewState:string}>}}).import;
     assert.equal(detail.candidates.length,total);
     const oversized=await invoke(`imports/${detail.id}/reviews`,"PATCH",{candidates:detail.candidates.slice(0,3).map((candidate)=>({id:candidate.id,draft:candidate}))});
     assert.equal(oversized.status,400);

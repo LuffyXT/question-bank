@@ -395,3 +395,17 @@ test("Workspace local: fila longa (ids) e vistas (exclude) servem a última ques
   assert.equal(last.status, 200);
   assert.equal(last.body!.question.id, all.at(-1));
 });
+
+test("Workspace local: importação recusa mais de 40 questões por requisição antes de gravar, como o Worker", async () => {
+  const { call } = workspace(createMemoryStorage(), "pt-BR");
+  const question = (n: number) => `# QUESTÃO ${n}\nDISCIPLINA: Algorithms\nEnunciado local ${n}\nA) Sim\nB) Não\nGABARITO: A`;
+  const text = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => question(from + i)).join("\n\n");
+  const before = ((await call("/api/imports")).body!.imports as unknown[]).length;
+  const over = await call("/api/imports", { method: "POST", json: { items: [{ name: "a.txt", text: text(1, 30) }, { name: "b.txt", text: text(31, 41) }] } });
+  assert.equal(over.status, 400);
+  assert.match(String(over.body!.error), /^Este lote tem 41 questões; envie no máximo 40 por vez\./);
+  assert.equal(((await call("/api/imports")).body!.imports as unknown[]).length, before);
+  const staged = await call("/api/imports", { method: "POST", json: { items: [{ name: "c.txt", text: text(1, 40) }] } });
+  assert.equal(staged.status, 201);
+  assert.equal((staged.body!.imports as Array<{ candidates: unknown[] }>)[0].candidates.length, 40);
+});

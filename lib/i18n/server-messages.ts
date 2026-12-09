@@ -370,6 +370,7 @@ const PATTERNS: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^Questão (.+): há rótulos de alternativas repetidos\. Use letras únicas de A a Z\.$/, (q) => `Question ${q}: option labels are repeated. Use unique letters from A to Z.`],
   [/^Questão (\d+): ano inválido\. Use quatro dígitos \(AAAA\), de 1000 a 9999, ou deixe vazio\.$/, (q) => `Question ${q}: invalid year. Use four digits (YYYY), from 1000 to 9999, or leave it empty.`],
   [/^Cabeçalho: ano inválido\. Use quatro dígitos \(AAAA\), de 1000 a 9999, ou deixe vazio\.$/, () => "Header: invalid year. Use four digits (YYYY), from 1000 to 9999, or leave it empty."],
+  [/^Este lote tem (\d+) questões; envie no máximo (\d+) por vez\. Divida o arquivo e importe as partes separadamente\. Nenhum documento deste lote foi processado\.$/, (n, max) => `This batch has ${n} questions; send at most ${max} at a time. Split the file and import the parts separately. No document in this batch was processed.`],
   [/^Confirme no máximo (\d+) candidatas por requisição\.$/, (n) => `Confirm at most ${n} candidates per request.`],
   [/^Questão #(\d+) excluída permanentemente\.$/, (id) => `Question #${id} permanently deleted.`],
   [/^A ordem de exibição deve ser um número inteiro entre 0 e (\d+)\.$/, (n) => `Display order must be a whole number between 0 and ${n}.`],
