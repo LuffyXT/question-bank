@@ -45,7 +45,7 @@ function fixture() {
     cache.set(path,compiledModule.exports);
     const source=ts.transpileModule(readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
     const localRequire=(name:string):unknown=>{
-      if(name==="@/db" || (path.endsWith("/db/defaults.ts") && name==="./index")) return {getD1:()=>d1};
+      if(name==="@/db" || (path.replaceAll("\\","/").endsWith("/db/defaults.ts") && name==="./index")) return {getD1:()=>d1};
       if(name==="next/server") return {NextResponse:{json:(value:unknown,init?:ResponseInit)=>Response.json(value,init)}};
       if(name.startsWith("@/")||name.startsWith(".")) {
         const sourcePath=resolve(name.startsWith("@/")?process.cwd():dirname(path),name.startsWith("@/")?name.slice(2):name);
@@ -408,35 +408,35 @@ test("logs não bloqueiam Assunto e Subassunto e candidatos pendentes são prese
   const impact=(await f.call(entityRoute,"GET",undefined,undefined,`?impact=1&kind=topic&id=${topic}`)).body.impact;
   assert.equal(impact.dependencies.find((entry)=>entry.label==="Subassuntos")?.count,1);
   assert.equal(impact.dependencies.find((entry)=>entry.label==="Candidatas de importação")?.count,1);
-  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=topic&id=${topic}`)).status,409);
-  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=topic&id=${topic}&permanent=1`)).status,200);
+  assert.equal(impact.preservesQuestions,true);
+  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=topic&id=${topic}`)).status,200);
   assert.equal(f.sqlite.prepare("SELECT topic_id,subtopic_id,review_state FROM import_candidates WHERE id=?").get(imp.candidates[0].id)?.review_state,"Pendente");
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("Subassunto sem questão, mas vinculado a candidata, exige confirmação e não apaga staging",async(t)=>{
+test("Subassunto sem questão, mas vinculado a candidata, é excluído desvinculando a candidata sem apagar staging",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const topic=await f.entity("topic","Assunto QA",d);const sub=await f.entity("subtopic","Sub QA",topic);
   const imp=await f.imported(block(1));
   f.sqlite.prepare("UPDATE import_candidates SET discipline_id=?,topic_id=?,subtopic_id=? WHERE id=?").run(d,topic,sub,imp.candidates[0].id);
   const impact=(await f.call(entityRoute,"GET",undefined,undefined,`?impact=1&kind=subtopic&id=${sub}`)).body.impact;
   assert.equal(impact.dependencies.find((entry)=>entry.label==="Candidatas de importação")?.count,1);
-  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${sub}`)).status,409);
-  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${sub}&permanent=1`)).status,200);
+  assert.equal(impact.preservesQuestions,true);
+  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${sub}`)).status,200);
   assert.equal(f.sqlite.prepare("SELECT topic_id,subtopic_id,review_state FROM import_candidates WHERE id=?").get(imp.candidates[0].id)?.topic_id,topic);
   assert.equal(f.sqlite.prepare("SELECT subtopic_id FROM import_candidates WHERE id=?").get(imp.candidates[0].id)?.subtopic_id,null);
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("exclusão permanente de Subassunto com questão e mesclagem/desativação continuam funcionais",async(t)=>{
+test("exclusão de Subassunto com questão desvincula sem apagar e mesclagem/desativação continuam funcionais",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const topic=await f.entity("topic","Assunto QA",d);const a=await f.entity("subtopic","Sub A",topic);const b=await f.entity("subtopic","Sub B",topic);
   const q=await f.question(d,{topicId:topic,subtopicId:a});
   assert.equal((await f.call(entityRoute,"PATCH",{kind:"subtopic",id:b,action:"toggle",active:false})).status,200);
   assert.equal((await f.call(entityRoute,"PATCH",{kind:"subtopic",id:b,action:"toggle",active:true})).status,200);
-  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${a}`)).status,409);
   assert.equal((await f.call(entityRoute,"PATCH",{kind:"subtopic",id:a,action:"merge",targetId:b})).status,200);
   assert.equal(f.sqlite.prepare("SELECT subtopic_id FROM questions WHERE id=?").get(q.id)?.subtopic_id,b);
-  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${b}&permanent=1`)).status,200);
-  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM questions WHERE id=?").get(q.id)?.n,0);
+  assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${b}`)).status,200);
+  const kept=f.sqlite.prepare("SELECT topic_id,subtopic_id,classification_review_required FROM questions WHERE id=?").get(q.id);
+  assert.deepEqual({...kept},{topic_id:topic,subtopic_id:null,classification_review_required:1});
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 

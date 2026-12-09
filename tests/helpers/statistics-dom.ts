@@ -8,10 +8,11 @@ import {demoStatistics} from "../fixtures/statistics.ts";
 import type {StatisticsData} from "../../lib/types";
 export const statisticsEnv=installShellDom(),statisticsDocument=statisticsEnv.document;
 const extra=new Map<string,PropertyDescriptor|undefined>();for(const key of ["HTMLFormElement","HTMLOptionElement","Option","HTMLButtonElement","HTMLTextAreaElement"]){extra.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value:Reflect.get(statisticsEnv.window,key)});}
-// Recharts needs a finite allocation; JSDOM has no layout. This is synthetic,
-// never a measured viewport or visual QA. Both baseline/current use the same size.
+// JSDOM has no layout: the Recharts container gets a fixed synthetic 640x300 box (never a measured viewport).
 const rect=statisticsEnv.window.HTMLElement.prototype.getBoundingClientRect;
 statisticsEnv.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains("recharts-responsive-container")?new statisticsEnv.window.DOMRect(0,0,640,300):rect.call(this);};
+// Recharts 3 reads the container content box from clientWidth/clientHeight; report the same synthetic size.
+for(const [prop,size] of [["clientWidth",640],["clientHeight",300]] as const){const own=Object.getOwnPropertyDescriptor(statisticsEnv.window.Element.prototype,prop)!;Object.defineProperty(statisticsEnv.window.HTMLElement.prototype,prop,{configurable:true,get(){return this.classList.contains("recharts-responsive-container")?size:own.get!.call(this);}});}
 const cleanup=statisticsEnv.cleanup;statisticsEnv.cleanup=()=>{for(const[k,v]of extra){if(v)Object.defineProperty(globalThis,k,v);else Reflect.deleteProperty(globalThis,k);}cleanup();};
 const load=createUiLoader({"./statistics.css":{},"next/navigation":{usePathname:()=>"/analytics",useSearchParams:()=>new URLSearchParams()},"next-themes":{useTheme:()=>({theme:"light",setTheme:(t:string)=>statisticsDocument.documentElement.classList.toggle("dark",t==="dark")})},"@/hooks/use-webmcp-tools":{useWebMcpTools:()=>{}}});
 const {StatisticsDashboard}=load<typeof import("../../components/analytics/statistics-dashboard")>("components/analytics/statistics-dashboard.tsx"),{AppShell}=load<typeof import("../../components/shell/app-shell")>("components/shell/app-shell.tsx");
