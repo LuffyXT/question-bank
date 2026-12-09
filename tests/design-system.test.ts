@@ -89,7 +89,9 @@ test("títulos usam escala editorial com fontes auto-hospedadas, sem CDN nem sel
   assert.equal(themeTokens(false)["heading-mobile-size"], "1.75rem");
   assert.doesNotMatch(designCss, /https?:\/\//, "nenhuma fonte ou recurso externo");
   const faces = [...designCss.matchAll(/@font-face \{([^}]*)\}/g)].map((match) => match[1]);
-  assert.equal(faces.length, 8);
+  assert.equal(faces.length, 12);
+  // Grego (μ θ π Φ Ω) para enunciados de ciências: um subconjunto por face (serif normal e itálico, sans, mono).
+  assert.equal(faces.filter((face) => /unicode-range: U\+0370-0377, [^;]*U\+03A3-03FF;/.test(face) && /-greek\.woff2/.test(face)).length, 4);
   for (const face of faces) {
     assert.match(face, /font-display: swap/);
     const file = face.match(/src: url\("\/(fonts\/source-[a-z0-9-]+\.woff2)"\) format\("woff2"\)/)?.[1];
