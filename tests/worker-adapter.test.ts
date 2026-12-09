@@ -23,7 +23,7 @@ function fixture() {
     return Response.json(workerStatus === 401 ? {error:"Unauthorized"} : {ok:true}, {status:workerStatus});
   };
   const env: Env = { BANCO_QUESTOES_API_SECRET: "secret-only-on-server", API: { fetch: record("binding") } };
-  const source = ts.transpileModule(readFileSync("lib/server/banco-api.ts", "utf8"), {
+  const source = ts.transpileModule(readFileSync("lib/server/api-proxy.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const fixtureModule = { exports: {} as { proxyDomainRequest: (request: Request) => Promise<Response> } };
