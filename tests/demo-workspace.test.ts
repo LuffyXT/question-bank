@@ -384,3 +384,14 @@ test("Workspace local: simulado com answeredOnly sorteia só questões já respo
   assert.equal(detail.questions.length, 1);
   assert.ok(detail.questions.every((item: any) => answeredIds.has(item.id)));
 });
+
+test("Workspace local: fila longa (ids) e vistas (exclude) servem a última questão, como o Worker", async () => {
+  const { call } = workspace();
+  const all = ((await call("/api/questions?pageSize=100")).body!.questions as Array<{ id: number; status: string; answerKey: string | null }>)
+    .filter((question) => question.status === "Ativa").map((question) => question.id);
+  const queue = [...all, ...Array.from({ length: 100 - all.length }, (_, index) => 9000 + index)];
+  assert.equal(queue.length, 100);
+  const last = await call(`/api/questions?random=1&ids=${queue.join(",")}&exclude=${all.slice(0, -1).join(",")}`);
+  assert.equal(last.status, 200);
+  assert.equal(last.body!.question.id, all.at(-1));
+});

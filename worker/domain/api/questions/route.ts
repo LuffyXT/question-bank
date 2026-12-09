@@ -112,9 +112,11 @@ export async function GET(request: NextRequest) {
     if (multi) {
       // An empty discipline list explicitly means all active disciplines.
       conditions.push("d.active = 1");
-      if (disciplineIds.length) { conditions.push(`q.discipline_id IN (${disciplineIds.map(()=>"?").join(",")})`); bindings.push(...disciplineIds); }
-      if (topicIds.length) { conditions.push(`q.topic_id IN (${topicIds.map(()=>"?").join(",")})`); bindings.push(...topicIds); }
-      if (subtopicIds.length) { conditions.push(`q.subtopic_id IN (${subtopicIds.map(()=>"?").join(",")})`); bindings.push(...subtopicIds); }
+      // Every ID list is one JSON parameter: D1 accepts at most 100 parameters per query, and these
+      // lists, the session queue (ids) and the seen questions (exclude) share one statement.
+      if (disciplineIds.length) { conditions.push("q.discipline_id IN (SELECT value FROM json_each(?))"); bindings.push(JSON.stringify(disciplineIds)); }
+      if (topicIds.length) { conditions.push("q.topic_id IN (SELECT value FROM json_each(?))"); bindings.push(JSON.stringify(topicIds)); }
+      if (subtopicIds.length) { conditions.push("q.subtopic_id IN (SELECT value FROM json_each(?))"); bindings.push(JSON.stringify(subtopicIds)); }
     }
     if (topicId) { conditions.push("q.topic_id = ?"); bindings.push(topicId); }
     if (subtopicId) { conditions.push("q.subtopic_id = ?"); bindings.push(subtopicId); }
@@ -151,12 +153,12 @@ export async function GET(request: NextRequest) {
     if (history === "unanswered") conditions.push("NOT EXISTS (SELECT 1 FROM attempts ha WHERE ha.question_id = q.id)");
     if (history === "answered") conditions.push("EXISTS (SELECT 1 FROM attempts ha WHERE ha.question_id = q.id)");
     if (includedIds.length) {
-      conditions.push(`q.id IN (${includedIds.map(() => "?").join(",")})`);
-      bindings.push(...includedIds);
+      conditions.push("q.id IN (SELECT value FROM json_each(?))");
+      bindings.push(JSON.stringify(includedIds));
     }
     if (excludedIds.length) {
-      conditions.push(`q.id NOT IN (${excludedIds.map(() => "?").join(",")})`);
-      bindings.push(...excludedIds);
+      conditions.push("q.id NOT IN (SELECT value FROM json_each(?))");
+      bindings.push(JSON.stringify(excludedIds));
     }
 
     const where = conditions.length ? ` WHERE ${conditions.join(" AND ")}` : "";

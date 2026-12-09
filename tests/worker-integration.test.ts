@@ -647,6 +647,27 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     const both=await created({neverAnswered:true,answeredOnly:true});assert.equal(both.status,400);assert.equal(both.body.error,"Escolha apenas um filtro de histórico.");
   });
 
+  await t.test("Sessão de 100 questões: fila (ids) e vistas (exclude) passam do limite de 100 parâmetros do D1 sem erro",async()=>{
+    const entity=async(body:Record<string,unknown>)=>{const r=await invoke("settings/entities","POST",body);assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
+    const discipline=await entity({kind:"discipline",name:"QA Sessão de 100"});
+    const big=await entity({kind:"topic",name:"QA Bloco grande",parentId:discipline}),small=await entity({kind:"topic",name:"QA Bloco pequeno",parentId:discipline});
+    const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
+    const ids:number[]=[];
+    for(let i=0;i<100;i++){const r=await invoke("questions","POST",{statement:`QA sessão grande ${i}`,disciplineId:discipline,topicId:i<99?big:small,options,answerKey:"A"});assert.equal(r.status,201,await r.clone().text());ids.push((await r.json() as {question:{id:number}}).question.id);}
+    const json=async(path:string)=>{const q=await invoke(path);return {status:q.status,body:await q.json() as Record<string,unknown>};};
+    const scope=`disciplineIds=${discipline}&topicIds=${big},${small}`;
+    const session=await json(`questions?random=1&session=1&quantity=100&${scope}`);assert.equal(session.status,200,JSON.stringify(session.body));
+    const queue=session.body.ids as number[];assert.equal(queue.length,100);assert.deepEqual([...queue].sort((a,b)=>a-b),ids);
+    const last=await json(`questions?random=1&${scope}&ids=${queue.join(",")}&exclude=${queue.slice(0,99).join(",")}`);
+    assert.equal(last.status,200,JSON.stringify(last.body));assert.equal((last.body.question as {id:number}).id,queue[99],"the 100th question of the queue is served");
+    const done=await json(`questions?random=1&${scope}&ids=${queue.join(",")}&exclude=${queue.slice(1).join(",")}`);assert.equal((done.body.question as {id:number}).id,queue[0]);
+    const count=await json(`questions?count=1&${scope}&ids=${queue.join(",")}&exclude=${queue.slice(0,50).join(",")}`);assert.deepEqual(count.body,{total:50});
+    const sim=await invoke("simulations","POST",{allocations:[{disciplineId:discipline,topicId:big,quantity:99},{disciplineId:discipline,topicId:small,quantity:1}],filters:{sourceMode:"all"},title:"QA simulado de 100"});
+    assert.equal(sim.status,201,await sim.clone().text());
+    const detail=await (await invoke(`simulations/${(await sim.json() as {simulationId:number}).simulationId}`)).json() as {simulation:{questions:Array<{id:number}>}};
+    assert.deepEqual(detail.simulation.questions.map((x)=>x.id).sort((a,b)=>a-b),ids);
+  });
+
   await t.test("Busca de questões: ignora acentos e maiúsculas, procura no texto-base e por #ID, e vale para contagem, sessão e lote",async()=>{
     const created=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Busca de Questões"});const discipline=(await created.json() as {entity:{id:number}}).entity.id;
     const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];

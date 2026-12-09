@@ -45,7 +45,8 @@ function eligibility(filters: SimulationFilters, allocation: Allocation, exclude
   const bindings: Array<string | number> = [allocation.disciplineId];
   if(allocation.topicId){conditions.push("q.topic_id = ?");bindings.push(allocation.topicId);}
   if(allocation.subtopicId){conditions.push("q.subtopic_id = ?");bindings.push(allocation.subtopicId);}
-  if(excluded.length){conditions.push(`q.id NOT IN (${excluded.map(()=>"?").join(",")})`);bindings.push(...excluded);}
+  // One JSON parameter: questions already drawn for this mock exam can pass D1's 100-parameter limit.
+  if(excluded.length){conditions.push("q.id NOT IN (SELECT value FROM json_each(?))");bindings.push(JSON.stringify(excluded));}
   if (filters.excludeAnnulled !== false) conditions.push("q.status != 'Anulada'");
   if (filters.sourceMode === "official") {
     conditions.push("q.source_type = 'Oficial'");
