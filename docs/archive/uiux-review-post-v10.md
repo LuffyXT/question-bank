@@ -61,7 +61,7 @@ Interações reais executadas:
 - Teclado: Escape no painel, Tab entre filtros do Caderno; identificação acessível dos campos e fechamento do painel por clique.
 - Passada final após a reconexão: Dashboard nos dois temas; cliques em Resolver agora, Abrir banco, Ver histórico, Criar simulado, Importar prova, Revisar erros e Cadastrar questão, confirmando mudança da URL, carregamento e retorno.
 - Cadastro vazio: “Salvar questão” acionou a validação obrigatória e direcionou o foco ao enunciado; nenhum registro foi criado. A largura de conteúdo medida no formulário desktop foi igual à largura disponível (1348 px), sem overflow horizontal.
-- Capturas finais: `docs/uiux-final-claro.jpg` e `docs/uiux-final-escuro.jpg`.
+- Capturas finais: `docs/archive/images/uiux-final-light.jpg` e `docs/archive/images/uiux-final-dark.jpg`.
 
 ## Limitações
 

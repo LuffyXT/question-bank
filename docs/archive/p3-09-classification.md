@@ -6,7 +6,7 @@
 
 Base: `a77189b147bab7c417e71770616c3ef176f70095`, branch `uiux/p3-import-step8`, tag `checkpoint/p3-import-step8-20261016`. HEAD/tag/árvore limpa e ancestralidade das tags P3 foram conferidos antes de criar `uiux/p3-classification-step9`.
 
-`docs/p3-classificacao-etapa9-contratos.md` foi registrado antes de alterar produto. A auditoria leu o componente/rota reais, proxy, Worker de classificação, POST/GET meta, helper de assunto, contratos de questão e testes existentes. O arquivo detalha fontes, elegibilidade, ordenação, limite, seleção, operações e limites anteriores. Não houve reconstrução a partir da v38.
+`docs/archive/p3-09-classification-contracts.md` foi registrado antes de alterar produto. A auditoria leu o componente/rota reais, proxy, Worker de classificação, POST/GET meta, helper de assunto, contratos de questão e testes existentes. O arquivo detalha fontes, elegibilidade, ordenação, limite, seleção, operações e limites anteriores. Não houve reconstrução a partir da v38.
 
 ## Resultado e arquivos
 

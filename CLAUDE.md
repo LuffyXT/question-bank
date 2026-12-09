@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Test names, code comments and docs stay in pt-BR. Every new user-facing string goes into both catalogs (see *Internationalization* below).
 
-It was exported from ChatGPT Sites and is being moved to the owner's own Cloudflare account (free plan), with Google OAuth instead of ChatGPT sign-in. `VARIAVEIS-E-DADOS.md` lists every secret, binding and resource. `README.md` (generic vinext starter) and `GUIA-HOSPEDAGEM.md` (written for the ChatGPT Sites export) are historical and partly out of date.
+It was exported from ChatGPT Sites and is being moved to the owner's own Cloudflare account (free plan), with Google OAuth instead of ChatGPT sign-in. `docs/infrastructure.md` lists every secret, binding and resource. Reports, guides and metadata from the ChatGPT Sites era (the vinext starter README, the self-hosting guide, the old Worker README, the "P3" step reports, the export origin) are kept for reference in `docs/archive/` and are out of date.
 
 ## Commands
 
@@ -84,7 +84,7 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
 - **`worker/build.mjs`** bundles with Vite and aliases `next/server` to `worker/shims/next-server.ts`, `@/lib/server/session-user` to `worker/shims/auth.ts` (always "authenticated": the Site gate already checked the session), and `@/lib/server/r2-media` to `worker/r2-native.ts`. Never import those shims into the Site bundle.
 - **Deploy order:** deploy the API Worker before a Site version that depends on it. The Site's Service Binding only resolves once `banco-questoes-api-v2` exists. The D1 Free plan allows 50 queries per invocation, which is why bulk endpoints cap batch sizes (for example, 2 import candidates per request) and the UI splits larger selections (`lib/import-batch.ts`).
 - **Data:** the schema is in `db/schema.ts` (Drizzle) and the migrations in `drizzle/` (order in `meta/_journal.json`; applied with `wrangler d1 migrations apply`). Nothing is seeded: a fresh database has no disciplines, and the user creates them (form "Criar disciplina" or Configurações); `db/defaults.ts` only normalizes legacy names. Media binaries live in R2, with their metadata in D1.
-- **Frontend:** `app/*/page.tsx` pages are thin and render feature components from `components/` (each with its own `.css`). `components/ui/` holds shadcn primitives. Pure logic lives in `lib/*.ts` and shared types in `lib/types.ts`. Navigation is defined in `components/app-navigation.ts`, and the "Sair" form lives in the sidebar footer of `components/app-shell.tsx`. The design system is described in *Visual system* below; `docs/design-system-p3-etapa1.md` documents the retired "P3 Tinta Azul" palette and is historical.
+- **Frontend:** `app/*/page.tsx` pages are thin and render feature components from `components/` (each with its own `.css`). `components/ui/` holds shadcn primitives. Pure logic lives in `lib/*.ts` and shared types in `lib/types.ts`. Navigation is defined in `components/app-navigation.ts`, and the "Sair" form lives in the sidebar footer of `components/app-shell.tsx`. The design system is described in *Visual system* below; `docs/archive/p3-01-design-system.md` documents the retired "P3 Tinta Azul" palette and is historical.
 
 ## Visual system ("Paper, Carbon & Slate")
 
@@ -140,7 +140,7 @@ The gate (`gateRequest` in `site/auth.ts`) answers a legacy GET/HEAD with a 308 
 ## Testing conventions
 
 - UI tests load the real TSX components with `tests/helpers/ui-module.ts`, which transpiles them with TypeScript and resolves `@/` by hand. They render with `renderToStaticMarkup` and assert in JSDOM. No browser or bundler is involved. Fixtures live in `tests/fixtures/` (paired `*.ts` + `*-engine.json`), and DOM helpers in `tests/helpers/`.
-- The import format is documented in `docs/prompt-mestre-importacao.md`. `docs/exemplo-importacao.txt` is used as a regression fixture.
+- The import format is documented in `docs/import-prompt.md`. `docs/import-example.txt` is used as a regression fixture.
 
 ## Caution
 

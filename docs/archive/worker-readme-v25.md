@@ -1,6 +1,6 @@
 # Worker privado do Banco de Questões
 
-> **Histórico (até a v25).** O Worker atual chama-se `banco-questoes-api-v2`, não tem URL pública (`workers_dev: false`) e é chamado pelo Site via Service Binding, com D1 `banco-questoes-db-v2` e R2 `banco-questoes-midia-v2` novos. As instruções de deploy abaixo referem-se ao Worker antigo `banco-questoes-db-api`, que foi apagado em 04/12/2026 junto com o D1 e o R2 antigos; veja `CLAUDE.md` e `VARIAVEIS-E-DADOS.md`.
+> **Histórico (até a v25).** O Worker atual chama-se `banco-questoes-api-v2`, não tem URL pública (`workers_dev: false`) e é chamado pelo Site via Service Binding, com D1 `banco-questoes-db-v2` e R2 `banco-questoes-midia-v2` novos. As instruções de deploy abaixo referem-se ao Worker antigo `banco-questoes-db-api`, que foi apagado em 04/12/2026 junto com o D1 e o R2 antigos; veja `CLAUDE.md` e `docs/infrastructure.md`.
 
 Este código atualiza **o Worker existente** `banco-questoes-db-api`. A configuração usa o D1 `banco-questoes-db` (`DB`) e o R2 privado `banco-questoes-imagens` (`MEDIA`). A API exige `Authorization: Bearer <API_SHARED_SECRET>` e só atende as rotas e os métodos de domínio declarados em `index.ts`. Não há endpoint para SQL livre nem para chaves R2 enviadas pelo Site.
 
@@ -24,7 +24,7 @@ O Site utiliza somente `BANCO_QUESTOES_API_URL` e `BANCO_QUESTOES_API_SECRET` pa
 
 ## QA
 
-`node --test --experimental-strip-types tests/*.test.ts` executa a suíte de regressão, incluindo o arquivo `docs/exemplo-importacao.txt`. O teste de integração usa D1/R2 efêmeros do Miniflare e os remove ao final; não escreve no banco remoto. Após o deploy real, validar o Worker e o Site antes do cutover.
+`node --test --experimental-strip-types tests/*.test.ts` executa a suíte de regressão, incluindo o arquivo `docs/import-example.txt`. O teste de integração usa D1/R2 efêmeros do Miniflare e os remove ao final; não escreve no banco remoto. Após o deploy real, validar o Worker e o Site antes do cutover.
 
 ## Revisão v24 do importador
 

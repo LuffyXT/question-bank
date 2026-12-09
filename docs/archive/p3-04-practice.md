@@ -144,7 +144,7 @@ Veredito de movimento por código: **Approve**, sem animação nova. Não equiva
 7. `tests/solver-dom.test.ts` — vinte regressões funcionais em DOM simulado.
 8. `tests/solver-design.test.ts` — preservação, CSS e contraste.
 9. `examples/create-solver-preview.ts` — captura/geração estática, fora do build de produção.
-10. `docs/p3-resolver-etapa4.md` — este relatório.
+10. `docs/archive/p3-04-practice.md` — este relatório.
 
 Sem dependência nova, atualização de pacote, edição de endpoint, serviço, Worker, schema ou dado. AppShell, Dashboard, Simulados e preferências permaneceram intactos.
 

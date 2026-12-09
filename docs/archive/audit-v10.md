@@ -89,4 +89,4 @@ Dashboard e Estatísticas não precisaram de redesign. Não foram acrescentados 
 
 Captura do simulado de QA local, antes da remoção dos dados temporários. Não contém questões reais do proprietário.
 
-![Resultado persistido do simulado de QA](auditoria-qa-simulado.jpg)
+![Resultado persistido do simulado de QA](images/audit-v10-mock-exam-qa.jpg)

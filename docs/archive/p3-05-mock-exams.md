@@ -124,7 +124,7 @@ Controles essenciais têm alvo mínimo de 44px no contexto de Simulados. Relógi
 | `tests/simulation-dom.test.ts` | Regressões de interação, tempo, respostas, resultado e histórico |
 | `tests/simulation-design.test.ts` | Contratos, isolamento, CSS e contraste |
 | `examples/create-simulations-preview.ts` | Gerador da prévia estática isolada |
-| `docs/p3-simulados-etapa5.md` | Este relatório |
+| `docs/archive/p3-05-mock-exams.md` | Este relatório |
 
 Todos os testes anteriores permanecem sem edição.
 

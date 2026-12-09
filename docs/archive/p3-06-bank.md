@@ -157,7 +157,7 @@ Pendentes: inspeção das cinco larguras e dois temas; zoom real de 200% (fonte 
 
 ## Arquivos e recuperação
 
-Arquivos: `components/question-bank.tsx`, `components/question-bank.css`, `tests/fixtures/bank-engine.json`, `tests/fixtures/bank.ts`, `tests/helpers/bank-dom.ts`, `tests/bank-dom.test.ts`, `tests/bank-design.test.ts`, `examples/create-bank-preview.ts` e `docs/p3-banco-etapa6.md`.
+Arquivos: `components/question-bank.tsx`, `components/question-bank.css`, `tests/fixtures/bank-engine.json`, `tests/fixtures/bank.ts`, `tests/helpers/bank-dom.ts`, `tests/bank-dom.test.ts`, `tests/bank-design.test.ts`, `examples/create-bank-preview.ts` e `docs/archive/p3-06-bank.md`.
 
 Branch `uiux/p3-bank-step6`; tag `checkpoint/p3-bank-step6-20261016`; bundle `banco-p3-bank-step6.bundle`. SHA completo e verificação do clone constam no `CHECKPOINT.txt` do pacote e na cópia final do relatório. Bundle deve conter explicitamente branch, tag e histórico completo. Recuperação: `git clone --branch uiux/p3-bank-step6 banco-p3-bank-step6.bundle banco-etapa6`.
 

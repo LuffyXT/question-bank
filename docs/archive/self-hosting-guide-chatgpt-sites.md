@@ -1,6 +1,6 @@
 # Guia para hospedar por conta própria
 
-> **Histórico.** Este guia descreve a exportação do ChatGPT Sites. A hospedagem atual é a conta Cloudflare do dono (Site `banco-questoes` + API `banco-questoes-api-v2` por Service Binding, login Google OAuth): veja `VARIAVEIS-E-DADOS.md` e `CLAUDE.md`.
+> **Histórico.** Este guia descreve a exportação do ChatGPT Sites. A hospedagem atual é a conta Cloudflare do dono (Site `banco-questoes` + API `banco-questoes-api-v2` por Service Binding, login Google OAuth): veja `docs/infrastructure.md` e `CLAUDE.md`.
 
 Este guia descreve o código exportado; não executa nenhuma ação na sua conta. O destino de hospedagem ainda não foi escolhido. Não se trata de uma versão já portada e homologada fora do ChatGPT Sites.
 
@@ -32,7 +32,7 @@ Use o endereço local mostrado no terminal. Sem seleção local de perfil, `scri
 
 O modo local fornece uma simulação de login limitada a loopback. O caminho é `/signin-with-chatgpt?return_to=/`. Isso é um recurso de desenvolvimento; não substitui autenticação de produção e não é incluído no build de produção.
 
-Para as rotas de dados funcionarem, configure o backend e as variáveis indicadas em `VARIAVEIS-E-DADOS.md`. Instalar e iniciar o frontend não copia nem cria os dados do D1/R2.
+Para as rotas de dados funcionarem, configure o backend e as variáveis indicadas em `docs/infrastructure.md`. Instalar e iniciar o frontend não copia nem cria os dados do D1/R2.
 
 ## 3. Configurar o ambiente de desenvolvimento
 
@@ -85,7 +85,7 @@ O build atual utiliza Vite, Vinext e `@cloudflare/vite-plugin`. O entrypoint pro
 
 `worker/wrangler.jsonc` mantém os identificadores originais do projeto. Se continuar usando o Worker existente, não é necessário recriá-lo apenas para exportar/hospedar o frontend. Preserve seu secret e os recursos vinculados.
 
-Se criar outro Worker, use o modelo `exemplos/worker.wrangler.exemplo.jsonc`, preencha os seus recursos e forneça o mesmo segredo no frontend e no Worker. O modelo aponta para `worker/dist/index.js` e não contém migrations ou seed.
+Se criar outro Worker, use o modelo `worker/wrangler.example.jsonc`, preencha os seus recursos e forneça o mesmo segredo no frontend e no Worker. O modelo aponta para `worker/dist/index.js` e não contém migrations ou seed.
 
 Depois de ter uma configuração válida, faça primeiro um dry-run local do Worker:
 

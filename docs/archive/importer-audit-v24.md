@@ -67,4 +67,4 @@ UI: `components/question-importer.tsx`, `components/question-form.tsx`, `compone
 
 Regressões: `tests/import-parser.test.ts`, `tests/import-selection.test.ts`, `tests/docx-media.test.ts`, `tests/persistence.test.ts`, `tests/worker-integration.test.ts`.
 
-Documentação: este relatório, `docs/prompt-mestre-importacao.md`, `docs/exemplo-importacao.txt`, `worker/README.md`.
+Documentação: este relatório, `docs/import-prompt.md`, `docs/import-example.txt`, `docs/archive/worker-readme-v25.md`.

@@ -6,7 +6,7 @@
 
 Base aprovada: `441a19359a384f1fc34812d7c03addd2697b1915`; branch `uiux/p3-question-form-step7`; tag `checkpoint/p3-question-form-step7-20261016`. HEAD, tag, árvore limpa e ancestralidade de todas as tags P3 anteriores foram conferidos antes de criar a branch `uiux/p3-import-step8`.
 
-O inventário funcional foi registrado em `docs/p3-importacao-etapa8-contratos.md` **antes de alterar produto**. Ele documenta formatos, extração, staging, campos, hierarquia, base compartilhada, mídia, revisão, seleção, confirmação, sublotes, falhas e limitações anteriores. Esta entrega não presume comportamentos a partir de protótipos.
+O inventário funcional foi registrado em `docs/archive/p3-08-import-contracts.md` **antes de alterar produto**. Ele documenta formatos, extração, staging, campos, hierarquia, base compartilhada, mídia, revisão, seleção, confirmação, sublotes, falhas e limitações anteriores. Esta entrega não presume comportamentos a partir de protótipos.
 
 ## Arquivos alterados e isolamento
 

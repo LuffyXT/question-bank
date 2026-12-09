@@ -446,8 +446,8 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
   await t.test("exemplo oficial do formato percorre parser, staging, entidades, D1, R2 e consulta final", async()=>{
-    const text=readFileSync(resolve(root,'docs/exemplo-importacao.txt'),'utf8');
-    const uploaded=await invoke('imports','POST',{items:[{name:'exemplo-importacao.txt',type:'text/plain',text}]});
+    const text=readFileSync(resolve(root,'docs/import-example.txt'),'utf8');
+    const uploaded=await invoke('imports','POST',{items:[{name:'import-example.txt',type:'text/plain',text}]});
     assert.equal(uploaded.status,201,await uploaded.clone().text());
     type Candidate={id:number;detectedNumber:string;reviewState:string;missingEntities:Array<{kind:string;value:string}>;options:Array<{label:string;content:string}>;[key:string]:unknown};
     type Detail={id:number;candidates:Candidate[];baseTexts:Array<{id:number;content:string}>};

@@ -148,7 +148,7 @@ Veredito de código de movimento: **Approve**, sem animação nova ou transiçã
 4. `tests/dashboard.test.ts` — contrato, SSR, CSS e contraste.
 5. `tests/dashboard-dom.test.ts` — estados assíncronos e integração com AppShell.
 6. `examples/create-dashboard-preview.ts` — gerador estático isolado.
-7. `docs/p3-dashboard-etapa3.md` — este relatório.
+7. `docs/archive/p3-03-dashboard.md` — este relatório.
 
 Nenhuma dependência acrescentada ou atualizada. Nenhum teste anterior removido, enfraquecido ou desabilitado.
 
