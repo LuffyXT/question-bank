@@ -47,6 +47,9 @@ next-env.d.ts
 /outputs/
 /work/
 
+# Private local study material (copyrighted): keep it in a *-private folder, outside Git and outside the demo.
+/*-private/
+
 # Playwright MCP snapshots, screenshots and console logs
 /.playwright-mcp/
 
